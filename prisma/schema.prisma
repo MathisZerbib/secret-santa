@@ -7,26 +7,6 @@ datasource db {
   url      = env("SUPABASE_URL")
 }
 
-model Gift {
-  id                 Int               @id @default(autoincrement())
-  name               String            @db.VarChar(100)
-  bought             Boolean           @default(false)
-  link               String?
-  recipientId        Int
-  recipient          Recipient         @relation(fields: [recipientId], references: [id])
-  SecretSantaGroup   SecretSantaGroup? @relation(fields: [secretSantaGroupId], references: [id])
-  secretSantaGroupId Int?
-}
-
-model Recipient {
-  id                 Int               @id @default(autoincrement())
-  name               String            @db.VarChar(100)
-  email              String            @unique @db.VarChar(255)
-  gifts              Gift[]
-  secretSantaGroupId Int?
-  SecretSantaGroup   SecretSantaGroup? @relation(fields: [secretSantaGroupId], references: [id])
-}
-
 model Account {
   id                String  @id @default(cuid())
   userId            String
@@ -58,19 +38,25 @@ model Session {
 }
 
 model User {
-  id               String      @id @default(cuid())
-  name             String?     @db.VarChar(100)
-  email            String?     @unique @db.VarChar(255)
-  emailVerified    DateTime?
-  image            String?
-  stripeCustomerId String?     @unique
-  isActive         Boolean     @default(false)
-  subscriptionID   String?
-  accounts         Account[]
-  sessions         Session[]
-  googleId         String?     @unique
-  appManager       AppManager? @relation(fields: [appManagerId], references: [id])
-  appManagerId     Int?
+  id            String    @id @default(cuid())
+  name          String?   @db.VarChar(100)
+  email         String?   @unique @db.VarChar(255)
+  emailVerified DateTime?
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
+
+  // PWA Secret Santa
+  nickname        String?        @db.VarChar(60)
+  avatar          String?
+  birthDate       DateTime?
+  notifyEmail     Boolean        @default(true)
+  notifyPush      Boolean        @default(true)
+  termsAcceptedAt DateTime?
+  createdAt       DateTime       @default(now())
+  organizedEvents Event[]        @relation("EventOrganizer")
+  participations  Participant[]
+  wishlistItems   WishlistItem[]
 }
 
 model VerificationToken {
@@ -81,22 +67,143 @@ model VerificationToken {
   @@unique([identifier, token])
 }
 
-model SecretSantaGroup {
-  id         Int         @id @default(autoincrement())
-  name       String
-  inviteCode String      @unique
-  managerId  Int
-  manager    AppManager  @relation(fields: [managerId], references: [id])
-  recipients Recipient[]
-  gifts      Gift[]
-  createdAt  DateTime    @default(now())
+// ---------------------------------------------------------------------------
+// PWA Secret Santa (v2)
+// ---------------------------------------------------------------------------
+
+enum EventType {
+  FRIENDS
+  FAMILY
+  COMPANY
+  OTHER
 }
 
-model AppManager {
-  id               Int                @id @default(autoincrement())
-  email            String             @unique
-  token            String             @unique
-  hasPaid          Boolean            @default(false)
-  SecretSantaGroup SecretSantaGroup[]
-  User             User[]
+enum EventStatus {
+  OPEN // inscriptions ouvertes
+  DRAWN // tirage effectué
+  DONE // échange terminé
+}
+
+enum ParticipantStatus {
+  INVITED
+  JOINED
+  DECLINED
+}
+
+enum GiftCategory {
+  FASHION
+  BEAUTY
+  HOME
+  CULTURE
+  FOOD
+  TECH
+  EXPERIENCE
+  OTHER
+}
+
+model Event {
+  id                   String        @id @default(cuid())
+  name                 String        @db.VarChar(120)
+  description          String?
+  type                 EventType     @default(FRIENDS)
+  imageUrl             String?
+  exchangeDate         DateTime
+  signupDeadline       DateTime?
+  budgetMin            Int?
+  budgetMax            Int?
+  currency             String        @default("EUR") @db.VarChar(3)
+  location             String?
+  isRemote             Boolean       @default(false)
+  rules                String?
+  inviteCode           String        @unique
+  status               EventStatus   @default(OPEN)
+  avoidPreviousEdition Boolean       @default(true)
+  drawnAt              DateTime?
+  organizerId          String
+  organizer            User          @relation("EventOrganizer", fields: [organizerId], references: [id], onDelete: Cascade)
+  previousEditionId    String?
+  previousEdition      Event?        @relation("EventEditions", fields: [previousEditionId], references: [id], onDelete: SetNull)
+  nextEditions         Event[]       @relation("EventEditions")
+  participants         Participant[]
+  exclusions           Exclusion[]
+  assignments          Assignment[]
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  @@index([organizerId])
+}
+
+model Participant {
+  id              String            @id @default(cuid())
+  eventId         String
+  event           Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId          String?
+  user            User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  displayName     String            @db.VarChar(100)
+  email           String?           @db.VarChar(255)
+  status          ParticipantStatus @default(INVITED)
+  // Lien personnel pour qu'un participant ajouté à la main rattache son compte.
+  claimToken      String?           @unique
+  // Les membres d'un même foyer ne peuvent pas se tirer entre eux.
+  household       String?           @db.VarChar(60)
+  giftPreferences String?
+  joinedAt        DateTime?
+  invitedAt       DateTime          @default(now())
+  giving          Assignment?       @relation("Giver")
+  receiving       Assignment?       @relation("Receiver")
+  exclusionsA     Exclusion[]       @relation("ExclusionA")
+  exclusionsB     Exclusion[]       @relation("ExclusionB")
+  reservations    WishlistItem[]    @relation("Reservation")
+
+  @@unique([eventId, userId])
+  @@unique([eventId, email])
+  @@index([userId])
+}
+
+// Paire de participants qui ne doivent pas se tirer (dans les deux sens).
+model Exclusion {
+  id      String      @id @default(cuid())
+  eventId String
+  event   Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  aId     String
+  a       Participant @relation("ExclusionA", fields: [aId], references: [id], onDelete: Cascade)
+  bId     String
+  b       Participant @relation("ExclusionB", fields: [bId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, aId, bId])
+}
+
+// Résultat du tirage. Jamais exposé à d'autres que le donneur.
+model Assignment {
+  id         String      @id @default(cuid())
+  eventId    String
+  event      Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  giverId    String      @unique
+  giver      Participant @relation("Giver", fields: [giverId], references: [id], onDelete: Cascade)
+  receiverId String      @unique
+  receiver   Participant @relation("Receiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  revealedAt DateTime?
+  createdAt  DateTime    @default(now())
+
+  @@index([eventId])
+}
+
+model WishlistItem {
+  id           String       @id @default(cuid())
+  userId       String
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String       @db.VarChar(150)
+  description  String?
+  url          String?
+  imageUrl     String?
+  category     GiftCategory @default(OTHER)
+  priceMin     Int?
+  priceMax     Int?
+  // Réservation discrète par le Secret Santa, invisible pour le propriétaire.
+  reservedById String?
+  reservedBy   Participant? @relation("Reservation", fields: [reservedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([userId])
 }

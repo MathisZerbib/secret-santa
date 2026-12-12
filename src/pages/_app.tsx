@@ -1,41 +1,45 @@
-import "../app/globals.css";
+import "../styles/globals.css";
 import { AppProps } from "next/app";
-import { ShaderGradientCanvas, ShaderGradient } from "shadergradient";
 import Provider from "@/components/provider";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import { Bodoni_Moda, Manrope } from "next/font/google";
+import { useRouter } from "next/router";
+import { useEffect } from "react";
+import Head from "next/head";
+import { Toaster } from "@/components/ui/toaster";
 
-function MyApp({ Component, pageProps }: AppProps) {
+const display = Bodoni_Moda({ subsets: ["latin"], variable: "--font-display", display: "swap" });
+const sans = Manrope({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
+
+export default function MyApp({ Component, pageProps }: AppProps) {
+  const router = useRouter();
+  useEffect(() => {
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
+      navigator.serviceWorker.register("/sw.js").catch((e) => console.warn("SW", e));
+    }
+  }, []);
+
   return (
     <Provider>
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 1.5, ease: "easeInOut" }}
-      >
-        <div className="relative min-h-screen overflow-hidden">
-          {/* Shader background with smooth fade-in */}
+      <Head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <title>Secret Santa</title>
+      </Head>
+      <div className={`${display.variable} ${sans.variable} pwa-root min-h-[100dvh] text-santa-ink`}>
+        {/* Transitions douces entre les écrans */}
+        <AnimatePresence mode="wait" initial={false}>
           <motion.div
-            className="absolute inset-0"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 1.5, ease: "easeInOut" }}
+            key={router.asPath.split("?")[0]}
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
           >
-            <ShaderGradientCanvas>
-              <ShaderGradient
-                control="query"
-                urlString="https://www.shadergradient.co/customize?animate=on&axesHelper=off&bgColor1=%23000000&bgColor2=%23000000&brightness=1.2&cAzimuthAngle=180&cDistance=3.6&cPolarAngle=90&cameraZoom=2&color1=%23ff5005&color2=%23dbba95&color3=%23d0bce1&destination=onCanvas&embedMode=off&envPreset=lobby&format=gif&fov=45&frameRate=10&gizmoHelper=hide&grain=on&lightType=env&pixelDensity=1&positionX=-1.4&positionY=0&positionZ=0&range=enabled&rangeEnd=40&rangeStart=0&reflection=0.1&rotationX=0&rotationY=10&rotationZ=50&shader=defaults&type=plane&uDensity=1.3&uFrequency=5.5&uSpeed=0.4&uStrength=4&uTime=0&wireframe=false"
-              />
-            </ShaderGradientCanvas>
-          </motion.div>
-
-          {/* Main content */}
-          <div className="relative z-10">
             <Component {...pageProps} />
-          </div>
-        </div>
-      </motion.div>
+          </motion.div>
+        </AnimatePresence>
+      </div>
+      <Toaster />
     </Provider>
   );
 }
-
-export default MyApp;

@@ -1,0 +1,23 @@
+{
+  "name": "Secret Santa",
+  "short_name": "Secret Santa",
+  "description": "Organise ton Secret Santa : tirage au sort, invitations et listes de souhaits.",
+  "lang": "fr",
+  "start_url": "/accueil?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#a30f1c",
+  "theme_color": "#b3121f",
+  "categories": ["lifestyle", "social"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Créer un Secret Santa", "url": "/evenements/nouveau", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Ma wishlist", "url": "/wishlist", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

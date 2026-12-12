@@ -1,0 +1,81 @@
+import { useState } from "react";
+import { useRouter } from "next/router";
+import { signIn, useSession } from "next-auth/react";
+import AppShell from "@/components/pwa/AppShell";
+import { motion } from "framer-motion";
+import { Btn, Card, Empty, Field, Spinner, TextArea, VelvetHero, apiCall, useApi } from "@/components/pwa/ui";
+import { GiftBox, Sparkles } from "@/components/pwa/Illustrations";
+import { formatBudget, formatDate } from "@/lib/secret-santa/format";
+
+interface Invite {
+  id: string; name: string; description: string | null; organizerName: string; exchangeDate: string; signupDeadline: string | null;
+  budgetMin: number | null; budgetMax: number | null; currency: string; location: string | null; isRemote: boolean;
+  status: string; joinedCount: number; invitedAs: string | null; alreadyJoined: boolean;
+}
+
+/** Écrans 07 (invitation) et 08 (rejoindre un groupe). */
+function Rejoindre() {
+  const router = useRouter();
+  const { status } = useSession();
+  const code = router.query.code as string | undefined;
+  const claim = typeof router.query.p === "string" ? router.query.p : "";
+  const { data, loading } = useApi<Invite>(code && status !== "loading" ? `/api/v2/join/${code}${claim ? `?p=${encodeURIComponent(claim)}` : ""}` : null);
+  const [prefs, setPrefs] = useState("");
+  const [joining, setJoining] = useState(false);
+
+  if (loading || status === "loading") return <AppShell publicPage hideTabs><Spinner /></AppShell>;
+  if (!data) return <AppShell publicPage hideTabs><Empty emoji="🔍" title="Invitation introuvable" text="Le lien est peut-être incomplet ou expiré." /></AppShell>;
+
+  const join = async () => {
+    setJoining(true);
+    const r = await apiCall<{ eventId: string }>(`/api/v2/join/${code}`, { method: "POST", body: { giftPreferences: prefs, claimToken: claim || undefined } });
+    setJoining(false);
+    if (r) router.replace(data.status === "OPEN" ? `/evenements/${r.eventId}` : `/evenements/${r.eventId}/tirage`);
+  };
+
+  return (
+    <AppShell publicPage hideTabs>
+      <VelvetHero className="-mx-4 -mt-2 rounded-b-[40px] px-6 pb-10 pt-[calc(2rem+env(safe-area-inset-top))] text-center">
+        <Sparkles count={8} />
+        <motion.div className="relative flex justify-center" initial={{ y: -20, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
+          <GiftBox size={120} tone="green" ribbon="#f4b6c2" />
+        </motion.div>
+        <p className="relative mt-4 text-[13px] text-white/80">( {data.organizerName} t'invite{data.invitedAs ? `, ${data.invitedAs},` : ""} )</p>
+        <h1 className="font-display relative mt-2 text-[46px] leading-[0.95]">{data.name}</h1>
+      </VelvetHero>
+      <Card className="mt-6 space-y-2 text-sm">
+        {data.description && <p>{data.description}</p>}
+        <p>📅 Échange le <b>{formatDate(data.exchangeDate, { weekday: "long", day: "numeric", month: "long" })}</b></p>
+        <p>💶 Budget : <b>{formatBudget(data.budgetMin, data.budgetMax, data.currency)}</b></p>
+        <p>📍 {data.isRemote ? "Échange à distance" : data.location || "Lieu à préciser"}</p>
+        <p>👥 {data.joinedCount} participant(s) déjà inscrit(s)</p>
+        {data.signupDeadline && <p className="text-xs text-stone-500">Inscriptions jusqu'au {formatDate(data.signupDeadline)}</p>}
+      </Card>
+
+      {data.alreadyJoined ? (
+        <Btn block className="mt-6" onClick={() => router.push(`/evenements/${data.id}`)}>Tu participes déjà · Ouvrir</Btn>
+      ) : data.status !== "OPEN" && !data.invitedAs ? (
+        <Card className="mt-6 text-center text-sm">
+          Le tirage a déjà eu lieu. Si tu faisais partie de la liste, connecte-toi avec l'e-mail utilisé par l'organisateur ou demande-lui ton lien personnel.
+          {status !== "authenticated" && <Btn block className="mt-4" onClick={() => signIn(undefined, { callbackUrl: router.asPath })}>Me connecter</Btn>}
+          {status === "authenticated" && <Btn block className="mt-4" loading={joining} onClick={join}>Retrouver mon tirage</Btn>}
+        </Card>
+      ) : status !== "authenticated" ? (
+        <div className="mt-6 space-y-3">
+          <Btn block onClick={() => signIn(undefined, { callbackUrl: router.asPath })}>Rejoindre le Secret Santa</Btn>
+          <p className="text-center text-xs text-stone-500">Connexion rapide avec Google ou un lien par e-mail.</p>
+        </div>
+      ) : (
+        <div className="mt-6 space-y-4">
+          {data.status === "OPEN" && (
+            <Field label="Tes envies (facultatif)" hint="Tu pourras aussi remplir ta wishlist détaillée.">
+              <TextArea value={prefs} onChange={(e) => setPrefs(e.target.value)} placeholder="Livres, plantes, thé… pas de bougies !" />
+            </Field>
+          )}
+          <Btn block loading={joining} onClick={join}>🎄 Je participe</Btn>
+        </div>
+      )}
+    </AppShell>
+  );
+}
+export default Rejoindre;

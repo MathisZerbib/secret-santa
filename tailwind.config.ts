@@ -5,11 +5,21 @@ const config: Config = {
     content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
+    
   ],
   theme: {
   	extend: {
   		colors: {
+  			santa: {
+  				red: '#b3121f',
+  				dark: '#7a0a14',
+  				cream: '#f6efe7',
+  				green: '#1d6b3c',
+  				pine: '#14532d',
+  				pink: '#f4b6c2',
+  				gold: '#d9a441',
+  				ink: '#2a1214'
+  			},
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {

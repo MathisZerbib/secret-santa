@@ -1,0 +1,104 @@
+import { prisma, HttpError, displayName } from "./server";
+import { drawAssignments, DrawImpossibleError } from "./draw";
+import { appUrl, escapeHtml, sendMail } from "./mail";
+
+export async function sendInvitation(eventId: string, participantId: string) {
+  const p = await prisma.participant.findUnique({
+    where: { id: participantId },
+    include: { event: { include: { organizer: true } } },
+  });
+  if (!p?.email || p.status !== "INVITED") return false;
+  const e = p.event;
+  const budget =
+    e.budgetMin || e.budgetMax
+      ? `<br/>Budget : ${[e.budgetMin, e.budgetMax].filter((x) => x != null).join(" à ")} ${e.currency}`
+      : "";
+  const ok = await sendMail({
+    to: p.email,
+    subject: `🎁 ${displayName(e.organizer)} t'invite au Secret Santa « ${e.name} »`,
+    title: `Tu es invité·e au Secret Santa « ${escapeHtml(e.name)} »`,
+    body: `${escapeHtml(displayName(e.organizer))} organise un échange de cadeaux.<br/>Date de l'échange : ${e.exchangeDate.toLocaleDateString("fr-FR")}${budget}`,
+    cta: { label: "Rejoindre le Secret Santa", href: appUrl(`/rejoindre/${e.inviteCode}`) },
+  });
+  if (ok) await prisma.participant.update({ where: { id: p.id }, data: { invitedAt: new Date() } });
+  return ok;
+}
+
+/** Lance le tirage d'un événement. Seul l'organisateur peut l'appeler. */
+export async function runDraw(eventId: string) {
+  const event = await prisma.event.findUnique({
+    where: { id: eventId },
+    include: { participants: true, exclusions: true },
+  });
+  if (!event) throw new HttpError(404, "Événement introuvable.");
+  if (event.status !== "OPEN") throw new HttpError(409, "Le tirage a déjà été effectué.");
+
+  const pool = event.participants.filter((p) => p.status !== "DECLINED");
+  if (pool.length < 3) throw new HttpError(400, "Il faut au moins 3 participants pour un tirage secret.");
+
+  // Éviter de retrouver la même personne que l'édition précédente.
+  const forbiddenDirected: Array<[string, string]> = [];
+  if (event.avoidPreviousEdition && event.previousEditionId) {
+    const prev = await prisma.assignment.findMany({
+      where: { eventId: event.previousEditionId },
+      include: { giver: true, receiver: true },
+    });
+    const keyOf = (p: { userId: string | null; email: string | null }) => p.userId ?? p.email ?? "";
+    const byKey = new Map(pool.map((p) => [keyOf(p), p.id]));
+    for (const a of prev) {
+      const g = byKey.get(keyOf(a.giver));
+      const r = byKey.get(keyOf(a.receiver));
+      if (g && r) forbiddenDirected.push([g, r]);
+    }
+  }
+
+  let result: Map<string, string>;
+  try {
+    result = drawAssignments({
+      participants: pool.map((p) => ({ id: p.id, household: p.household })),
+      exclusions: event.exclusions.map((x) => [x.aId, x.bId] as [string, string]),
+      forbiddenDirected,
+    });
+  } catch (e) {
+    if (e instanceof DrawImpossibleError && forbiddenDirected.length) {
+      // On relâche la contrainte « année précédente » plutôt que de bloquer.
+      result = drawAssignments({
+        participants: pool.map((p) => ({ id: p.id, household: p.household })),
+        exclusions: event.exclusions.map((x) => [x.aId, x.bId] as [string, string]),
+      });
+    } else if (e instanceof DrawImpossibleError) {
+      throw new HttpError(400, "Tirage impossible : les exclusions sont trop nombreuses pour ce groupe.");
+    } else throw e;
+  }
+
+  await prisma.$transaction(async (tx) => {
+    // Verrou optimiste : un seul tirage même en cas de double clic.
+    const updated = await tx.event.updateMany({
+      where: { id: eventId, status: "OPEN" },
+      data: { status: "DRAWN", drawnAt: new Date() },
+    });
+    if (updated.count !== 1) throw new HttpError(409, "Le tirage a déjà été effectué.");
+    await tx.assignment.createMany({
+      data: Array.from(result).map(([giverId, receiverId]) => ({ eventId, giverId, receiverId })),
+    });
+  });
+
+  // Notification : on n'indique JAMAIS le nom tiré dans l'e-mail.
+  await Promise.all(
+    pool
+      .filter((p) => p.email)
+      .map((p) =>
+        sendMail({
+          to: p.email!,
+          subject: `🎅 Le tirage de « ${event.name} » est disponible !`,
+          title: "Ton Secret Santa t'attend",
+          body: `Le tirage au sort de <b>${escapeHtml(event.name)}</b> vient d'être effectué. Ouvre l'application pour découvrir à qui tu vas offrir un cadeau.`,
+          cta: {
+            label: "Découvrir mon tirage",
+            href: appUrl(p.userId ? `/evenements/${event.id}/tirage` : `/rejoindre/${event.inviteCode}`),
+          },
+        })
+      )
+  );
+  return { count: result.size };
+}
