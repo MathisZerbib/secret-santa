@@ -16,15 +16,34 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 3. **Engagement (14–18)** : notifications push/e-mail + rappels, messagerie anonyme, espace groupe, jour J, révélation finale, bilan.
 4. **Conformité & lancement (13, 19, 20)** : RGPD (consentement, suppression compte, rétention), sécurité, paramètres, tests de charge, inspiration cadeaux + affiliation.
 
-## Fait
-- [x] `prisma/schema.prisma` : modèles `Event`, `Participant`, `Exclusion`, `Assignment`, `WishlistItem` + champs profil sur `User`. Migration additive : `prisma/migrations/20261212120000_pwa_secret_santa/migration.sql` (à appliquer : `npx prisma migrate deploy`).
-- [x] `src/lib/secret-santa/draw.ts` : algorithme de tirage (backtracking aléatoire, `crypto.randomInt`). Garantit 1 cadeau offert/reçu par personne, pas d'auto-attribution, exclusions bidirectionnelles, foyers (`household`), interdiction de l'attribution de l'année précédente. Tests : `yarn test` (6 tests OK).
-- [x] `src/lib/secret-santa/server.ts` : helpers API (`api()`, `requireUser`, validation, `loadEventFor`).
-- [x] `src/lib/secret-santa/mail.ts` : envoi SendGrid avec gabarit HTML (no-op si non configuré).
-- [x] `src/lib/secret-santa/service.ts` : `runDraw()` (transaction + verrou anti double tirage, relâche la contrainte « année précédente » si impossible, e-mail sans jamais révéler le nom), `sendInvitation()`.
+## Fait (branche `claude/project-thread-jm547f`)
+**Données & logique**
+- [x] `prisma/schema.prisma` : `Event`, `Participant` (+ `household`, `claimToken`), `Exclusion`, `Assignment`, `WishlistItem`, champs profil sur `User`. Migration additive `prisma/migrations/20261212120000_pwa_secret_santa/` → **à appliquer** : `npx prisma migrate deploy`.
+- [x] `src/lib/secret-santa/draw.ts` : tirage (backtracking aléatoire, `crypto.randomInt`) : 1 cadeau offert/reçu, pas d'auto-attribution, exclusions bidirectionnelles, foyers, pas la même personne que l'édition précédente. `yarn test` (6 tests OK).
+- [x] `service.ts` : `runDraw()` (transaction + verrou anti double tirage, min 3 participants, relâche « année précédente » si impossible), `sendInvitation()`. `mail.ts` : SendGrid (no-op si non configuré). `server.ts` : helpers API.
 
-## Reste à faire (ordre conseillé)
-Voir la section « Avancement » en bas, mise à jour au fil de l'eau.
+**API `/api/v2/*`** (toutes authentifiées sauf GET `join/[code]`)
+- `events` GET (mes événements) / POST (création wizard) · `events/[id]` GET/PATCH/DELETE · `events/[id]/participants` POST (ajout) / PATCH (`remind`, `exclusion`, foyer) / DELETE · `events/[id]/draw` POST (organisateur) · `events/[id]/me` GET (MON tirage + wishlist du destinataire) / POST (`reveal`, `reserve`, `preferences`) · `join/[code]` GET (aperçu) / POST (rejoindre ou rattacher) · `wishlist`, `wishlist/[id]` · `me` GET/PATCH/DELETE (suppression RGPD).
+
+**PWA & écrans** (pages router, flag `Page.pwa = true` → pas de fond shader, three.js chargé à la demande : 391 kB → 151 kB)
+- [x] `public/manifest.webmanifest`, `public/sw.js` (réseau d'abord, jamais de cache sur `/api`, page `offline.html`, handlers push prêts), icônes `public/icons/`, `_document.tsx`.
+- [x] Auth : Google + **lien magique e-mail** (SendGrid) + Apple (si `APPLE_ID`/`APPLE_SECRET`, et `NEXT_PUBLIC_APPLE_LOGIN=1` pour afficher le bouton). Page de connexion `/bienvenue`. Création client Stripe désormais optionnelle.
+- [x] Écrans : `/bienvenue` (01-02), `/accueil` (04), `/evenements` (05, filtres), `/evenements/nouveau` (06, 5 étapes + import liste + exclusions), `/evenements/[id]` (gestion, partage lien/QR/WhatsApp, liens perso, relance, tirage), `/evenements/[id]/tirage` (09-10-12 : animation, révélation, wishlist + réservation discrète), `/rejoindre/[code]` (07-08), `/wishlist` (11), `/profil` (03-19-20 : avatar, notifs, déconnexion, suppression compte).
+- [x] `next build` OK, `tsc` OK. Règle ESLint `react/no-unescaped-entities` désactivée (apostrophes françaises).
+
+## Reste à faire (ordre conseillé pour Noël)
+1. **Déployer** : appliquer la migration sur Supabase, configurer les variables d'env sur Vercel, ajouter l'URL de callback e-mail/Google, tester le parcours complet sur un vrai téléphone (créer → inviter → rejoindre → tirage → révélation).
+2. Enregistrer l'acceptation des CGU côté serveur après la 1ʳᵉ connexion (`PATCH /api/v2/me { acceptTerms: true }`) + pages CGU / confidentialité.
+3. Rappels automatiques (cron Vercel) : date limite d'inscription, J-7 et J-1 de l'échange.
+4. Rediriger `/` vers `/accueil` (ou `/bienvenue`) une fois la PWA validée ; supprimer l'ancienne app et Stripe.
+5. Étape 3 : notifications push (web-push + abonnement), messagerie anonyme (écran 14), espace groupe (15), jour J (16), révélation finale (17), bilan + « nouvelle édition » qui pré-remplit `previousEditionId` (18).
+6. Étape 4 : inspiration cadeaux + liens d'affiliation (13), FAQ, politique de rétention, rate limiting sur `/api/v2/join`, tests de charge.
+
+## Points d'attention connus
+- L'ancienne route `src/pages/api/organize-secret-santa.ts` tire parmi **tous** les `Recipient` de la base (pas par groupe) et sans contraintes : ne plus l'utiliser.
+- Supprimer un compte supprime aussi les événements qu'il organise (cascade) ; à revoir si on veut transférer l'organisation.
+- Après le tirage, un participant ne peut plus être retiré (procédure de remplacement à concevoir).
+- Pas encore de tests d'API/E2E (seul l'algorithme est testé).
 
 ## Règles de confidentialité à respecter partout
 - Un participant ne voit que **sa** propre attribution (`Assignment.giverId = moi`). L'organisateur **ne voit pas** les tirages.
@@ -36,4 +55,4 @@ Voir la section « Avancement » en bas, mise à jour au fil de l'eau.
 `SUPABASE_URL` (Postgres), `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID/SECRET`, `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL`, `SENDGRID_FROM_NAME`, `NEXT_PUBLIC_APP_URL`. Optionnel : `APPLE_ID`, `APPLE_SECRET` (connexion Apple activée seulement si présents).
 
 ## Avancement
-- 2026-12-12 : étape 1 en cours (schéma, tirage, helpers serveur faits). Suivant : routes API `/api/v2/*`, puis écrans.
+- 2026-12-12 : étapes 1 et 2 (MVP) codées, build OK. Suivant : déploiement + test sur téléphone (point 1 ci-dessus).
