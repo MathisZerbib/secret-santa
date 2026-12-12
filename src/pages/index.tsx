@@ -1,309 +1,360 @@
+import { useState } from "react";
 import Head from "next/head";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useSession } from "next-auth/react";
-import { motion } from "framer-motion";
-import { ArrowRight, Check, Lock, Shuffle, Gift, Bell, Smartphone, Heart } from "lucide-react";
-import { Bauble, GiftBox, Ribbon, Sparkles, CATEGORY_ART } from "@/components/pwa/Illustrations";
+import { motion, useReducedMotion } from "framer-motion";
+import { Lock, Users, Link2, Sparkle } from "lucide-react";
+import FlipCard from "@/components/bits/FlipCard";
+import ClickSpark from "@/components/bits/ClickSpark";
+import AnimatedList, { type AnimatedListEntry } from "@/components/bits/AnimatedList";
+import { TagPaper, TagString, WaxSeal } from "@/components/pwa/GiftTag";
+import { Bauble } from "@/components/pwa/Illustrations";
 
-const YEAR = new Date().getMonth() >= 1 ? new Date().getFullYear() : new Date().getFullYear() - 1;
+// GSAP + SplitText : chargés seulement côté client.
+const Shuffle = dynamic(() => import("@/components/bits/Shuffle"), { ssr: false });
+const Folder = dynamic(() => import("@/components/bits/Folder"), { ssr: false });
+
 const START = "/connexion?callbackUrl=%2Fevenements%2Fnouveau";
+const DEMO_NAMES = ["Léa", "Hugo", "Mamie Jo", "Camille", "Marc", "Inès"];
+const EASE = [0.16, 1, 0.3, 1] as const;
 
-const STEPS = [
-  { n: "01", t: "Crée ton événement", d: "Un nom, une date, un budget. Famille, amis ou collègues : deux minutes suffisent." },
-  { n: "02", t: "Invite ta tribu", d: "Partage un lien, un QR code ou envoie les invitations par e-mail. Chacun rejoint en un clic." },
-  { n: "03", t: "Tire au sort", d: "Le tirage respecte couples et exclusions. Chacun découvre en secret à qui il offre." },
-];
+/* Étiquette de démonstration : on la retourne, un prénom se mélange. */
+function DemoTag() {
+  const reduce = useReducedMotion();
+  const [flipped, setFlipped] = useState(false);
+  const [round, setRound] = useState(0);
+  const name = DEMO_NAMES[round % DEMO_NAMES.length];
 
-const FEATURES = [
-  { icon: Lock, t: "Vraiment secret", d: "Même l'organisateur ne voit pas le tirage. Personne ne triche, personne ne spoile." },
-  { icon: Shuffle, t: "Exclusions & foyers", d: "Pas de cadeau à son conjoint, ni au même que l'an dernier. Le tirage s'adapte." },
-  { icon: Gift, t: "Listes d'envies", d: "Chacun note ses idées. Tu réserves un cadeau sans que l'autre le sache." },
-  { icon: Bell, t: "Rappels doux", d: "Un petit mot à ceux qui n'ont pas encore rejoint, en un geste." },
-  { icon: Smartphone, t: "S'installe comme une app", d: "Ajoute-la à ton écran d'accueil. Pas de store, pas de téléchargement." },
-  { icon: Heart, t: "100 % gratuit", d: "Sans abonnement ni publicité intrusive. Juste la magie de Noël." },
-];
-
-const FAQ = [
-  ["C'est vraiment gratuit ?", "Oui. L'app est financée par des suggestions de cadeaux partenaires, jamais par tes données."],
-  ["Faut-il que tout le monde crée un compte ?", "Chaque participant se connecte (Google ou lien par e-mail) pour voir son tirage en secret et remplir sa liste."],
-  ["Et si on est un nombre impair ?", "Aucun souci : le tirage forme une chaîne où chacun offre et reçoit exactement un cadeau, dès 3 participants."],
-  ["Mes données sont-elles revendues ?", "Jamais. Elles servent uniquement à organiser tes Secret Santa, et tu peux supprimer ton compte à tout moment."],
-];
-
-const rise = {
-  initial: { opacity: 0, y: 24 },
-  whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true, margin: "-60px" },
-  transition: { duration: 0.7, ease: [0.2, 0.8, 0.2, 1] },
-} as const;
-
-function CTA({ children, href = START, light }: { children: React.ReactNode; href?: string; light?: boolean }) {
   return (
-    <Link
-      href={href}
-      className={
-        "group inline-flex h-14 items-center justify-center gap-2 rounded-full px-7 text-[15px] font-bold tracking-tight transition active:scale-[0.97] " +
-        (light
-          ? "bg-santa-cream text-santa-red shadow-[0_14px_30px_-12px_rgba(40,0,6,0.7)] hover:bg-white"
-          : "bg-gradient-to-b from-[#d0202f] to-santa-dark text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_12px_26px_-10px_rgba(122,10,20,0.75)]")
-      }
-    >
-      {children}
-      <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
-    </Link>
-  );
-}
-
-/** Carte d'événement flottante (aperçu de l'app dans le héros). */
-function PreviewCard() {
-  return (
-    <div className="glass w-[260px] rounded-[26px] p-4 text-white">
-      <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.18em] text-white/70">
-        <span>Famille Martin</span>
-        <span>J-13</span>
-      </div>
-      <p className="font-display mt-2 text-[26px] leading-none">Noël au chalet</p>
-      <div className="mt-3 flex -space-x-2">
-        {["🦊", "🐻", "🦉", "🐰", "🦌"].map((a) => (
-          <span key={a} className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-white/60 bg-santa-cream text-base">{a}</span>
-        ))}
-      </div>
-      <div className="mt-3 flex items-center justify-between rounded-2xl bg-white/15 px-3 py-2 text-[12px] font-semibold">
-        <span>Tu offres à…</span>
-        <span className="font-display text-lg italic">Léa</span>
-      </div>
+    <div className="relative flex flex-col items-center">
+      <span aria-hidden className="h-3 w-3 rounded-full bg-[#d9a441] shadow-[0_2px_4px_rgba(60,0,8,0.5),inset_0_1px_1px_rgba(255,255,255,0.6)]" />
+      <TagString height={90} className="-mb-[30px] -mt-1.5" />
+      <motion.div
+        style={{ transformOrigin: "50% -90px" }}
+        initial={reduce ? false : { rotate: -9, y: -40, opacity: 0 }}
+        animate={{ rotate: 0, y: 0, opacity: 1 }}
+        transition={{ type: "spring", stiffness: 60, damping: 7, mass: 1.1, delay: 0.25 }}
+      >
+        <ClickSpark sparkColor={["#d9a441", "#ffe3a1", "#f7c5cf"]} sparkCount={12} sparkRadius={46} sparkSize={12} shape="star" duration={620}>
+          <FlipCard
+            width={250}
+            height={330}
+            radius={0}
+            background="transparent"
+            shadow={false}
+            glareOpacity={0.12}
+            ariaLabel="Retourner l'étiquette de démonstration"
+            flipped={flipped}
+            onFlipChange={(f) => {
+              setFlipped(f);
+              if (!f) setRound((r) => r + 1);
+            }}
+            front={
+              <TagPaper tone="pink">
+                <p className="font-display text-[34px] leading-[0.95] text-santa-dark">
+                  À ouvrir
+                  <br />
+                  le 25
+                </p>
+                <div className="mt-5">
+                  <WaxSeal size={70} label="SS" />
+                </div>
+                <p className="mt-5 text-[13px] font-semibold text-santa-dark/70">Retourne-moi</p>
+              </TagPaper>
+            }
+            back={
+              <TagPaper tone="cream">
+                <p className="text-[14px] font-semibold text-santa-dark/70">Cette année, tu offres à</p>
+                <div className="mt-2 min-h-[64px] font-display text-[46px] leading-none text-santa-red">
+                  {flipped ? (
+                    <Shuffle
+                      key={round}
+                      text={name}
+                      tag="span"
+                      shuffleTimes={3}
+                      duration={0.45}
+                      stagger={0.05}
+                      animationMode="evenodd"
+                      triggerOnHover={false}
+                      triggerOnce
+                      threshold={0}
+                      rootMargin="0px"
+                      scrambleCharset="abcdefghijklmnopqrstuvwxyzéè"
+                    />
+                  ) : (
+                    <span className="opacity-0">{name}</span>
+                  )}
+                </div>
+                <p className="mt-5 max-w-[15ch] text-[13px] leading-snug text-santa-dark/60">Exemple. Ton vrai tirage reste dans l&apos;app.</p>
+              </TagPaper>
+            }
+          />
+        </ClickSpark>
+      </motion.div>
     </div>
   );
 }
 
+/* Données de démonstration (synthétiques, signalées comme exemple). */
+const PARTICIPANTS: AnimatedListEntry[] = [
+  { id: 1, title: "Camille", description: "Organisatrice, participe aussi", meta: "a rejoint" },
+  { id: 2, title: "Hugo", description: "Même foyer que Camille", meta: "a rejoint" },
+  { id: 3, title: "Mamie Jo", description: "Ajoutée à la main, lien perso envoyé", meta: "invitée" },
+  { id: 4, title: "Léa", description: "Ne tire pas Hugo, comme l'an dernier", meta: "a rejoint" },
+  { id: 5, title: "Marc", description: "Liste d'envies remplie", meta: "a rejoint" },
+  { id: 6, title: "Inès", description: "Relancée hier", meta: "invitée" },
+];
+
+const WISHES = [
+  { title: "Gants en cuir, taille 7", description: "Doublés, couleur cognac de préférence." },
+  { title: "Le dernier Joël Dicker", description: "En poche, je lis dans le métro." },
+  { title: "Atelier céramique", description: "Une séance à deux, un samedi." },
+  { title: "Bougie figue noire", description: "La grande, pas le format voyage." },
+];
+
+const STEPS = [
+  { n: "1", t: "Crée le groupe", d: "Un nom, une date d'échange, un budget. Deux minutes." },
+  { n: "2", t: "Invite tout le monde", d: "Un lien, un QR code ou WhatsApp. Chacun rejoint en un clic." },
+  { n: "3", t: "Lance le tirage", d: "Couples et exclusions respectés. Chacun découvre son nom, seul." },
+];
+
+const FAQ = [
+  ["C'est vraiment gratuit ?", "Oui, sans abonnement ni publicité. L'app pourra suggérer des idées cadeaux de partenaires, jamais revendre tes données."],
+  ["Tout le monde doit créer un compte ?", "Chaque participant se connecte avec Google ou un lien reçu par e-mail. C'est ce qui garantit que lui seul voit son tirage."],
+  ["À partir de combien de personnes ?", "Dès 3 participants. Le tirage forme une chaîne où chacun offre et reçoit exactement un cadeau."],
+  ["Faut-il installer quelque chose ?", "Non. Sur ton téléphone, ajoute la page à ton écran d'accueil et elle s'ouvre comme une app."],
+];
+
+const ctaClass =
+  "inline-flex h-[58px] items-center justify-center rounded-full bg-[#fbeee6] px-8 text-[16px] font-bold text-santa-red shadow-[0_18px_30px_-14px_rgba(40,0,6,0.8)] transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
+const h2Class = "font-display text-[clamp(2.8rem,6vw,5.2rem)] leading-[0.92] tracking-[-0.03em] [text-wrap:balance]";
+
 export default function Landing() {
   const { status } = useSession();
   const authed = status === "authenticated";
+  const startHref = authed ? "/evenements/nouveau" : START;
 
   return (
-    <>
+    <div className="landing">
       <Head>
-        <title>Secret Santa — Organise ton échange de cadeaux en 2 minutes</title>
-        <meta name="description" content="Crée ton Secret Santa gratuit : invitations par lien, tirage au sort secret avec exclusions, listes d'envies et réservation de cadeaux. S'installe comme une app." />
-        <meta property="og:title" content="Secret Santa — l'échange de cadeaux, sans le casse-tête" />
-        <meta property="og:description" content="Invitations, tirage au sort secret et listes d'envies. Gratuit." />
+        <title>Secret Santa : organise ton échange de cadeaux de Noël</title>
+        <meta
+          name="description"
+          content="Crée ton Secret Santa gratuitement : invitations par lien, tirage au sort secret qui respecte couples et exclusions, listes d'envies et réservation discrète."
+        />
+        <meta property="og:title" content="Secret Santa : tire au sort, garde le secret" />
+        <meta property="og:description" content="Invitations, tirage secret et listes d'envies. Gratuit et sans pub." />
         <meta property="og:image" content="/og.png" />
         <meta name="twitter:card" content="summary_large_image" />
       </Head>
 
-      {/* ------------------------------------------------------------ HÉROS */}
-      <section className="velvet grain relative overflow-hidden text-white">
-        <Sparkles count={14} />
-        <nav className="relative z-20 mx-auto flex max-w-6xl items-center justify-between px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] md:px-8">
-          <Link href="/" className="font-display text-2xl italic">Secret Santa</Link>
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <a href="#comment" className="hidden rounded-full px-4 py-2 text-white/80 hover:text-white md:block">Comment ça marche</a>
-            <a href="#faq" className="hidden rounded-full px-4 py-2 text-white/80 hover:text-white md:block">FAQ</a>
-            <Link href={authed ? "/accueil" : "/connexion"} className="glass rounded-full px-5 py-2.5">
+      {/* HÉROS */}
+      <header className="velvet grain relative overflow-hidden text-[#fde3e8]">
+        <nav className="relative z-20 mx-auto flex max-w-[1240px] items-center justify-between px-5 pt-[calc(1rem+env(safe-area-inset-top))] md:px-10">
+          <Link href="/" className="font-display text-[26px] leading-none text-white">
+            Secret Santa
+          </Link>
+          <div className="flex items-center gap-1 text-[15px] font-semibold">
+            <a href="#etapes" className="hidden rounded-full px-4 py-2 text-[#fde3e8]/80 transition hover:text-white md:block">
+              Comment ça marche
+            </a>
+            <a href="#questions" className="hidden rounded-full px-4 py-2 text-[#fde3e8]/80 transition hover:text-white md:block">
+              Questions
+            </a>
+            <Link href={authed ? "/accueil" : "/connexion"} className="rounded-full border border-[#fde3e8]/40 px-5 py-2.5 text-white transition hover:bg-white/10">
               {authed ? "Ouvrir l'app" : "Se connecter"}
             </Link>
           </div>
         </nav>
 
-        <div className="relative z-10 mx-auto grid max-w-6xl items-center gap-10 px-5 pb-20 pt-10 md:grid-cols-[1.1fr_1fr] md:px-8 md:pb-28 md:pt-16">
-          <div>
-            <motion.p {...rise} className="text-[11px] font-bold uppercase tracking-[0.24em] text-white/75">
-              Noël {YEAR} · Gratuit · Sans pub
-            </motion.p>
+        <div className="relative z-10 mx-auto grid max-w-[1240px] items-start gap-6 px-5 pb-24 pt-10 md:grid-cols-[1.25fr_0.75fr] md:px-10 md:pb-32 md:pt-6">
+          <div className="md:pt-20">
             <motion.h1
-              initial={{ opacity: 0, y: 30 }}
+              initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.9, ease: [0.2, 0.8, 0.2, 1] }}
-              className="font-display mt-4 text-[64px] leading-[0.86] tracking-tight sm:text-[84px] lg:text-[104px]"
+              transition={{ duration: 1, ease: EASE }}
+              className="font-display text-[clamp(3.6rem,9.5vw,8.4rem)] leading-[0.86] tracking-[-0.035em] text-white"
             >
-              L&apos;échange
+              Tire au sort,
               <br />
-              de cadeaux,
-              <br />
-              <span className="italic text-santa-pink">sans le casse-tête.</span>
+              garde le secret.
             </motion.h1>
-            <div className="-ml-1 mt-2 opacity-90"><Ribbon width={200} /></div>
-            <motion.p {...rise} className="mt-4 max-w-md text-[17px] leading-relaxed text-white/85">
-              Invite ta famille, tes amis ou tes collègues, lance un tirage au sort 100 % secret et laisse chacun partager sa liste d&apos;envies.
-            </motion.p>
-            <motion.div {...rise} className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <CTA light href={authed ? "/evenements/nouveau" : START}>Organiser mon Secret Santa</CTA>
-              <a href="#comment" className="glass inline-flex h-14 items-center justify-center rounded-full px-7 text-[15px] font-bold">
-                Comment ça marche
-              </a>
-            </motion.div>
-            <ul className="mt-8 flex flex-wrap gap-x-5 gap-y-2 text-[13px] font-semibold text-white/80">
-              {["Prêt en 2 minutes", "Dès 3 participants", "Installable sur mobile"].map((t) => (
-                <li key={t} className="flex items-center gap-1.5"><Check className="h-4 w-4 text-santa-pink" />{t}</li>
+            <p className="mt-8 max-w-[34rem] text-[18px] leading-[1.6] text-[#fde3e8]/90">
+              Invite ta famille ou tes collègues par un simple lien. Le tirage respecte les couples et les exclusions, et personne, pas même toi qui organises, ne voit qui offre à qui.
+            </p>
+            <div className="mt-9 flex flex-col gap-4 sm:flex-row sm:items-center">
+              <Link href={startHref} className={ctaClass}>
+                Organiser mon Secret Santa
+              </Link>
+              <p className="text-[14px] text-[#fde3e8]/75">Gratuit, sans pub, dès 3 personnes.</p>
+            </div>
+          </div>
+
+          <div className="relative mt-2 flex justify-center md:mt-6 md:justify-end md:pr-10">
+            <DemoTag />
+            <Bauble tone="green" size={64} className="absolute bottom-6 left-2 hidden md:block" />
+            <Bauble tone="gold" size={40} className="absolute right-0 top-[52%] hidden md:block" />
+          </div>
+        </div>
+      </header>
+
+      {/* ÉTAPES */}
+      <section id="etapes" className="relative scroll-mt-4 overflow-hidden bg-[#f7c5cf] text-santa-dark">
+        <div className="mx-auto max-w-[1240px] px-5 pb-24 pt-20 md:px-10 md:pb-32 md:pt-28">
+          <h2 className={`${h2Class} max-w-[14ch]`}>Prêt en trois étapes</h2>
+          <div className="relative mt-14 md:mt-20">
+            <svg aria-hidden className="absolute left-0 right-0 top-0 hidden h-10 w-full md:block" preserveAspectRatio="none" viewBox="0 0 1000 40">
+              <path d="M0 6 C 250 34, 750 34, 1000 6" stroke="#b8862f" strokeWidth="2.5" fill="none" vectorEffect="non-scaling-stroke" />
+            </svg>
+            <ol className="grid gap-10 md:grid-cols-3 md:gap-8">
+              {STEPS.map((s, i) => (
+                <li key={s.n} className="flex flex-col items-center md:pt-4" style={{ transform: `rotate(${[-2.5, 1.5, -1][i]}deg)` }}>
+                  <span aria-hidden className="h-8 w-[2.5px] bg-[#b8862f]" />
+                  <div className="-mt-3 h-[250px] w-full max-w-[290px] md:h-[290px]">
+                    <TagPaper tone={(["cream", "red", "green"] as const)[i]}>
+                      <span className="font-display text-[72px] leading-none">{s.n}</span>
+                      <h3 className="font-display mt-3 text-[30px] leading-none">{s.t}</h3>
+                      <p className="mt-3 text-[15px] leading-snug opacity-85">{s.d}</p>
+                    </TagPaper>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      {/* SECRET */}
+      <section className="velvet-green grain relative overflow-hidden text-[#e4f5e9]">
+        <div className="relative mx-auto grid max-w-[1240px] grid-cols-1 items-center gap-14 px-5 py-24 md:grid-cols-[1fr_minmax(0,460px)] md:px-10 md:py-32">
+          <div className="min-w-0">
+            <h2 className={`${h2Class} max-w-[13ch] text-white`}>L&apos;organisateur joue aussi, sans rien voir.</h2>
+            <p className="mt-7 max-w-[32rem] text-[18px] leading-[1.6] text-[#e4f5e9]/90">
+              Tu gères les invitations, les relances et les règles. Le résultat du tirage, lui, n&apos;apparaît que sur le téléphone de chaque participant.
+            </p>
+            <ul className="mt-9 space-y-4 text-[16px]">
+              {(
+                [
+                  [Users, "Les membres d'un même foyer ne se tirent jamais entre eux."],
+                  [Lock, "Une exclusion vaut dans les deux sens, et l'an dernier est évité."],
+                  [Link2, "Un oncle sans compte ? Il reçoit son lien personnel."],
+                ] as const
+              ).map(([Icon, t]) => (
+                <li key={t} className="flex items-start gap-3">
+                  <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[#d9a441]" strokeWidth={2} />
+                  <span>{t}</span>
+                </li>
               ))}
             </ul>
           </div>
 
-          {/* Composition 3D : cadeau géant, boules flottantes, carte en verre */}
-          <div className="relative mx-auto h-[380px] w-full max-w-[460px] md:h-[520px]">
-            <span aria-hidden className="font-display pointer-events-none absolute -top-6 right-0 select-none text-[150px] leading-none text-white/10 md:text-[210px]">
-              {YEAR}
-            </span>
-            <div className="absolute inset-0 flex items-center justify-center pb-32 md:pb-40">
-            <motion.div
-              initial={{ scale: 0.5, opacity: 0, rotate: 12 }}
-              animate={{ scale: 1, opacity: 1, rotate: 0 }}
-              transition={{ type: "spring", stiffness: 90, damping: 12, delay: 0.2 }}
-            >
-              <motion.div animate={{ y: [0, -14, 0], rotate: [-2, 2, -2] }} transition={{ repeat: Infinity, duration: 5, ease: "easeInOut" }}>
-                <GiftBox size={260} tone="green" ribbon="#f4b6c2" />
-              </motion.div>
-            </motion.div>
+          <div className="min-w-0">
+            <p className="mb-3 text-[13px] text-[#e4f5e9]/70">Exemple de groupe, vu par l&apos;organisatrice</p>
+            <AnimatedList
+              items={PARTICIPANTS}
+              theme="dark"
+              accentColor="#d9a441"
+              width="100%"
+              maxHeight={420}
+              animateOnce
+              selectOnHover={false}
+              displayScrollbar={false}
+              style={
+                {
+                  "--al-frame": "rgba(6, 40, 20, 0.45)",
+                  "--al-frame-edge": "rgba(217, 164, 65, 0.25)",
+                  "--al-tile": "linear-gradient(180deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.05) 100%)",
+                  "--al-tile-edge": "rgba(255, 255, 255, 0.10)",
+                  "--al-tile-shadow": "0 6px 14px -8px rgba(0, 20, 8, 0.7)",
+                } as React.CSSProperties
+              }
+              renderItem={(item) => {
+                const p = item as AnimatedListEntry;
+                return (
+                  <div className="flex w-full items-center gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f7c5cf] font-display text-[18px] text-santa-dark">
+                      {String(p.title).charAt(0)}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] font-bold text-white">{p.title}</span>
+                      <span className="block truncate text-[13px] text-[#e4f5e9]/70">{p.description}</span>
+                    </span>
+                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[12px] font-semibold ${p.meta === "invitée" ? "bg-white/10 text-[#e4f5e9]/80" : "bg-[#d9a441]/20 text-[#ffe3a1]"}`}>
+                      {p.meta}
+                    </span>
+                  </div>
+                );
+              }}
+            />
+            <div className="mt-3 flex items-center gap-3 rounded-2xl border border-[#d9a441]/40 bg-black/15 px-4 py-3 text-[14px]">
+              <Lock className="h-4 w-4 shrink-0 text-[#d9a441]" />
+              Tirage fait le 12 décembre. Tu ne vois que le tien.
             </div>
-            <Bauble tone="pink" size={84} className="absolute left-2 top-6" initial={{ y: -60, opacity: 0 }} animate={{ y: [0, 10, 0], opacity: 1 }} transition={{ y: { repeat: Infinity, duration: 3.6, ease: "easeInOut" }, opacity: { duration: 0.6, delay: 0.5 } }} />
-            <Bauble tone="gold" size={58} className="absolute right-6 top-24" initial={{ opacity: 0 }} animate={{ y: [0, -8, 0], opacity: 1 }} transition={{ y: { repeat: Infinity, duration: 4.2, ease: "easeInOut" }, opacity: { duration: 0.6, delay: 0.7 } }} />
-            <Bauble tone="silver" size={48} className="absolute bottom-24 left-0" initial={{ opacity: 0 }} animate={{ y: [0, 6, 0], opacity: 1 }} transition={{ y: { repeat: Infinity, duration: 3.2, ease: "easeInOut" }, opacity: { duration: 0.6, delay: 0.9 } }} />
-            <motion.div
-              className="absolute bottom-0 right-0 md:bottom-4"
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 0.6 }}
-            >
-              <motion.div animate={{ y: [0, -6, 0] }} transition={{ repeat: Infinity, duration: 4.6, ease: "easeInOut" }} style={{ rotate: -3 }}>
-                <PreviewCard />
-              </motion.div>
-            </motion.div>
-          </div>
-        </div>
-        {/* bord arrondi vers la section crème */}
-        <div className="absolute inset-x-0 bottom-0 h-8 rounded-t-[32px] bg-santa-cream md:h-12 md:rounded-t-[48px]" />
-      </section>
-
-      {/* ------------------------------------------------- COMMENT ÇA MARCHE */}
-      <section id="comment" className="mx-auto max-w-6xl scroll-mt-8 px-5 py-20 md:px-8 md:py-28">
-        <motion.div {...rise} className="max-w-2xl">
-          <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-santa-red">Comment ça marche</p>
-          <h2 className="font-display mt-3 text-5xl leading-[0.95] tracking-tight md:text-7xl">
-            Trois étapes, <span className="italic text-santa-red">zéro prise de tête.</span>
-          </h2>
-        </motion.div>
-        <div className="mt-12 grid gap-5 md:grid-cols-3">
-          {STEPS.map((s, i) => (
-            <motion.div key={s.n} {...rise} transition={{ ...rise.transition, delay: i * 0.12 }} className="glass-light relative overflow-hidden rounded-[30px] p-7">
-              <span className="font-display block text-[88px] leading-[0.8] text-santa-red/90">{s.n}</span>
-              <h3 className="font-display mt-6 text-3xl leading-none">{s.t}</h3>
-              <p className="mt-3 text-[15px] leading-relaxed text-santa-ink/70">{s.d}</p>
-            </motion.div>
-          ))}
-        </div>
-      </section>
-
-      {/* ------------------------------------------------------ SECRET (vert) */}
-      <section className="px-3 md:px-6">
-        <div className="velvet-green grain relative mx-auto max-w-6xl overflow-hidden rounded-[36px] px-6 py-16 text-white md:rounded-[48px] md:px-14 md:py-24">
-          <Sparkles count={8} />
-          <div className="relative grid items-center gap-10 md:grid-cols-[1.2fr_1fr]">
-            <motion.div {...rise}>
-              <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-white/70">Promis, juré</p>
-              <h2 className="font-display mt-3 text-5xl leading-[0.92] tracking-tight md:text-7xl">
-                Même l&apos;organisateur <span className="italic text-santa-pink">ne sait pas.</span>
-              </h2>
-              <p className="mt-5 max-w-md text-[16px] leading-relaxed text-white/85">
-                Chaque participant ne voit que son propre résultat, et l&apos;organisateur n&apos;a aucun accès au tirage. Tu peux organiser et jouer, sans te gâcher la surprise.
-              </p>
-            </motion.div>
-            <motion.div {...rise} className="relative mx-auto flex h-64 w-64 items-center justify-center md:h-80 md:w-80">
-              <div className="glass absolute inset-6 rounded-full" />
-              <motion.div animate={{ rotate: [0, 6, -6, 0] }} transition={{ repeat: Infinity, duration: 6 }}>
-                <Bauble tone="red" size={170} />
-              </motion.div>
-              <span className="glass absolute bottom-6 right-2 flex h-14 w-14 items-center justify-center rounded-full"><Lock className="h-6 w-6" /></span>
-            </motion.div>
           </div>
         </div>
       </section>
 
-      {/* ----------------------------------------------------- FONCTIONNALITÉS */}
-      <section className="mx-auto max-w-6xl px-5 py-20 md:px-8 md:py-28">
-        <motion.h2 {...rise} className="font-display max-w-3xl text-5xl leading-[0.95] tracking-tight md:text-7xl">
-          Tout ce qu&apos;il faut, <span className="italic text-santa-red">rien de trop.</span>
-        </motion.h2>
-        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {FEATURES.map((f, i) => (
-            <motion.div key={f.t} {...rise} transition={{ ...rise.transition, delay: (i % 3) * 0.08 }} className="glass-light rounded-[28px] p-6">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-b from-[#d0202f] to-santa-dark text-white shadow-[0_8px_18px_-8px_rgba(122,10,20,0.8)]">
-                <f.icon className="h-5 w-5" />
-              </span>
-              <h3 className="mt-5 text-lg font-extrabold tracking-tight">{f.t}</h3>
-              <p className="mt-1.5 text-[15px] leading-relaxed text-santa-ink/70">{f.d}</p>
-            </motion.div>
-          ))}
+      {/* ENVIES */}
+      <section className="relative overflow-hidden bg-[#4a0710] text-[#fde3e8]">
+        <div className="mx-auto grid max-w-[1240px] grid-cols-1 items-center gap-12 px-5 py-24 md:grid-cols-[minmax(0,1fr)_1fr] md:px-10 md:py-32">
+          <div className="order-2 flex min-h-[380px] items-center justify-center md:order-1">
+            <Folder items={WISHES} label="Envies de Léa" color="#c4162a" paperColor="#fbeee6" size={1.6} layout="spread" theme="dark" variant="solid" />
+          </div>
+          <div className="order-1 md:order-2">
+            <h2 className={`${h2Class} max-w-[12ch] text-white`}>Une pochette d&apos;envies pour chacun.</h2>
+            <p className="mt-7 max-w-[30rem] text-[18px] leading-[1.6] text-[#fde3e8]/85">
+              Chaque participant y glisse ses idées, avec un lien et un prix s&apos;il veut. Quand tu réserves l&apos;une d&apos;elles, la personne n&apos;en sait rien jusqu&apos;au jour J.
+            </p>
+            <p className="mt-6 flex items-center gap-2 text-[14px] text-[#fde3e8]/65">
+              <Sparkle className="h-4 w-4 text-[#d9a441]" /> Ouvre la pochette pour voir un exemple.
+            </p>
+          </div>
         </div>
       </section>
 
-      {/* ------------------------------------------------------ INSPIRATION */}
-      <section className="mx-auto max-w-6xl px-5 pb-20 md:px-8 md:pb-28">
-        <div className="grid items-end gap-6 md:grid-cols-2">
-          <motion.div {...rise}>
-            <p className="text-[11px] font-bold uppercase tracking-[0.24em] text-santa-red">En panne d&apos;idée ?</p>
-            <h2 className="font-display mt-3 text-5xl leading-[0.95] tracking-tight md:text-6xl">Des idées cadeaux pour chaque budget.</h2>
-          </motion.div>
-          <motion.p {...rise} className="text-[16px] leading-relaxed text-santa-ink/70 md:pb-2">
-            Parcours les catégories, pioche dans la liste d&apos;envies de ton destinataire et réserve ton cadeau en toute discrétion.
-          </motion.p>
-        </div>
-        <div className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            ["FASHION", "Mode"], ["BEAUTY", "Beauté"], ["HOME", "Maison"], ["CULTURE", "Culture"],
-            ["FOOD", "Gourmand"], ["TECH", "High-tech"], ["EXPERIENCE", "Expériences"], ["OTHER", "Surprises"],
-          ].map(([k, label], i) => (
-            <motion.div
-              key={k}
-              {...rise}
-              transition={{ ...rise.transition, delay: (i % 4) * 0.06 }}
-              whileHover={{ y: -4 }}
-              className={`flex aspect-square flex-col justify-between rounded-[26px] bg-gradient-to-br p-4 shadow-[0_12px_30px_-18px_rgba(120,20,30,0.5)] ${CATEGORY_ART[k].tone}`}
-            >
-              <span className="text-5xl md:text-6xl">{CATEGORY_ART[k].emoji}</span>
-              <span className="font-display text-2xl leading-none md:text-3xl">{label}</span>
-            </motion.div>
-          ))}
+      {/* QUESTIONS */}
+      <section id="questions" className="scroll-mt-4 bg-[#f7c5cf] text-santa-dark">
+        <div className="mx-auto grid max-w-[1240px] grid-cols-1 gap-10 px-5 py-24 md:grid-cols-[0.8fr_1.2fr] md:px-10 md:py-32">
+          <h2 className={h2Class}>Questions</h2>
+          <div className="border-t-2 border-santa-dark/80">
+            {FAQ.map(([q, a]) => (
+              <details key={q} className="group border-b border-santa-dark/25 py-6 [&_summary::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer list-none items-baseline justify-between gap-6 font-display text-[26px] leading-tight focus-visible:underline focus-visible:outline-none">
+                  {q}
+                  <span aria-hidden className="shrink-0 font-sans text-[26px] font-light transition-transform duration-300 group-open:rotate-45">
+                    +
+                  </span>
+                </summary>
+                <p className="mt-3 max-w-[60ch] text-[17px] leading-[1.6] text-santa-dark/80">{a}</p>
+              </details>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* -------------------------------------------------------------- FAQ */}
-      <section id="faq" className="mx-auto max-w-3xl scroll-mt-8 px-5 pb-20 md:pb-28">
-        <motion.h2 {...rise} className="font-display text-center text-5xl leading-none tracking-tight md:text-6xl">Questions fréquentes</motion.h2>
-        <div className="mt-10 space-y-3">
-          {FAQ.map(([q, a]) => (
-            <details key={q} className="glass-light group rounded-[24px] px-6 py-5 [&_summary::-webkit-details-marker]:hidden">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[16px] font-bold">
-                {q}
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-santa-red text-white transition group-open:rotate-45">+</span>
-              </summary>
-              <p className="mt-3 text-[15px] leading-relaxed text-santa-ink/70">{a}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-
-      {/* ------------------------------------------------------- CTA FINAL */}
-      <section className="px-3 pb-6 md:px-6">
-        <div className="velvet grain relative mx-auto max-w-6xl overflow-hidden rounded-[36px] px-6 py-16 text-center text-white md:rounded-[48px] md:py-24">
-          <Sparkles count={10} />
-          <Bauble tone="green" size={70} className="absolute -left-2 top-8 hidden md:block" animate={{ y: [0, 10, 0] }} transition={{ repeat: Infinity, duration: 4 }} />
-          <Bauble tone="pink" size={56} className="absolute right-10 top-10 hidden md:block" animate={{ y: [0, -8, 0] }} transition={{ repeat: Infinity, duration: 3.4 }} />
-          <motion.h2 {...rise} className="font-display relative text-5xl leading-[0.9] tracking-tight md:text-8xl">
-            Prêt pour
+      {/* FIN */}
+      <section className="velvet grain relative overflow-hidden text-[#fde3e8]">
+        <div className="relative mx-auto max-w-[1240px] px-5 pb-16 pt-24 md:px-10 md:pt-32">
+          <p className="font-display text-[clamp(4rem,14vw,12rem)] leading-[0.82] tracking-[-0.04em] text-white">
+            Rendez-vous
             <br />
-            <span className="italic text-santa-pink">la magie ?</span>
-          </motion.h2>
-          <p className="relative mx-auto mt-5 max-w-md text-white/85">Crée ton Secret Santa maintenant, tes invités le rejoignent en un clic.</p>
-          <div className="relative mt-8">
-            <CTA light href={authed ? "/evenements/nouveau" : START}>C&apos;est parti</CTA>
+            le 25.
+          </p>
+          <div className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-center">
+            <Link href={startHref} className={ctaClass}>
+              Organiser mon Secret Santa
+            </Link>
+            <Link href="/connexion" className="text-[15px] font-semibold text-[#fde3e8]/85 underline decoration-[#fde3e8]/40 underline-offset-4 hover:text-white">
+              J&apos;ai déjà un groupe
+            </Link>
           </div>
+          <footer className="mt-24 flex flex-col justify-between gap-2 border-t border-[#fde3e8]/20 pt-6 text-[13px] text-[#fde3e8]/60 md:flex-row">
+            <span>Secret Santa, Noël {new Date().getFullYear()}</span>
+            <span>Gratuit, sans revente de données.</span>
+          </footer>
         </div>
       </section>
-
-      <footer className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 py-8 text-[13px] text-santa-ink/60 md:flex-row md:px-8">
-        <span className="font-display text-lg italic text-santa-ink">Secret Santa</span>
-        <span>Fait avec ❤️ pour Noël {YEAR}. Gratuit, sans revente de données.</span>
-      </footer>
-    </>
+    </div>
   );
 }

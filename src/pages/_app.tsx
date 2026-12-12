@@ -8,7 +8,7 @@ import { useEffect } from "react";
 import Head from "next/head";
 import { Toaster } from "@/components/ui/toaster";
 
-const display = Bodoni_Moda({ subsets: ["latin"], variable: "--font-display", display: "swap" });
+const display = Bodoni_Moda({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-display", display: "swap" });
 const sans = Manrope({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 
 export default function MyApp({ Component, pageProps }: AppProps) {
