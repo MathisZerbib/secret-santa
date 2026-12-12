@@ -61,7 +61,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 
 ## Base de données
 - L'ancien projet Supabase (2024) n'existe plus. Nouveau projet Supabase **`secret-santa`** (ref `sunxjteeqfgoacvfppxe`, eu-west-3, org Vercel de Mathis), créé le 12/12/2026.
-- Connexion Prisma via le **session pooler** avec un rôle dédié `prisma` (recommandation Supabase), stockée dans `SUPABASE_URL` sur Vercel (toutes cibles).
+- Connexion Prisma via le **session pooler** avec un rôle dédié `prisma` (recommandation Supabase), stockée dans `SUPABASE_URL` sur Vercel (toutes cibles). Hôte : `aws-0-eu-west-3.pooler.supabase.com:5432`, user `prisma.sunxjteeqfgoacvfppxe`.
 - Les migrations sont appliquées au build (`prisma migrate deploy` dans `yarn build`) : attention, les previews de PR migrent aussi cette base (une seule base pour tout).
 
 ## Variables d'environnement
