@@ -41,7 +41,7 @@ function Evenements() {
           </button>
         ))}
       </div>
-      <div className="mt-4 grid gap-3 md:grid-cols-2">
+      <div className="mt-4 grid gap-3 lg:grid-cols-2">
         {loading ? (
           <Spinner />
         ) : list.length ? (

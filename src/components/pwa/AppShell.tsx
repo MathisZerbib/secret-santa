@@ -47,7 +47,7 @@ export default function AppShell({ title, back, publicPage, hideTabs, wide, acti
   const ready = publicPage || status === "authenticated";
 
   return (
-    <div className="min-h-[100dvh]">
+    <div className="min-h-[100dvh] w-full min-w-0">
       {!hideTabs && !publicPage && (
         <nav aria-label="Navigation principale" className="fixed inset-x-0 bottom-0 z-30 px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:inset-x-0 md:bottom-auto md:top-0 md:px-8 md:pb-0 md:pt-3">
           <div className="glass-light mx-auto grid max-w-sm grid-cols-3 rounded-full p-1.5 md:max-w-6xl md:grid-cols-3">
@@ -96,7 +96,7 @@ export default function AppShell({ title, back, publicPage, hideTabs, wide, acti
           </div>
         </header>
       )}
-      <main className={cn("mx-auto px-4 pt-4 md:px-8", wide ? "max-w-6xl" : "max-w-lg", hideTabs ? "pb-10 md:pt-4" : "pb-32 md:pt-24")}>{ready ? children : <Spinner />}</main>
+      <main className={cn("mx-auto w-full min-w-0 px-4 pt-4 md:px-8", wide ? "max-w-6xl" : "max-w-lg", hideTabs ? "pb-10 md:pt-4" : "pb-32 md:pt-24")}>{ready ? children : <Spinner />}</main>
     </div>
   );
 }

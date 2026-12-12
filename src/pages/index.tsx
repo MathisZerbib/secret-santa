@@ -127,7 +127,7 @@ const FAQ = [
 ];
 
 const ctaClass =
-  "inline-flex h-[58px] items-center justify-center rounded-full bg-[#fbeee6] px-8 text-[16px] font-bold text-santa-red shadow-[0_18px_30px_-14px_rgba(40,0,6,0.8)] transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
+  "inline-flex min-h-[58px] items-center justify-center whitespace-nowrap rounded-full bg-[#fbeee6] px-5 text-[14px] font-bold text-santa-red shadow-[0_18px_30px_-14px_rgba(40,0,6,0.8)] transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white sm:px-8 sm:text-[16px]";
 const h2Class = "font-display text-[clamp(2.8rem,6vw,5.2rem)] leading-[0.92] tracking-[-0.03em] [text-wrap:balance]";
 
 export default function Landing() {
@@ -152,7 +152,7 @@ export default function Landing() {
       {/* HÉROS */}
       <header className="velvet grain relative overflow-hidden text-[#fde3e8]">
         <nav className="relative z-20 mx-auto flex max-w-[1240px] items-center justify-between px-5 pt-[calc(1rem+env(safe-area-inset-top))] md:px-10">
-          <Link href="/" className="font-display text-[26px] leading-none text-white">
+          <Link href="/" className="font-display shrink-0 whitespace-nowrap text-[24px] leading-none text-white sm:text-[26px]">
             Secret Santa
           </Link>
           <div className="flex items-center gap-1 text-[15px] font-semibold">
@@ -162,19 +162,19 @@ export default function Landing() {
             <a href="#questions" className="hidden rounded-full px-4 py-2 text-[#fde3e8]/80 transition hover:text-white md:block">
               Questions
             </a>
-            <Link href={authed ? "/accueil" : "/connexion"} className="rounded-full border border-[#fde3e8]/40 px-5 py-2.5 text-white transition hover:bg-white/10">
+            <Link href={authed ? "/accueil" : "/connexion"} className="shrink-0 whitespace-nowrap rounded-full border border-[#fde3e8]/40 px-3 py-2.5 text-[13px] text-white transition hover:bg-white/10 sm:px-5 sm:text-[15px]">
               {authed ? "Ouvrir l'app" : "Se connecter"}
             </Link>
           </div>
         </nav>
 
-        <div className="relative z-10 mx-auto grid max-w-[1240px] items-start gap-6 px-5 pb-24 pt-10 md:grid-cols-[1.25fr_0.75fr] md:px-10 md:pb-32 md:pt-6">
-          <div className="md:pt-20">
+        <div className="relative z-10 mx-auto grid max-w-[1240px] items-start gap-6 px-5 pb-24 pt-10 xl:grid-cols-[1.25fr_0.75fr] xl:px-10 xl:pb-32 xl:pt-6">
+          <div className="xl:pt-20">
             <motion.h1
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 1, ease: EASE }}
-              className="font-display text-[clamp(3.6rem,9.5vw,8.4rem)] leading-[0.86] tracking-[-0.035em] text-white"
+              className="font-display text-[clamp(3rem,9.5vw,8.4rem)] leading-[0.86] tracking-[-0.035em] text-white"
             >
               Tire au sort,
               <br />
@@ -185,16 +185,17 @@ export default function Landing() {
             </p>
             <div className="mt-9 flex flex-col gap-4 sm:flex-row sm:items-center">
               <Link href={startHref} className={ctaClass}>
-                Organiser mon Secret Santa
+                <span className="sm:hidden">Créer mon Secret Santa</span>
+                <span className="hidden sm:inline">Organiser mon Secret Santa</span>
               </Link>
               <p className="text-[14px] text-[#fde3e8]/75">Gratuit, sans pub, dès 3 personnes.</p>
             </div>
           </div>
 
-          <div className="relative mt-2 flex justify-center md:mt-6 md:justify-end md:pr-10">
+          <div className="relative mt-2 flex justify-center xl:mt-6 xl:justify-end xl:pr-10">
             <DemoTag />
-            <Velvet name="cadeau" width={200} priority className="absolute -bottom-20 -left-6 z-10 hidden -rotate-6 md:block" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.6, type: "spring", damping: 14 }} />
-            <Velvet name="boule" width={96} priority className="absolute -right-4 top-[46%] hidden rotate-6 md:block" animate={{ rotate: [4, -4, 4] }} transition={{ repeat: Infinity, duration: 5, ease: "easeInOut" }} />
+            <Velvet name="cadeau" width={200} priority className="absolute -bottom-20 -left-6 z-10 hidden -rotate-6 xl:block" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.6, type: "spring", damping: 14 }} />
+            <Velvet name="boule" width={96} priority className="absolute -right-4 top-[46%] hidden rotate-6 xl:block" animate={{ rotate: [4, -4, 4] }} transition={{ repeat: Infinity, duration: 5, ease: "easeInOut" }} />
           </div>
         </div>
       </header>
@@ -207,7 +208,7 @@ export default function Landing() {
             <svg aria-hidden className="absolute left-0 right-0 top-0 hidden h-10 w-full md:block" preserveAspectRatio="none" viewBox="0 0 1000 40">
               <path d="M0 6 C 250 34, 750 34, 1000 6" stroke="#b8862f" strokeWidth="2.5" fill="none" vectorEffect="non-scaling-stroke" />
             </svg>
-            <ol className="grid gap-14 md:grid-cols-3 md:gap-8">
+            <ol className="grid gap-14 lg:grid-cols-3 lg:gap-8">
               {STEPS.map((s, i) => (
                 <li key={s.n} className="relative flex flex-col items-center pb-24 md:pt-4" style={{ transform: `rotate(${[-2.5, 1.5, -1][i]}deg)` }}>
                   <span aria-hidden className="h-8 w-[2.5px] bg-[#b8862f]" />
@@ -228,7 +229,7 @@ export default function Landing() {
 
       {/* SECRET */}
       <section className="velvet-green grain relative overflow-hidden text-[#e4f5e9]">
-        <div className="relative mx-auto grid max-w-[1240px] grid-cols-1 items-center gap-14 px-5 py-24 md:grid-cols-[1fr_minmax(0,460px)] md:px-10 md:py-32">
+        <div className="relative mx-auto grid max-w-[1240px] grid-cols-1 items-center gap-14 px-5 py-24 lg:grid-cols-[1fr_minmax(0,460px)] lg:px-10 lg:py-32">
           <div className="min-w-0">
             <Velvet name="moufle" width={110} className="mb-6 -rotate-12" />
             <h2 className={`${h2Class} max-w-[13ch] text-white`}>L&apos;organisateur joue aussi, sans rien voir.</h2>
@@ -302,7 +303,7 @@ export default function Landing() {
       <section className="relative isolate overflow-hidden bg-[#4a0710] text-[#fde3e8]">
         <div aria-hidden className="pointer-events-none absolute -left-36 top-1/4 h-[28rem] w-[28rem] rounded-full bg-[#1d6b3c]/25 blur-[100px]" />
         <div aria-hidden className="pointer-events-none absolute -right-36 bottom-0 h-[34rem] w-[34rem] rounded-full bg-[#c4162a]/30 blur-[110px]" />
-        <div className="mx-auto grid max-w-[1240px] grid-cols-1 items-center gap-12 px-5 py-24 md:grid-cols-[minmax(0,1fr)_1fr] md:px-10 md:py-32">
+        <div className="mx-auto grid max-w-[1240px] grid-cols-1 items-center gap-12 px-5 py-24 lg:grid-cols-[minmax(0,1fr)_1fr] lg:px-10 lg:py-32">
           <div className="relative order-2 flex min-h-[540px] min-w-0 items-center justify-center overflow-hidden md:order-1 md:min-h-[560px]">
             <div aria-hidden className="absolute inset-x-[8%] top-[15%] h-[68%] rounded-[48%] border border-white/10 bg-white/[0.035] shadow-[inset_0_1px_40px_rgba(255,255,255,0.06)] backdrop-blur-2xl" />
             <div className="relative z-10 flex h-full w-full flex-col items-center justify-center gap-1 py-4">
@@ -329,7 +330,7 @@ export default function Landing() {
 
       {/* QUESTIONS */}
       <section id="questions" className="scroll-mt-4 bg-[#f7c5cf] text-santa-dark">
-        <div className="mx-auto grid max-w-[1240px] grid-cols-1 gap-10 px-5 py-24 md:grid-cols-[0.8fr_1.2fr] md:px-10 md:py-32">
+        <div className="mx-auto grid max-w-[1240px] grid-cols-1 gap-10 px-5 py-24 lg:grid-cols-[0.8fr_1.2fr] lg:px-10 lg:py-32">
           <div>
             <h2 className={h2Class}>Questions</h2>
             <Velvet name="bonhomme-neige" width={150} className="mt-10 hidden -rotate-3 md:block" />

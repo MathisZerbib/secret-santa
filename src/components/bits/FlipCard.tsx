@@ -45,6 +45,7 @@ export interface FlipCardProps {
   damping?: number;
   width?: number;
   height?: number;
+  fluid?: boolean;
   radius?: number;
   background?: string;
   color?: string;
@@ -96,6 +97,7 @@ const FlipCard: React.FC<FlipCardProps> = ({
   damping = 20,
   width = 300,
   height = 400,
+  fluid = false,
   radius = 22,
   background = '#27272a',
   color = '#f5f5f5',
@@ -267,7 +269,7 @@ const FlipCard: React.FC<FlipCardProps> = ({
       aria-pressed={shown}
       aria-label={ariaLabel}
       aria-disabled={disabled || undefined}
-      className={`group relative inline-block max-w-full cursor-pointer touch-pan-y select-none outline-none [width:var(--fc-w)] [height:var(--fc-h)] [border-radius:var(--fc-radius)] [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] data-[axis=x]:touch-pan-x data-[draggable]:cursor-grab data-[dragging]:cursor-grabbing data-[disabled]:cursor-default data-[disabled]:opacity-60${className ? ` ${className}` : ''}`}
+      className={`group relative inline-block max-w-full cursor-pointer touch-pan-y select-none outline-none [width:var(--fc-w)] [height:var(--fc-h)] [border-radius:var(--fc-radius)] [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] data-[axis=x]:touch-pan-x data-[draggable]:cursor-grab data-[dragging]:cursor-grabbing data-[disabled]:cursor-default data-[disabled]:opacity-60${fluid ? ' !h-auto [aspect-ratio:var(--fc-ar)]' : ''}${className ? ` ${className}` : ''}`}
       data-axis={axis}
       data-draggable={draggable && !disabled && !reduce ? '' : undefined}
       data-dragging={dragging ? '' : undefined}
@@ -289,8 +291,9 @@ const FlipCard: React.FC<FlipCardProps> = ({
       onDragStart={e => e.preventDefault()}
       style={
         {
-          '--fc-w': `${width}px`,
+          '--fc-w': fluid ? `min(${width}px, calc(100vw - 2rem))` : `${width}px`,
           '--fc-h': `${height}px`,
+          '--fc-ar': `${width} / ${height}`,
           '--fc-radius': `${radius}px`,
           '--fc-bg': background,
           '--fc-ink': color,

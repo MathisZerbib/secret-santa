@@ -74,12 +74,25 @@
 }
 
 html {
+  width: 100%;
+  min-height: 100%;
   scroll-behavior: smooth;
+  overflow-x: clip;
 }
 
 body {
+  width: 100%;
+  min-height: 100%;
   margin: 0;
+  overflow-x: clip;
+  background-color: #f6efe7;
   -webkit-font-smoothing: antialiased;
+}
+
+#__next {
+  width: 100%;
+  min-height: 100dvh;
+  min-width: 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -128,6 +141,9 @@ body {
   font-optical-sizing: auto;
 }
 .pwa-root {
+  width: 100%;
+  min-width: 0;
+  overflow-x: clip;
   font-family: var(--font-sans), system-ui, sans-serif;
   background:
     radial-gradient(70% 40% at 100% 0%, rgba(244, 182, 194, 0.35), transparent 70%),

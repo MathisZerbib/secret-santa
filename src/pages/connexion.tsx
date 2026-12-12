@@ -71,13 +71,13 @@ export default function Connexion() {
   };
 
   return (
-    <div className="min-h-[100dvh] md:grid md:grid-cols-[1.05fr_1fr]">
+    <div className="grid min-h-[100dvh] w-full min-w-0 grid-cols-1 lg:grid-cols-[1.05fr_1fr]">
       <Head>
         <title>Connexion · Secret Santa</title>
       </Head>
 
       {/* Panneau velours : compact en haut sur mobile, colonne entière sur ordinateur */}
-      <aside className="velvet grain relative overflow-hidden px-6 pb-16 pt-[calc(1.25rem+env(safe-area-inset-top))] text-white md:flex md:min-h-[100dvh] md:flex-col md:justify-between md:px-12 md:py-10">
+      <aside className="velvet grain relative overflow-hidden px-6 pb-10 pt-[calc(1.25rem+env(safe-area-inset-top))] text-white lg:flex lg:min-h-[100dvh] lg:flex-col lg:justify-between lg:px-12 lg:py-10">
         <Sparkles count={10} />
         <div className="relative z-10 flex items-center justify-between">
           <Link href="/" className="glass flex h-10 w-10 items-center justify-center rounded-full" aria-label="Retour à l'accueil">
@@ -86,12 +86,12 @@ export default function Connexion() {
           <Link href="/" className="font-display text-xl italic">Secret Santa</Link>
         </div>
 
-        <div className="relative z-10 mt-6 md:mt-0">
+        <div className="relative z-10 mt-6 lg:mt-0">
           <motion.h1
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.8, ease: [0.2, 0.8, 0.2, 1] }}
-            className="font-display max-w-[11ch] text-[52px] leading-[0.88] tracking-tight md:text-[88px]"
+            className="font-display max-w-[11ch] text-[clamp(2.7rem,8vw,5.5rem)] leading-[0.96] tracking-tight lg:leading-[0.88]"
           >
             Bon retour <span className="italic text-santa-pink">parmi les lutins.</span>
           </motion.h1>
@@ -100,7 +100,7 @@ export default function Connexion() {
           </p>
         </div>
 
-        <div className="pointer-events-none relative hidden md:flex md:justify-end">
+        <div className="pointer-events-none relative hidden lg:flex lg:justify-end">
           <motion.div
             initial={{ scale: 0.5, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
@@ -116,7 +116,7 @@ export default function Connexion() {
       </aside>
 
       {/* Formulaire */}
-      <main className="relative -mt-8 flex justify-center rounded-t-[32px] bg-santa-cream px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-8 md:mt-0 md:items-center md:rounded-none md:px-10">
+        <main className="relative -mt-8 flex min-w-0 justify-center rounded-t-[32px] bg-santa-cream px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-8 lg:mt-0 lg:items-center lg:rounded-none lg:px-10">
         <div className="w-full max-w-sm">
           {status === "loading" || (status === "authenticated" && !consentError) ? (
             <Spinner />

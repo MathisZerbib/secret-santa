@@ -122,6 +122,7 @@ function Tirage() {
                 <FlipCard
                   width={300}
                   height={440}
+                  fluid
                   radius={0}
                   background="transparent"
                   shadow={false}
