@@ -1,53 +1,40 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Secret Santa
 
-## Getting Started
+PWA Secret Santa construite avec Next.js Pages Router, NextAuth, Prisma et PostgreSQL.
 
-First, run the development server:
+## Développement local
+
+Prérequis : Node.js 20.9 ou plus récent et Yarn.
 
 ```bash
-npm run dev
-# or
+yarn install
 yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+L’application démarre sur [http://localhost:3000](http://localhost:3000).
 
-## Connexion en local
+Ajoute les variables d’authentification dans `.env.local` :
 
-Copie les variables de connexion de Vercel dans \`.env.local\` pour activer Google en développement :
-
-\`\`\`env
+```env
 NEXTAUTH_URL=http://localhost:3000
 NEXTAUTH_SECRET=une-valeur-secrete-locale
 GOOGLE_CLIENT_ID=...
 GOOGLE_CLIENT_SECRET=...
-\`\`\`
+```
 
-Dans les identifiants OAuth Google, ajoute aussi \`http://localhost:3000/api/auth/callback/google\` comme URI de redirection autorisée. L’URI Vercel seule ne permet pas une connexion sur localhost. Sans les deux variables Google, le bouton est masqué.
+Pour utiliser Google en local, autorise aussi `http://localhost:3000/api/auth/callback/google` dans les URI de redirection du client OAuth. L’adresse Vercel seule ne permet pas la connexion depuis localhost.
 
-Les liens magiques nécessitent un SMTP (\`SMTP_URL\`, ou \`GMAIL_USER\` et \`GMAIL_APP_PASSWORD\`) ainsi qu’une adresse d’expédition (\`MAIL_FROM\` ou \`GMAIL_USER\`). En cas d’échec SMTP, l’écran affiche une erreur au lieu de confirmer qu’un e-mail a été envoyé.
+Le lien magique nécessite un serveur SMTP (`SMTP_URL`, ou `GMAIL_USER` et `GMAIL_APP_PASSWORD`) et une adresse d’expédition (`MAIL_FROM` ou `GMAIL_USER`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Prisma utilise `SUPABASE_URL`. Le CLI Prisma 5 lit cette variable depuis `.env` ; configure-la aussi pour les commandes Prisma. `yarn build` applique les migrations à la base indiquée par cette URL.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Commandes
 
-## Learn More
+```bash
+yarn dev      # serveur local
+yarn lint     # ESLint
+yarn test     # tests de l’algorithme de tirage
+yarn build    # génération Prisma, migrations puis build Next.js
+```
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
-# familly-wishlist
-# secret-santa
+Le code Pages Router est dans `src/pages`, les composants dans `src/components` et le schéma/migrations dans `prisma`.

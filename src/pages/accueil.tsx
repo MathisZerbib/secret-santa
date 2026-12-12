@@ -1,21 +1,52 @@
-import Link from "next/link";
-import { motion } from "framer-motion";
-import { Plus, ChevronRight } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
-import { Btn, Card, Display, Empty, Spinner, VelvetHero, useApi } from "@/components/pwa/ui";
 import EventCard, { EventSummary } from "@/components/pwa/EventCard";
-import { Sparkles, CATEGORY_ART } from "@/components/pwa/Illustrations";
+import { Sparkles } from "@/components/pwa/Illustrations";
+import { Btn, Card, Display, Empty, Spinner, VelvetHero, apiCall, useApi } from "@/components/pwa/ui";
 import { Velvet } from "@/components/pwa/Velvet";
-import { CATEGORIES, daysUntil, formatDate } from "@/lib/secret-santa/format";
+import { WishlistDetailItem, WishlistItemCard, WishlistItemDetails } from "@/components/pwa/WishlistItemDetails";
+import { daysUntil, formatDate } from "@/lib/secret-santa/format";
+import { motion } from "framer-motion";
+import { ChevronRight, Plus } from "lucide-react";
+import { useState } from "react";
+import Link from "next/link";
+
+interface HomeWishItem extends WishlistDetailItem {
+  id: string;
+  reservedByMe?: boolean;
+  reservedByOther?: boolean;
+}
+interface DrawDetails {
+  assignment?: {
+    receiver: { displayName: string };
+    wishlist: HomeWishItem[];
+  } | null;
+}
 
 /** Écran 04 — Tableau de bord. */
 function Accueil() {
   const me = useApi<{ displayName: string }>("/api/v2/me");
   const events = useApi<EventSummary[]>("/api/v2/events");
+  const ownWishlist = useApi<HomeWishItem[]>("/api/v2/wishlist");
   const active = (events.data ?? []).filter((e) => e.status !== "DONE");
   const next = active.filter((e) => daysUntil(e.exchangeDate) >= 0)[0];
   const toReveal = active.filter((e) => e.status === "DRAWN" && e.myStatus === "JOINED" && !e.hasRevealed);
+  const revealedEvent = active.find((e) => e.status === "DRAWN" && e.myStatus === "JOINED" && e.hasRevealed);
+  const gift = useApi<DrawDetails>(revealedEvent ? `/api/v2/events/${revealedEvent.id}/me` : null);
+  const [selectedWish, setSelectedWish] = useState<HomeWishItem | null>(null);
+  const [selectedWishIsGift, setSelectedWishIsGift] = useState(false);
   const days = next ? daysUntil(next.exchangeDate) : null;
+
+  const toggleReservation = async () => {
+    if (!selectedWish?.id || !revealedEvent) return;
+    const saved = await apiCall(`/api/v2/events/${revealedEvent.id}/me`, {
+      method: "POST",
+      body: { action: "reserve", itemId: selectedWish.id, reserve: !selectedWish.reservedByMe },
+    });
+    if (saved) {
+      setSelectedWish(null);
+      gift.reload();
+    }
+  };
 
   const hero = (
     <VelvetHero className="rounded-b-[40px] px-5 pb-8 pt-[calc(1.25rem+env(safe-area-inset-top))]">
@@ -79,7 +110,25 @@ function Accueil() {
         </Link>
       ))}
 
-      <div className="mt-6 grid gap-8 md:grid-cols-2 md:items-start">
+      <div className="mt-7 space-y-8">
+        {revealedEvent && (
+          <section>
+            <div className="flex items-end justify-between gap-3">
+              <Display kicker={`Ton cadeau · ${revealedEvent.name}`} className="text-[32px]">Envies de {gift.data?.assignment?.receiver.displayName ?? "la personne tirée"}</Display>
+              <Link href={`/evenements/${revealedEvent.id}/tirage`} className="shrink-0 pb-1 text-sm font-bold text-santa-red">Tout voir</Link>
+            </div>
+            {gift.loading ? <div className="mt-4"><Spinner /></div> : gift.data?.assignment?.wishlist.length ? (
+              <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {gift.data.assignment.wishlist.slice(0, 3).map((item) => (
+                  <WishlistItemCard key={item.id} item={item} note={item.reservedByOther ? "Déjà réservé" : item.reservedByMe ? "Réservé par toi" : "Voir et réserver →"} onClick={() => { setSelectedWish(item); setSelectedWishIsGift(true); }} />
+                ))}
+              </div>
+            ) : (
+              <Empty art="galet-flocon" title="Pas encore d'envies" text="La personne que tu as tirée n'a pas encore ajouté d'idée à sa liste." />
+            )}
+          </section>
+        )}
+
         <section>
           <div className="flex items-end justify-between">
             <Display kicker="Mes Secret Santa" className="text-[32px]">En cours</Display>
@@ -99,21 +148,30 @@ function Accueil() {
             )}
           </div>
         </section>
+
         <section>
           <div className="flex items-end justify-between">
             <Display kicker="Ma wishlist" className="text-[32px]">Mes envies</Display>
-            <Link href="/wishlist" className="pb-1 text-sm font-bold text-santa-red">Remplir</Link>
+            <Link href="/wishlist" className="pb-1 text-sm font-bold text-santa-red">{ownWishlist.data?.length ? "Tout voir" : "Ajouter"}</Link>
           </div>
-          <Link href="/wishlist" className="mt-4 grid grid-cols-4 gap-2 md:gap-3">
-            {Object.entries(CATEGORY_ART).slice(0, 8).map(([k, a]) => (
-              <div key={k} className={`flex aspect-square flex-col items-center justify-center rounded-2xl bg-gradient-to-br ${a.tone} shadow-[inset_0_1px_0_#fff] transition-transform hover:-translate-y-1`}>
-                <span className="text-3xl drop-shadow-[0_6px_8px_rgba(122,10,20,0.25)] md:text-4xl">{a.emoji}</span>
-                <span className="mt-1 px-1 text-center text-[9px] font-bold uppercase leading-tight tracking-wide text-santa-ink/60">{CATEGORIES[k].label.split(" ")[0]}</span>
-              </div>
-            ))}
-          </Link>
+          {ownWishlist.loading ? <div className="mt-4"><Spinner /></div> : ownWishlist.data?.length ? (
+            <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {ownWishlist.data.slice(0, 3).map((item) => <WishlistItemCard key={item.id} item={item} onClick={() => { setSelectedWish(item); setSelectedWishIsGift(false); }} />)}
+            </div>
+          ) : (
+            <Card className="mt-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-santa-ink/70">Ajoute quelques idées pour aider ton Secret Santa à trouver le bon cadeau.</p>
+              <Link href="/wishlist" className="shrink-0"><Btn><Plus className="h-4 w-4" />Ajouter une envie</Btn></Link>
+            </Card>
+          )}
         </section>
       </div>
+      <WishlistItemDetails
+        item={selectedWish}
+        onClose={() => setSelectedWish(null)}
+        reservation={selectedWishIsGift ? selectedWish?.reservedByOther ? "other" : selectedWish?.reservedByMe ? "mine" : "available" : undefined}
+        onToggleReservation={selectedWishIsGift ? toggleReservation : undefined}
+      />
     </AppShell>
   );
 }

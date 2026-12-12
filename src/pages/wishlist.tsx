@@ -4,7 +4,9 @@ import { Plus, Pencil, Trash2, ExternalLink } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
 import { Btn, Card, Display, Empty, Field, Input, Spinner, TextArea, apiCall, useApi } from "@/components/pwa/ui";
 import { CATEGORY_ART } from "@/components/pwa/Illustrations";
-import { CATEGORIES, formatBudget } from "@/lib/secret-santa/format";
+import { Velvet } from "@/components/pwa/Velvet";
+import { WishlistItemCard, WishlistItemDetails } from "@/components/pwa/WishlistItemDetails";
+import { CATEGORIES } from "@/lib/secret-santa/format";
 
 const Folder = dynamic(() => import("@/components/bits/Folder"), { ssr: false });
 
@@ -16,6 +18,7 @@ function Wishlist() {
   const { data, loading, reload } = useApi<Item[]>("/api/v2/wishlist");
   const [form, setForm] = useState<typeof EMPTY | null>(null);
   const [editId, setEditId] = useState<string | null>(null);
+  const [selectedItem, setSelectedItem] = useState<Item | null>(null);
   const [saving, setSaving] = useState(false);
 
   const open = (item?: Item) => {
@@ -70,43 +73,45 @@ function Wishlist() {
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="velvet -mx-4 mb-6 flex flex-col items-center rounded-b-[36px] px-6 pb-8 pt-6 text-center text-white md:mx-0 md:rounded-[36px]">
-            <div className="mt-2 flex h-[230px] items-center justify-center">
-              <Folder
-                items={data.slice(0, 5).map((w) => ({ title: w.title, description: w.description ?? CATEGORIES[w.category]?.label }))}
-                label="Mes envies"
-                color="#c4162a"
-                paperColor="#fbeee6"
-                size={1.15}
-                layout="spread"
-                theme="dark"
-                variant="glass"
-              />
+          <div className="velvet grain relative -mx-4 mb-6 overflow-hidden rounded-b-[36px] px-5 pb-7 pt-6 text-center text-white md:mx-0 md:rounded-[36px] md:px-8">
+            <div className="relative z-10">
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/70">Ta hotte personnelle</p>
+              <h2 className="font-display mt-1 text-4xl leading-none">Mes envies</h2>
+              <div className="mx-auto mt-2 flex h-[230px] max-w-[440px] items-center justify-center sm:h-[260px]">
+                <Folder
+                  items={data.slice(0, 5).map((w) => ({
+                    title: w.title,
+                    description: `${CATEGORIES[w.category]?.label ?? "Autre"} · ${w.priceMin !== null || w.priceMax !== null ? `${w.priceMin ?? ""}${w.priceMin !== null && w.priceMax !== null ? "–" : ""}${w.priceMax ?? ""} €` : "prix à préciser"}`,
+                  }))}
+                  label="Mes envies"
+                  color="#c4162a"
+                  paperColor="#fffaf3"
+                  size={1.08}
+                  layout="spread"
+                  theme="light"
+                  variant="solid"
+                  frost={0}
+                  onItemClick={(_, index) => { if (data[index]) setSelectedItem(data[index]); }}
+                />
+              </div>
+              <p className="text-sm text-white/80">{data.length} idée{data.length > 1 ? "s" : ""} · ouvre la pochette puis touche un objet pour voir sa fiche.</p>
             </div>
-            <p className="mt-2 text-sm text-white/80">{data.length} idée{data.length > 1 ? "s" : ""} dans ta pochette. Ouvre-la pour un aperçu.</p>
+            <Velvet name="houx" width={82} shadow={false} className="pointer-events-none absolute right-0 top-3 z-10 rotate-12" />
+            <div aria-hidden className="absolute -bottom-20 right-10 h-48 w-48 rounded-full bg-santa-pink/20 blur-3xl" />
           </div>
           <div className="grid gap-3 md:grid-cols-2">
           {data.map((w) => (
-            <Card key={w.id} className="flex gap-3">
-              {w.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={w.imageUrl} alt="" className="h-16 w-16 rounded-xl object-cover" />
-              ) : (
-                <div className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${CATEGORY_ART[w.category]?.tone} text-3xl`}>{CATEGORY_ART[w.category]?.emoji}</div>
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="font-display text-lg leading-tight">{w.title}</p>
-                <p className="text-xs text-stone-500">{CATEGORIES[w.category]?.label}{w.priceMin || w.priceMax ? ` · ${formatBudget(w.priceMin, w.priceMax)}` : ""}</p>
-                {w.description && <p className="mt-1 line-clamp-2 text-sm">{w.description}</p>}
-                <div className="mt-2 flex gap-3 text-stone-400">
-                  {w.url && <a href={w.url} target="_blank" rel="noopener noreferrer" aria-label="Ouvrir le lien"><ExternalLink className="h-4 w-4" /></a>}
-                  <button aria-label="Modifier" onClick={() => open(w)}><Pencil className="h-4 w-4" /></button>
-                  <button aria-label="Supprimer" onClick={async () => { if (confirm("Supprimer cette idée ?") && (await apiCall(`/api/v2/wishlist/${w.id}`, { method: "DELETE" }))) reload(); }}><Trash2 className="h-4 w-4" /></button>
-                </div>
+            <div key={w.id} className="space-y-1">
+              <WishlistItemCard item={w} onClick={() => setSelectedItem(w)} />
+              <div className="flex items-center justify-end gap-3 px-3 py-1 text-stone-400">
+                {w.url && <a href={w.url} target="_blank" rel="noopener noreferrer nofollow" aria-label={`Ouvrir le lien de ${w.title}`}><ExternalLink className="h-4 w-4" /></a>}
+                <button aria-label={`Modifier ${w.title}`} onClick={() => open(w)}><Pencil className="h-4 w-4" /></button>
+                <button aria-label={`Supprimer ${w.title}`} onClick={async () => { if (confirm(`Supprimer « ${w.title} » ?`) && (await apiCall(`/api/v2/wishlist/${w.id}`, { method: "DELETE" }))) reload(); }}><Trash2 className="h-4 w-4" /></button>
               </div>
-            </Card>
+            </div>
           ))}
           </div>
+          <WishlistItemDetails item={selectedItem} onClose={() => setSelectedItem(null)} onEdit={selectedItem ? () => { const item = selectedItem; setSelectedItem(null); open(item); } : undefined} />
         </div>
       )}
     </AppShell>
