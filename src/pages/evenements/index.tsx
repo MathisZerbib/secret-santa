@@ -47,7 +47,7 @@ function Evenements() {
           list.map((e) => <EventCard key={e.id} e={e} />)
         ) : (
           <Empty
-            emoji="🦌"
+            art="bonhomme-neige"
             title="Rien par ici"
             text={filter === "upcoming" ? "Lance ton premier Secret Santa !" : undefined}
             action={filter === "upcoming" ? <Link href="/evenements/nouveau"><Btn>Créer un Secret Santa</Btn></Link> : undefined}

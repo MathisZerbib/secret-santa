@@ -9,7 +9,7 @@ import FlipCard from "@/components/bits/FlipCard";
 import ClickSpark from "@/components/bits/ClickSpark";
 import AnimatedList, { type AnimatedListEntry } from "@/components/bits/AnimatedList";
 import { TagPaper, TagString, WaxSeal } from "@/components/pwa/GiftTag";
-import { Bauble } from "@/components/pwa/Illustrations";
+import { Velvet } from "@/components/pwa/Velvet";
 
 // GSAP + SplitText : chargés seulement côté client.
 const Shuffle = dynamic(() => import("@/components/bits/Shuffle"), { ssr: false });
@@ -193,8 +193,8 @@ export default function Landing() {
 
           <div className="relative mt-2 flex justify-center md:mt-6 md:justify-end md:pr-10">
             <DemoTag />
-            <Bauble tone="green" size={64} className="absolute bottom-6 left-2 hidden md:block" />
-            <Bauble tone="gold" size={40} className="absolute right-0 top-[52%] hidden md:block" />
+            <Velvet name="cadeau" width={200} priority className="absolute -bottom-20 -left-6 z-10 hidden -rotate-6 md:block" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.6, type: "spring", damping: 14 }} />
+            <Velvet name="boule" width={96} priority className="absolute -right-4 top-[46%] hidden rotate-6 md:block" animate={{ rotate: [4, -4, 4] }} transition={{ repeat: Infinity, duration: 5, ease: "easeInOut" }} />
           </div>
         </div>
       </header>
@@ -218,6 +218,7 @@ export default function Landing() {
                       <p className="mt-3 text-[15px] leading-snug opacity-85">{s.d}</p>
                     </TagPaper>
                   </div>
+                  <Velvet name={(["sapin", "enveloppe", "clochettes"] as const)[i]} width={[96, 112, 120][i]} className={`mt-3 ${["-ml-40", "ml-40", "-ml-40"][i]}`} />
                 </li>
               ))}
             </ol>
@@ -229,6 +230,7 @@ export default function Landing() {
       <section className="velvet-green grain relative overflow-hidden text-[#e4f5e9]">
         <div className="relative mx-auto grid max-w-[1240px] grid-cols-1 items-center gap-14 px-5 py-24 md:grid-cols-[1fr_minmax(0,460px)] md:px-10 md:py-32">
           <div className="min-w-0">
+            <Velvet name="moufle" width={110} className="mb-6 -rotate-12" />
             <h2 className={`${h2Class} max-w-[13ch] text-white`}>L&apos;organisateur joue aussi, sans rien voir.</h2>
             <p className="mt-7 max-w-[32rem] text-[18px] leading-[1.6] text-[#e4f5e9]/90">
               Tu gères les invitations, les relances et les règles. Le résultat du tirage, lui, n&apos;apparaît que sur le téléphone de chaque participant.
@@ -249,7 +251,8 @@ export default function Landing() {
             </ul>
           </div>
 
-          <div className="min-w-0">
+          <div className="relative min-w-0">
+            <Velvet name="tasse" width={150} className="absolute -right-6 -top-24 z-10 rotate-6 md:-right-14" />
             <p className="mb-3 text-[13px] text-[#e4f5e9]/70">Exemple de groupe, vu par l&apos;organisatrice</p>
             <AnimatedList
               items={PARTICIPANTS}
@@ -298,10 +301,12 @@ export default function Landing() {
       {/* ENVIES */}
       <section className="relative overflow-hidden bg-[#4a0710] text-[#fde3e8]">
         <div className="mx-auto grid max-w-[1240px] grid-cols-1 items-center gap-12 px-5 py-24 md:grid-cols-[minmax(0,1fr)_1fr] md:px-10 md:py-32">
-          <div className="order-2 flex min-h-[380px] items-center justify-center md:order-1">
+          <div className="relative order-2 flex min-h-[380px] items-center justify-center md:order-1">
+            <Velvet name="botte" width={150} className="absolute -left-2 -top-10 z-10 -rotate-12 md:-left-4" />
             <Folder items={WISHES} label="Envies de Léa" color="#c4162a" paperColor="#fbeee6" size={1.6} layout="spread" theme="dark" variant="solid" />
           </div>
           <div className="order-1 md:order-2">
+            <Velvet name="poinsettia" width={130} className="mb-6" />
             <h2 className={`${h2Class} max-w-[12ch] text-white`}>Une pochette d&apos;envies pour chacun.</h2>
             <p className="mt-7 max-w-[30rem] text-[18px] leading-[1.6] text-[#fde3e8]/85">
               Chaque participant y glisse ses idées, avec un lien et un prix s&apos;il veut. Quand tu réserves l&apos;une d&apos;elles, la personne n&apos;en sait rien jusqu&apos;au jour J.
@@ -316,7 +321,10 @@ export default function Landing() {
       {/* QUESTIONS */}
       <section id="questions" className="scroll-mt-4 bg-[#f7c5cf] text-santa-dark">
         <div className="mx-auto grid max-w-[1240px] grid-cols-1 gap-10 px-5 py-24 md:grid-cols-[0.8fr_1.2fr] md:px-10 md:py-32">
-          <h2 className={h2Class}>Questions</h2>
+          <div>
+            <h2 className={h2Class}>Questions</h2>
+            <Velvet name="bonhomme-neige" width={150} className="mt-10 hidden -rotate-3 md:block" />
+          </div>
           <div className="border-t-2 border-santa-dark/80">
             {FAQ.map(([q, a]) => (
               <details key={q} className="group border-b border-santa-dark/25 py-6 [&_summary::-webkit-details-marker]:hidden">
@@ -336,7 +344,9 @@ export default function Landing() {
       {/* FIN */}
       <section className="velvet grain relative overflow-hidden text-[#fde3e8]">
         <div className="relative mx-auto max-w-[1240px] px-5 pb-16 pt-24 md:px-10 md:pt-32">
-          <p className="font-display text-[clamp(4rem,14vw,12rem)] leading-[0.82] tracking-[-0.04em] text-white">
+          <Velvet name="couronne" className="absolute bottom-24 right-4 w-[110px] md:bottom-28 md:right-10 md:w-[220px]" />
+          <Velvet name="sucre-orge" width={80} className="absolute bottom-24 right-[250px] hidden rotate-12 md:block" />
+          <p className="relative font-display text-[clamp(4rem,14vw,12rem)] leading-[0.82] tracking-[-0.04em] text-white">
             Rendez-vous
             <br />
             le 25.

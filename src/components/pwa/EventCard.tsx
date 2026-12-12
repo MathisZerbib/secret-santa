@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Users, Wallet } from "lucide-react";
 import { Badge } from "./ui";
-import { Bauble } from "./Illustrations";
+import { Velvet, type VelvetName } from "./Velvet";
 import { EVENT_STATUS, formatBudget, formatDate, countdownLabel } from "@/lib/secret-santa/format";
 
 export interface EventSummary {
@@ -21,7 +21,7 @@ export interface EventSummary {
   hasRevealed: boolean;
 }
 
-const TYPE_TONE = { FRIENDS: "pink", FAMILY: "red", COMPANY: "green", OTHER: "gold" } as const;
+const TYPE_ART: Record<string, VelvetName> = { FRIENDS: "pain-epices", FAMILY: "boule", COMPANY: "sapin", OTHER: "noeud" };
 const TYPE_BG: Record<string, string> = { FRIENDS: "from-rose-100 to-pink-200", FAMILY: "from-rose-200 to-red-300", COMPANY: "from-emerald-100 to-emerald-300", OTHER: "from-amber-100 to-amber-200" };
 
 /** Carte flottante d'un événement. */
@@ -32,7 +32,7 @@ export default function EventCard({ e }: { e: EventSummary }) {
     <Link href={`/evenements/${e.id}`} className="block">
       <div className="glass-light flex gap-4 rounded-[28px] p-3 pr-4 transition active:scale-[0.98]">
         <div className={`relative flex h-[84px] w-[76px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-[22px] bg-gradient-to-br ${TYPE_BG[e.type] ?? TYPE_BG.OTHER}`}>
-          <Bauble tone={TYPE_TONE[e.type as keyof typeof TYPE_TONE] ?? "red"} size={54} />
+          <Velvet name={TYPE_ART[e.type] ?? "boule"} width={50} shadow={false} />
         </div>
         <div className="min-w-0 flex-1 py-0.5">
           <div className="flex items-start justify-between gap-2">

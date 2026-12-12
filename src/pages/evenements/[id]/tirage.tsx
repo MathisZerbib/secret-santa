@@ -9,6 +9,7 @@ import TearTicket from "@/components/bits/TearTicket";
 import FlipCard from "@/components/bits/FlipCard";
 import ClickSpark, { type ClickSparkHandle } from "@/components/bits/ClickSpark";
 import { TagPaper } from "@/components/pwa/GiftTag";
+import { Velvet } from "@/components/pwa/Velvet";
 
 const Aurora = dynamic(() => import("@/components/bits/Aurora"), { ssr: false });
 const Folder = dynamic(() => import("@/components/bits/Folder"), { ssr: false });
@@ -42,11 +43,11 @@ function Tirage() {
   if (!data.drawn)
     return (
       <AppShell title="Mon tirage" back={`/evenements/${id}`}>
-        <Empty emoji="⏳" title="Le tirage n'a pas encore eu lieu" text="Tu recevras une notification dès qu'il sera disponible." />
+        <Empty art="clochettes" title="Le tirage n'a pas encore eu lieu" text="Tu recevras une notification dès qu'il sera disponible." />
       </AppShell>
     );
   const a = data.assignment;
-  if (!a) return <AppShell title="Mon tirage" back={`/evenements/${id}`}><Empty emoji="🤷" title="Tu ne fais pas partie de ce tirage" /></AppShell>;
+  if (!a) return <AppShell title="Mon tirage" back={`/evenements/${id}`}><Empty art="galet-flocon" title="Tu ne fais pas partie de ce tirage" /></AppShell>;
 
   const revealed = !!a.revealedAt || justRevealed;
   const reveal = async () => {
@@ -75,7 +76,8 @@ function Tirage() {
             <motion.div key="ticket" className="relative flex min-h-[70dvh] flex-col items-center justify-center" exit={{ opacity: 0, y: -20 }}>
               <h2 className="font-display text-[48px] leading-[0.95]">Ton ticket<br />est arrivé.</h2>
               <p className="mt-3 max-w-[30ch] text-sm text-white/80">Vérifie que personne ne regarde ton écran, puis détache le talon.</p>
-              <div className="mt-10 w-full max-w-[340px]">
+              <div className="relative mt-10 w-full max-w-[340px]">
+                <Velvet name="noeud" width={92} priority className="pointer-events-none absolute -left-4 -top-12 z-20 -rotate-12" />
                 <TearTicket
                   width={340}
                   height={170}
@@ -137,6 +139,7 @@ function Tirage() {
                   }
                 />
               </ClickSpark>
+              <Velvet name="houx" width={96} className="absolute -right-2 top-0 z-20 rotate-12" />
               <p className="relative mt-4 text-sm text-white/85">À toi de lui préparer une belle surprise. Personne d&apos;autre ne le sait.</p>
             </motion.div>
           )}
@@ -163,7 +166,7 @@ function Tirage() {
             <p className="mt-1 text-xs text-stone-500">Réserve une idée pour éviter les doublons. {a.receiver.displayName} ne le saura jamais.</p>
             <div className="mt-3 space-y-3">
               {a.wishlist.length === 0 ? (
-                <Empty emoji="📝" title="Pas encore d'idées" text={a.receiver.hasAccount ? "Sa liste est vide pour l'instant." : "Cette personne n'a pas encore de compte."} />
+                <Empty art="moufle" title="Pas encore d'idées" text={a.receiver.hasAccount ? "Sa liste est vide pour l'instant." : "Cette personne n'a pas encore de compte."} />
               ) : (
                 a.wishlist.map((w) => (
                   <Card key={w.id} className={w.reservedByOther ? "opacity-50" : ""}>

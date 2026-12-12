@@ -4,7 +4,8 @@ import { Plus, ChevronRight } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
 import { Btn, Card, Display, Empty, Spinner, VelvetHero, useApi } from "@/components/pwa/ui";
 import EventCard, { EventSummary } from "@/components/pwa/EventCard";
-import { GiftBox, Bauble, Sparkles, CATEGORY_ART } from "@/components/pwa/Illustrations";
+import { Sparkles, CATEGORY_ART } from "@/components/pwa/Illustrations";
+import { Velvet } from "@/components/pwa/Velvet";
 import { CATEGORIES, daysUntil, formatDate } from "@/lib/secret-santa/format";
 
 /** Écran 04 — Tableau de bord. */
@@ -33,7 +34,7 @@ function Accueil() {
               </p>
               <p className="mt-2 text-sm text-white/80">{formatDate(next.exchangeDate, { weekday: "long", day: "numeric", month: "long" })}</p>
               <motion.div className="absolute -right-1 bottom-0" animate={{ y: [0, -8, 0], rotate: [-2, 3, -2] }} transition={{ repeat: Infinity, duration: 4 }}>
-                <GiftBox size={130} tone="green" ribbon="#f4b6c2" />
+                <Velvet name="cadeau" width={140} priority />
               </motion.div>
             </div>
           </Link>
@@ -41,7 +42,7 @@ function Accueil() {
           <div className="relative mt-4 min-h-[170px]">
             <p className="font-display text-[56px] leading-[0.9]">Joyeux<br /><span className="italic">Noël</span></p>
             <p className="mt-3 max-w-[14rem] text-sm text-white/80">( Crée ton premier Secret Santa et invite tes proches en un lien. )</p>
-            <Bauble tone="red" size={110} className="absolute -right-2 top-0" animate={{ rotate: [-6, 6, -6] }} transition={{ repeat: Infinity, duration: 3.5 }} />
+            <Velvet name="sapin" width={110} priority className="absolute -right-1 -top-2" animate={{ rotate: [-3, 3, -3] }} transition={{ repeat: Infinity, duration: 4 }} />
           </div>
         )}
         <Link href="/evenements/nouveau" className="mt-6 block">
@@ -57,7 +58,7 @@ function Accueil() {
         <Link key={e.id} href={`/evenements/${e.id}/tirage`}>
           <motion.div initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }}>
             <Card className="mt-4 flex items-center gap-3 !bg-gradient-to-r from-amber-50/90 to-rose-50/90">
-              <motion.span className="text-4xl" animate={{ rotate: [-8, 8, -8] }} transition={{ repeat: Infinity, duration: 1.6 }}>🎁</motion.span>
+              <Velvet name="enveloppe" width={52} shadow={false} animate={{ rotate: [-8, 8, -8] }} transition={{ repeat: Infinity, duration: 1.6 }} />
               <div className="flex-1">
                 <p className="font-display text-xl">Ton tirage est prêt</p>
                 <p className="text-sm text-stone-600">{e.name} · découvre à qui tu offres</p>
@@ -82,7 +83,7 @@ function Accueil() {
             </motion.div>
           ))
         ) : (
-          <Empty emoji="🎄" title="Aucun Secret Santa" text="Crée le tien ou ouvre le lien d'invitation reçu." />
+          <Empty art="sapin" title="Aucun Secret Santa" text="Crée le tien ou ouvre le lien d'invitation reçu." />
         )}
       </div>
 

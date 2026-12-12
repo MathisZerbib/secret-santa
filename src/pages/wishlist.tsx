@@ -65,7 +65,7 @@ function Wishlist() {
       ) : loading ? (
         <Spinner />
       ) : !data?.length ? (
-        <Empty emoji="📝" title="Ta liste est vide" text="Ajoute quelques idées pour aider ton Secret Santa." action={<Btn onClick={() => open()}><Plus className="h-5 w-5" />Ajouter une idée</Btn>} />
+        <Empty art="botte" title="Ta liste est vide" text="Ajoute quelques idées pour aider ton Secret Santa." action={<Btn onClick={() => open()}><Plus className="h-5 w-5" />Ajouter une idée</Btn>} />
       ) : (
         <div className="space-y-3">
           <div className="velvet -mx-4 mb-6 flex flex-col items-center rounded-b-[36px] px-6 pb-8 pt-6 text-center text-white">
