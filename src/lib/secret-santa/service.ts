@@ -28,7 +28,7 @@ export async function sendInvitation(eventId: string, participantId: string) {
 export async function runDraw(eventId: string, opts: { relax?: boolean } = {}) {
   const event = await prisma.event.findUnique({
     where: { id: eventId },
-    include: { participants: true, exclusions: true },
+    include: { participants: { include: { user: { select: { notifyEmail: true } } } }, exclusions: true },
   });
   if (!event) throw new HttpError(404, "Événement introuvable.");
   if (event.status !== "OPEN") throw new HttpError(409, "Le tirage a déjà été effectué.");
@@ -96,7 +96,7 @@ export async function runDraw(eventId: string, opts: { relax?: boolean } = {}) {
   // Notification : on n'indique JAMAIS le nom tiré dans l'e-mail.
   await Promise.all(
     pool
-      .filter((p) => p.email)
+      .filter((p) => p.email && (!p.userId || p.user?.notifyEmail))
       .map((p) =>
         sendMail({
           to: p.email!,

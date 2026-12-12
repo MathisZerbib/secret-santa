@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
 import { AnimatePresence, useReducedMotion } from "framer-motion";
 import QRCode from "react-qr-code";
-import { Check, Plus, Share2, Copy, Link2, Trash2, Send, UserPlus, MessageCircle, QrCode, Calendar, MapPin, Wallet } from "lucide-react";
+import { Check, Plus, Share2, Copy, Link2, Trash2, Send, UserPlus, MessageCircle, QrCode, Calendar, MapPin, Wallet, Mail, ChevronDown } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
 import { Avatar, Badge, Btn, Card, Field, Input, Select, Spinner, TextArea, apiCall, useApi } from "@/components/pwa/ui";
 import { toast } from "@/hooks/use-toast";
@@ -20,6 +20,7 @@ interface Detail {
     rules: string | null; status: "OPEN" | "DRAWN" | "DONE"; inviteCode: string; organizerName: string;
   };
   isOrganizer: boolean;
+  emailRecipientCount?: number;
   me: { id: string; status: string; giftPreferences: string | null } | null;
   participants: Array<{
     id: string; displayName: string; status: string; avatar: string | null; isMe: boolean; hasAccount: boolean;
@@ -46,11 +47,20 @@ function EventPage() {
   const [drawPhase, setDrawPhase] = useState<"drawing" | "done" | null>(null);
   const [add, setAdd] = useState({ name: "", email: "", household: "" });
   const [prefs, setPrefs] = useState<string | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const [sendingAnnouncement, setSendingAnnouncement] = useState(false);
+  const [announcementCooling, setAnnouncementCooling] = useState(false);
   const myself = useApi<{ displayName: string }>("/api/v2/me");
   const canCheck = !!data?.isOrganizer && data.event.status === "OPEN" && data.participants.filter((p) => p.status !== "DECLINED").length >= 3;
   const check = useApi<DrawCheck>(canCheck && id ? `/api/v2/events/${id}/draw?v=${data?.participants.length}-${data?.exclusions?.length}-${data?.participants.map((p) => p.household ?? "").join("|")}` : null);
   const [exA, setExA] = useState("");
   const [exB, setExB] = useState("");
+
+  useEffect(() => {
+    if (!announcementCooling) return;
+    const timer = window.setTimeout(() => setAnnouncementCooling(false), 60_000);
+    return () => window.clearTimeout(timer);
+  }, [announcementCooling]);
 
   if (loading || !data) return <AppShell title="" back="/evenements">{loading ? <Spinner /> : null}</AppShell>;
   const { event: e, isOrganizer, me, participants } = data;
@@ -96,6 +106,24 @@ function EventPage() {
       await reload();
       setDrawPhase("done");
     } else setDrawPhase(null);
+  };
+
+  const sendAnnouncement = async () => {
+    if (!id || !announcement.trim() || !data.emailRecipientCount) return;
+    setSendingAnnouncement(true);
+    const result = await apiCall<{ sent: number; failed: number; recipientCount: number; sentAt: string }>(
+      `/api/v2/events/${id}/announcements`,
+      { method: "POST", body: { message: announcement } },
+    );
+    setSendingAnnouncement(false);
+    if (!result) return;
+    setAnnouncement("");
+    if (result.sent > 0) setAnnouncementCooling(true);
+    toast({
+      title: result.sent ? `Message envoyé à ${result.sent} personne${result.sent > 1 ? "s" : ""}` : "Aucun message envoyé",
+      description: result.failed ? `${result.failed} e-mail(s) n'ont pas pu partir.` : undefined,
+      variant: result.sent ? "default" : "destructive",
+    });
   };
 
   const inviteBody = (
@@ -284,44 +312,53 @@ function EventPage() {
 
       {/* Règles du tirage : visibles et modifiables, pour ne jamais rester bloqué */}
       {isOrganizer && e.status === "OPEN" && (
-        <Card className="mt-6 space-y-3">
-          <p className="font-bold">Règles du tirage</p>
-          <p className="text-sm text-stone-500">Toujours : personne ne se tire soi-même, chacun offre et reçoit un seul cadeau.</p>
-          {households.map(([h, members]) => (
-            <div key={h} className="flex items-center gap-2 rounded-xl bg-white/70 px-3 py-2 text-sm">
-              <span className="min-w-0 flex-1">
-                <b>Foyer {h}</b> : {members.map((m) => m.displayName).join(", ")} ne se tirent pas entre eux.
-                {members.length * 2 > active.length && <span className="block text-rose-700">Trop grand : un foyer ne peut pas dépasser la moitié du groupe.</span>}
+        <details className="glass-light group mt-6 rounded-[28px] p-5">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-left [&::-webkit-details-marker]:hidden">
+            <span className="min-w-0">
+              <span className="block font-bold">Règles du tirage</span>
+              <span className="mt-0.5 block text-xs text-stone-500">
+                Facultatif · {households.length} foyer{households.length > 1 ? "s" : ""}, {exclusions.length} exclusion{exclusions.length > 1 ? "s" : ""}
               </span>
-              <button className="shrink-0 text-xs font-semibold text-santa-red"
-                onClick={async () => { for (const m of members) await apiCall(`/api/v2/events/${e.id}/participants`, { method: "PATCH", body: { participantId: m.id, household: "" } }); refresh(); }}>
-                Retirer
-              </button>
-            </div>
-          ))}
-          {exclusions.map(([x, y]) => (
-            <div key={`${x}-${y}`} className="flex items-center gap-2 rounded-xl bg-white/70 px-3 py-2 text-sm">
-              <span className="min-w-0 flex-1">{pName(x)} et {pName(y)} ne se tirent pas.</span>
-              <button className="shrink-0 text-xs font-semibold text-santa-red"
-                onClick={async () => { if (await apiCall(`/api/v2/events/${e.id}/participants`, { method: "PATCH", body: { action: "exclusion", aId: x, bId: y, remove: true } })) refresh(); }}>
-                Retirer
-              </button>
-            </div>
-          ))}
-          <div className="flex items-center gap-2">
-            {[exA, exB].map((v, k) => (
-              <Select key={k} aria-label={k ? "Deuxième personne" : "Première personne"} value={v} onChange={(ev) => (k ? setExB : setExA)(ev.target.value)}>
-                <option value="">{k ? "et…" : "Empêcher…"}</option>
-                {active.map((p) => <option key={p.id} value={p.id}>{p.displayName}</option>)}
-              </Select>
+            </span>
+            <ChevronDown className="h-5 w-5 shrink-0 text-santa-red transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="mt-4 space-y-3 border-t border-santa-ink/10 pt-4">
+            <p className="text-sm text-stone-600">Tout le monde offre et reçoit un cadeau. Ajoute ici les exceptions, comme les couples.</p>
+            {households.map(([h, members]) => (
+              <div key={h} className="flex items-center gap-2 rounded-xl bg-white/70 px-3 py-2 text-sm">
+                <span className="min-w-0 flex-1">
+                  <b>Foyer {h}</b> : {members.map((m) => m.displayName).join(", ")} ne se tirent pas entre eux.
+                  {members.length * 2 > active.length && <span className="block text-rose-700">Ce foyer est trop grand pour le groupe.</span>}
+                </span>
+                <button className="shrink-0 text-xs font-semibold text-santa-red"
+                  onClick={async () => { for (const m of members) await apiCall(`/api/v2/events/${e.id}/participants`, { method: "PATCH", body: { participantId: m.id, household: "" } }); refresh(); }}>
+                  Retirer
+                </button>
+              </div>
             ))}
-            <Btn variant="secondary" className="shrink-0 px-4" disabled={!exA || !exB || exA === exB} aria-label="Ajouter cette exclusion"
-              onClick={async () => { if (await apiCall(`/api/v2/events/${e.id}/participants`, { method: "PATCH", body: { action: "exclusion", aId: exA, bId: exB } })) { setExA(""); setExB(""); refresh(); } }}>
-              <Plus className="h-5 w-5" />
-            </Btn>
+            {exclusions.map(([x, y]) => (
+              <div key={`${x}-${y}`} className="flex items-center gap-2 rounded-xl bg-white/70 px-3 py-2 text-sm">
+                <span className="min-w-0 flex-1">{pName(x)} et {pName(y)} ne se tirent pas.</span>
+                <button className="shrink-0 text-xs font-semibold text-santa-red"
+                  onClick={async () => { if (await apiCall(`/api/v2/events/${e.id}/participants`, { method: "PATCH", body: { action: "exclusion", aId: x, bId: y, remove: true } })) refresh(); }}>
+                  Retirer
+                </button>
+              </div>
+            ))}
+            <div className="flex items-center gap-2">
+              {[exA, exB].map((v, k) => (
+                <Select key={k} aria-label={k ? "Deuxième personne" : "Première personne"} value={v} onChange={(ev) => (k ? setExB : setExA)(ev.target.value)}>
+                  <option value="">{k ? "et…" : "Empêcher…"}</option>
+                  {active.map((p) => <option key={p.id} value={p.id}>{p.displayName}</option>)}
+                </Select>
+              ))}
+              <Btn variant="secondary" className="shrink-0 px-4" disabled={!exA || !exB || exA === exB} aria-label="Ajouter cette exclusion"
+                onClick={async () => { if (await apiCall(`/api/v2/events/${e.id}/participants`, { method: "PATCH", body: { action: "exclusion", aId: exA, bId: exB } })) { setExA(""); setExB(""); refresh(); } }}>
+                <Plus className="h-5 w-5" />
+              </Btn>
+            </div>
           </div>
-          <p className="text-xs text-stone-500">Par exemple un couple. L&apos;app te prévient tout de suite si une règle rend le tirage impossible.</p>
-        </Card>
+        </details>
       )}
 
       {/* Participants */}
@@ -334,6 +371,55 @@ function EventPage() {
           </button>
         )}
       </div>
+      {isOrganizer && (
+        <details className="glass-light group mt-4 rounded-[24px] p-4">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-left [&::-webkit-details-marker]:hidden">
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-santa-red/10 text-santa-red"><Mail className="h-5 w-5" /></span>
+              <span className="min-w-0">
+                <span className="block font-bold">Informer le groupe</span>
+                <span className="block text-xs text-stone-500">
+                  {data.emailRecipientCount
+                    ? `${data.emailRecipientCount} personne${data.emailRecipientCount > 1 ? "s" : ""} par e-mail`
+                    : "Ajoute un e-mail à un participant pour lui écrire"}
+                </span>
+              </span>
+            </span>
+            <ChevronDown className="h-5 w-5 shrink-0 text-santa-red transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="mt-4 border-t border-santa-ink/10 pt-4">
+            {data.emailRecipientCount ? (
+              <div className="space-y-3">
+                <Field label="Ton message">
+                  <TextArea
+                    value={announcement}
+                    onChange={(event) => setAnnouncement(event.target.value)}
+                    maxLength={1200}
+                    placeholder="Petit rappel : on se retrouve à 18 h chez Mamie. Apportez vos cadeaux !"
+                    aria-label="Message à envoyer aux participants par e-mail"
+                  />
+                </Field>
+                <div className="flex items-center justify-between gap-3 text-xs text-stone-500">
+                  <span>Chacun le reçoit séparément, sans voir les adresses des autres.</span>
+                  <span className="shrink-0 tabular-nums">{announcement.length}/1200</span>
+                </div>
+                <Btn
+                  block
+                  variant="green"
+                  loading={sendingAnnouncement}
+                  disabled={!announcement.trim() || sendingAnnouncement || announcementCooling}
+                  onClick={sendAnnouncement}
+                >
+                  <Send className="h-4 w-4" />
+                  {announcementCooling ? "Message envoyé · attends une minute" : `Envoyer à ${data.emailRecipientCount} personne${data.emailRecipientCount > 1 ? "s" : ""}`}
+                </Btn>
+              </div>
+            ) : (
+              <p className="text-sm text-stone-600">Ajoute l’adresse e-mail des participants dans la liste ci-dessous. Les personnes qui ont coupé les e-mails ne recevront pas le message.</p>
+            )}
+          </div>
+        </details>
+      )}
       <AnimatedList
         className="mt-3"
         items={participants.map((p) => ({ id: p.id, title: p.displayName }))}

@@ -30,12 +30,12 @@ export function WishlistItemCard({ item, onClick, note }: { item: WishlistDetail
   const price = item.priceMin !== null || item.priceMax !== null ? formatBudget(item.priceMin, item.priceMax) : "Prix à préciser";
 
   return (
-    <button type="button" onClick={onClick} className="glass-light flex w-full items-center gap-3 rounded-[24px] p-3 text-left transition hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-santa-red">
+    <button type="button" onClick={onClick} className="glass-light flex min-h-[126px] w-full items-center gap-4 rounded-[24px] p-3.5 text-left transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_34px_-18px_rgba(120,20,30,0.4)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-santa-red active:scale-[0.99]">
       {item.imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={item.imageUrl} alt="" className="h-20 w-20 shrink-0 rounded-2xl bg-white object-cover" loading="lazy" />
+        <img src={item.imageUrl} alt="" className="h-[88px] w-[88px] shrink-0 rounded-[18px] bg-white object-cover" loading="lazy" />
       ) : (
-        <span className={`flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${art.tone} text-3xl`}>{art.emoji}</span>
+        <span className={`flex h-[88px] w-[88px] shrink-0 items-center justify-center rounded-[18px] bg-gradient-to-br ${art.tone} text-4xl`}>{art.emoji}</span>
       )}
       <span className="min-w-0 flex-1">
         <span className="font-display block truncate text-xl leading-tight text-santa-ink">{item.title}</span>

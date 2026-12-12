@@ -50,6 +50,7 @@ export async function sendMail(opts: {
   subject: string;
   title: string;
   body: string;
+  text?: string;
   cta?: { label: string; href: string };
 }): Promise<boolean> {
   const transport = getTransport();
@@ -63,7 +64,7 @@ export async function sendMail(opts: {
       from: { address: fromAddress, name: process.env.MAIL_FROM_NAME || "Secret Santa" },
       subject: opts.subject,
       html: layout(opts.title, opts.body, opts.cta),
-      text: `${opts.title}\n\n${opts.body.replace(/<[^>]+>/g, "")}${opts.cta ? `\n\n${opts.cta.label} : ${opts.cta.href}` : ""}`,
+      text: opts.text ?? `${opts.title}\n\n${opts.body.replace(/<[^>]+>/g, "")}${opts.cta ? `\n\n${opts.cta.label} : ${opts.cta.href}` : ""}`,
     });
     return true;
   } catch (e) {

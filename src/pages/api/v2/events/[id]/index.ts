@@ -7,7 +7,7 @@ export default api({
     const participants = await prisma.participant.findMany({
       where: { eventId: event.id },
       orderBy: { invitedAt: "asc" },
-      include: { user: { select: { avatar: true, image: true } } },
+      include: { user: { select: { avatar: true, image: true, notifyEmail: true } } },
     });
     const exclusions = isOrganizer ? await prisma.exclusion.findMany({ where: { eventId: event.id } }) : [];
     return {
@@ -31,6 +31,9 @@ export default api({
         organizerName: displayName(event.organizer),
       },
       isOrganizer,
+      ...(isOrganizer ? {
+        emailRecipientCount: participants.filter((p) => p.status !== "DECLINED" && p.email && (!p.userId || p.user?.notifyEmail)).length,
+      } : {}),
       me: me ? { id: me.id, status: me.status, household: me.household, giftPreferences: me.giftPreferences } : null,
       // Jamais d'information sur le tirage ici.
       participants: participants.map((p) => ({
