@@ -19,13 +19,15 @@ interface Props {
   /** Page accessible sans connexion. */
   publicPage?: boolean;
   hideTabs?: boolean;
+  /** Étend les tableaux de bord sur desktop tout en gardant les formulaires compacts. */
+  wide?: boolean;
   action?: React.ReactNode;
   /** Contenu plein cadre au-dessus de l'en-tête (ex. héros velours). */
   top?: React.ReactNode;
   children: React.ReactNode;
 }
 
-export default function AppShell({ title, back, publicPage, hideTabs, action, top, children }: Props) {
+export default function AppShell({ title, back, publicPage, hideTabs, wide, action, top, children }: Props) {
   const router = useRouter();
   const { status } = useSession();
   const [scrolled, setScrolled] = useState(false);
@@ -64,7 +66,7 @@ export default function AppShell({ title, back, publicPage, hideTabs, action, to
           </div>
         </header>
       )}
-      <main className={cn("mx-auto max-w-lg px-4 pt-2", hideTabs ? "pb-10" : "pb-32")}>{ready ? children : <Spinner />}</main>
+      <main className={cn("mx-auto px-4 pt-4 md:px-8", wide ? "max-w-6xl" : "max-w-lg", hideTabs ? "pb-10" : "pb-32")}>{ready ? children : <Spinner />}</main>
       {!hideTabs && !publicPage && (
         <nav className="fixed inset-x-0 bottom-0 z-30 px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
           <div className="glass-light mx-auto grid max-w-sm grid-cols-3 rounded-full p-1.5">

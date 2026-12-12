@@ -10,22 +10,25 @@ import { PrismaAdapter } from "@next-auth/prisma-adapter";
 export const authOptions: NextAuthOptions = {
 	adapter: PrismaAdapter(prisma) as Adapter,
 	providers: [
-		GoogleProvider({
-			clientId: process.env.GOOGLE_CLIENT_ID!,
-			clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-		}),
+		...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+			? [GoogleProvider({
+					clientId: process.env.GOOGLE_CLIENT_ID,
+					clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+				})]
+			: []),
 		// Connexion par lien magique (e-mail), envoyé via SMTP Gmail (voir mail.ts).
 		EmailProvider({
 			from: process.env.MAIL_FROM || process.env.GMAIL_USER,
 			maxAge: 24 * 60 * 60,
 			async sendVerificationRequest({ identifier, url }) {
-				await sendMail({
+				const sent = await sendMail({
 					to: identifier,
 					subject: "🎅 Ton lien de connexion Secret Santa",
 					title: "Connexion à Secret Santa",
 					body: "Clique sur le bouton ci-dessous pour te connecter. Ce lien est valable 24 heures.",
 					cta: { label: "Me connecter", href: url },
 				});
+				if (!sent) throw new Error("Impossible d'envoyer le lien de connexion par e-mail.");
 			},
 		}),
 		...(process.env.APPLE_ID && process.env.APPLE_SECRET

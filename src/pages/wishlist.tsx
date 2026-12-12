@@ -34,9 +34,9 @@ function Wishlist() {
   };
 
   return (
-    <AppShell title="Ma wishlist" back="/profil" action={!form ? <button aria-label="Ajouter" onClick={() => open()} className="rounded-full bg-santa-red p-2 text-white"><Plus className="h-5 w-5" /></button> : null}>
+    <AppShell wide title="Ma wishlist" back="/profil" action={!form ? <button aria-label="Ajouter" onClick={() => open()} className="rounded-full bg-santa-red p-2 text-white"><Plus className="h-5 w-5" /></button> : null}>
       {form ? (
-        <Card className="space-y-4">
+        <Card className="mx-auto max-w-2xl space-y-4">
           <Display kicker="Wishlist" className="text-[30px]">{editId ? "Modifier l'idée" : "Nouvelle idée"}</Display>
           <Field label="Quoi ?"><Input autoFocus value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Un roman policier" /></Field>
           <Field label="Catégorie">
@@ -65,24 +65,27 @@ function Wishlist() {
       ) : loading ? (
         <Spinner />
       ) : !data?.length ? (
-        <Empty art="botte" title="Ta liste est vide" text="Ajoute quelques idées pour aider ton Secret Santa." action={<Btn onClick={() => open()}><Plus className="h-5 w-5" />Ajouter une idée</Btn>} />
+        <div className="mx-auto max-w-lg">
+          <Empty art="botte" title="Ta liste est vide" text="Ajoute quelques idées pour aider ton Secret Santa." action={<Btn onClick={() => open()}><Plus className="h-5 w-5" />Ajouter une idée</Btn>} />
+        </div>
       ) : (
         <div className="space-y-3">
-          <div className="velvet -mx-4 mb-6 flex flex-col items-center rounded-b-[36px] px-6 pb-8 pt-6 text-center text-white">
-            <div className="mt-4 flex h-[190px] items-center justify-center">
+          <div className="velvet -mx-4 mb-6 flex flex-col items-center rounded-b-[36px] px-6 pb-8 pt-6 text-center text-white md:mx-0 md:rounded-[36px]">
+            <div className="mt-2 flex h-[230px] items-center justify-center">
               <Folder
                 items={data.slice(0, 5).map((w) => ({ title: w.title, description: w.description ?? CATEGORIES[w.category]?.label }))}
                 label="Mes envies"
                 color="#c4162a"
                 paperColor="#fbeee6"
-                size={0.95}
+                size={1.15}
                 layout="spread"
                 theme="dark"
-                variant="solid"
+                variant="glass"
               />
             </div>
             <p className="mt-2 text-sm text-white/80">{data.length} idée{data.length > 1 ? "s" : ""} dans ta pochette. Ouvre-la pour un aperçu.</p>
           </div>
+          <div className="grid gap-3 md:grid-cols-2">
           {data.map((w) => (
             <Card key={w.id} className="flex gap-3">
               {w.imageUrl ? (
@@ -103,6 +106,7 @@ function Wishlist() {
               </div>
             </Card>
           ))}
+          </div>
         </div>
       )}
     </AppShell>

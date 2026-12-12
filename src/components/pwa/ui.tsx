@@ -116,7 +116,7 @@ export function Badge({ className, children }: { className?: string; children: R
 export function Empty({ emoji, art, title, text, action }: { emoji?: string; art?: VelvetName; title: string; text?: string; action?: React.ReactNode }) {
   return (
     <div className="glass-light flex flex-col items-center rounded-[28px] px-6 py-10 text-center">
-      {art ? <Velvet name={art} width={110} /> : <div className="text-6xl drop-shadow-[0_8px_12px_rgba(122,10,20,0.25)]">{emoji}</div>}
+      {art ? <Velvet name={art} width={144} /> : <div className="text-6xl drop-shadow-[0_8px_12px_rgba(122,10,20,0.25)]">{emoji}</div>}
       <p className="font-display mt-3 text-2xl text-santa-ink">{title}</p>
       {text ? <p className="mt-1 text-sm text-stone-500">{text}</p> : null}
       {action ? <div className="mt-5">{action}</div> : null}
