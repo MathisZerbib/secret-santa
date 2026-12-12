@@ -37,10 +37,17 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - Tokens Tailwind `santa.*` (`red #b3121f`, `dark`, `cream #f6efe7`, `green`, `pine`, `pink #f4b6c2`, `gold`, `ink`).
 - Composants : `Display` (sur-titre + titre Bodoni), `VelvetHero`, boutons `primary/cream/glass/green` dans `ui.tsx` ; illustrations velours SVG `GiftBox` (couvercle qui s'ouvre), `Bauble`, `Ribbon`, `Sparkles`, `CATEGORY_ART` dans `Illustrations.tsx`.
 - Animations : transitions de page (AnimatePresence dans `_app`), onglet actif « pilule » animé, cadeau qui tremble puis s'ouvre, boules qui tombent à la révélation, ruban qui se dessine.
+- **Composants React Bits** (`src/components/bits/`, copiés depuis DavidHDev/react-bits variante ts-tailwind, licence MIT + Commons Clause, en-tête de crédit dans chaque fichier ; adaptés : `motion/react` → `framer-motion`, syntaxe Tailwind v4 → v3) : `FlipCard`, `Shuffle`, `TearTicket`, `ClickSpark`, `Aurora`, `OptionWheel` (prop `spin` ajoutée pour lancer la roue), `AnimatedList`, `Folder`.
+  - Landing : étiquette cadeau qui se retourne (FlipCard + Shuffle d'un prénom fictif + ClickSpark), liste animée de participants fictifs, pochette d'envies (Folder).
+  - Tirage organisateur (`/evenements/[id]`) : roue OptionWheel décorative (ne montre aucune attribution) + bouton ClickSpark ; participants en AnimatedList.
+  - Révélation (`/evenements/[id]/tirage`) : fond Aurora rouge/or/vert, ticket à détacher (TearTicket, ou lien « Révéler sans déchirer »), puis étiquette FlipCard (recto prénom en Shuffle, verso budget + envies) avec gerbe ClickSpark ; envies du destinataire en Folder vert.
+  - Wishlist : pochette Folder « Mes envies ».
+- `GiftTag.tsx` : `TagPaper` (étiquette papier), `TagString`, `WaxSeal`.
+- Règles design suivies (skills `impeccable` de pbakaus et `frontend-design` d'Anthropic) : pas de sur-titres en capitales, pas de « → » dans les boutons, pas de grilles de cartes à icônes identiques, une seule animation orchestrée par écran, démos marquées « Exemple ».
 - **À faire** : remplacer les SVG par de vrais rendus 3D velours (PNG transparents) en gardant les mêmes noms de composants. Une première image a été générée (cadeau velours rouge) dans le flow ElevenLabs de Mathis.
 
 ## Reste à faire (ordre conseillé pour Noël)
-1. **Tester** le parcours complet sur un vrai téléphone (créer → inviter → rejoindre → tirage → révélation). Vérifier que l'URI de redirection Google `https://secret-santa-wishlist.vercel.app/api/auth/callback/google` est autorisée dans la console Google.
+1. **Tester** le parcours complet sur un vrai téléphone (créer → inviter → rejoindre → tirage → révélation). Côté serveur, Google est vérifié (`/api/auth/providers` OK, `NEXTAUTH_URL` ajoutée en prod le 12/12). Vérifier que l'URI de redirection Google `https://secret-santa-wishlist.vercel.app/api/auth/callback/google` est autorisée dans la console Google.
 2. Enregistrer l'acceptation des CGU côté serveur après la 1ʳᵉ connexion (`PATCH /api/v2/me { acceptTerms: true }`) + pages CGU / confidentialité.
 3. Rappels automatiques (cron Vercel) : date limite d'inscription, J-7 et J-1 de l'échange.
 4. Supprimer les variables Vercel devenues inutiles (`STRIPE_*`, `SENDGRID_*`, `NEXT_PUBLIC_STRIPE_*`, `NEXT_PUBLIC_CLOUDFLARE_*`, `SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_URL`).
@@ -68,4 +75,4 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 `SUPABASE_URL` (Postgres), `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID/SECRET`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` (mot de passe d'application Google, production uniquement pour l'instant), `NEXT_PUBLIC_APP_URL`. Optionnel : `MAIL_FROM_NAME`, `SMTP_URL`. Optionnel : `APPLE_ID`, `APPLE_SECRET` (connexion Apple activée seulement si présents).
 
 ## Avancement
-- 2026-12-12 : étapes 1 et 2 (MVP) codées, base Supabase migrée, build Vercel vert. Landing `/` + page `/connexion` refaites, ancienne app supprimée, e-mails passés sur SMTP Gmail. Suivant : test sur téléphone (point 1).
+- 2026-12-12 : étapes 1 et 2 (MVP) codées, base Supabase migrée, build Vercel vert. Landing `/` + page `/connexion` refaites, ancienne app supprimée, e-mails passés sur SMTP Gmail. PR #1 fusionnée sur main et déployée en prod. Ensuite : composants React Bits (landing, tirage, révélation, wishlist). Suivant : test sur téléphone (point 1).

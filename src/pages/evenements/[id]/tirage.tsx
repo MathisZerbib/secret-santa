@@ -1,11 +1,19 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/router";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { ExternalLink, BookmarkCheck, Bookmark, ChevronLeft } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
-import { GiftBox, Bauble, Sparkles, Ribbon } from "@/components/pwa/Illustrations";
-import { Avatar, Btn, Card, Display, Empty, Spinner, VelvetHero, apiCall, useApi } from "@/components/pwa/ui";
+import TearTicket from "@/components/bits/TearTicket";
+import FlipCard from "@/components/bits/FlipCard";
+import ClickSpark, { type ClickSparkHandle } from "@/components/bits/ClickSpark";
+import { TagPaper } from "@/components/pwa/GiftTag";
+
+const Aurora = dynamic(() => import("@/components/bits/Aurora"), { ssr: false });
+const Folder = dynamic(() => import("@/components/bits/Folder"), { ssr: false });
+const Shuffle = dynamic(() => import("@/components/bits/Shuffle"), { ssr: false });
+import { Avatar, Btn, Card, Display, Empty, Spinner, apiCall, useApi } from "@/components/pwa/ui";
 import { CATEGORIES, formatBudget } from "@/lib/secret-santa/format";
 
 interface Me {
@@ -28,6 +36,7 @@ function Tirage() {
   const { data, loading, reload } = useApi<Me>(id ? `/api/v2/events/${id}/me` : null);
   const [opening, setOpening] = useState(false);
   const [justRevealed, setJustRevealed] = useState(false);
+  const sparkRef = useRef<ClickSparkHandle>(null);
 
   if (loading || !data) return <AppShell title="Mon tirage" back={`/evenements/${id}`}><Spinner /></AppShell>;
   if (!data.drawn)
@@ -42,72 +51,115 @@ function Tirage() {
   const revealed = !!a.revealedAt || justRevealed;
   const reveal = async () => {
     setOpening(true);
-    await new Promise((r) => setTimeout(r, 1600));
-    await apiCall(`/api/v2/events/${id}/me`, { method: "POST", body: { action: "reveal" } });
-    setJustRevealed(true);
+    const ok = await apiCall(`/api/v2/events/${id}/me`, { method: "POST", body: { action: "reveal" } });
     setOpening(false);
+    if (ok === null) return;
+    setJustRevealed(true);
+    setTimeout(() => sparkRef.current?.spark(), 350);
+    setTimeout(() => sparkRef.current?.spark(), 900);
   };
   const reserve = async (itemId: string, value: boolean) => {
     if (await apiCall(`/api/v2/events/${id}/me`, { method: "POST", body: { action: "reserve", itemId, reserve: value } })) reload();
   };
+  const budget = data.budget ? formatBudget(data.budget.min, data.budget.max, data.budget.currency) : null;
 
   return (
     <AppShell>
       <Link href={`/evenements/${id}`} aria-label="Retour" className="glass fixed left-4 top-[calc(0.75rem+env(safe-area-inset-top))] z-40 rounded-full p-2 text-white"><ChevronLeft className="h-5 w-5" /></Link>
-      <AnimatePresence mode="wait">
-        {!revealed ? (
-          <motion.div key="box" exit={{ opacity: 0 }}>
-            <VelvetHero className="-mx-4 -mt-2 flex min-h-[86dvh] flex-col items-center justify-center rounded-b-[40px] px-6 text-center">
-              <Sparkles count={10} />
-              <p className="relative text-[11px] font-bold uppercase tracking-[0.25em] text-white/70">Le tirage est prêt</p>
-              <h2 className="font-display relative mt-2 text-[52px] leading-[0.9]">
-                {opening ? <>Ouverture<br /><span className="italic">en cours…</span></> : <>Ton Secret<br /><span className="italic">Santa</span></>}
-              </h2>
-              <motion.button
-                onClick={reveal}
-                disabled={opening}
-                aria-label="Ouvrir le cadeau"
-                className="relative mt-8"
-                animate={opening ? { rotate: [0, -8, 8, -8, 8, 0], scale: [1, 1.06, 1.06, 1.1, 1.12, 1.15] } : { y: [0, -10, 0] }}
-                transition={opening ? { duration: 1.4 } : { repeat: Infinity, duration: 2.4 }}
-              >
-                <GiftBox size={210} tone="red" ribbon="#f6efe7" open={opening} />
-              </motion.button>
-              <p className="relative mt-6 text-sm text-white/80">( Assure-toi que personne ne regarde ton écran )</p>
-              {!opening && <Btn variant="cream" className="relative mt-6" onClick={reveal}>Ouvrir mon cadeau</Btn>}
-            </VelvetHero>
-          </motion.div>
-        ) : (
-          <motion.div key="reveal" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-            <VelvetHero className="-mx-4 -mt-2 rounded-b-[40px] px-6 pb-10 pt-6 text-center">
-              <Sparkles count={10} />
-              {/* boules qui tombent */}
-              {[{ x: "24%", t: "pink", d: 0.1, s: 54 }, { x: "78%", t: "green", d: 0.25, s: 64 }, { x: "62%", t: "gold", d: 0.4, s: 40 }].map((b, i) => (
-                <motion.div key={i} className="absolute top-0" style={{ left: b.x }} initial={{ y: -120 }} animate={{ y: 0 }} transition={{ type: "spring", damping: 9, delay: b.d }}>
-                  <div className="mx-auto h-8 w-px bg-white/50" />
-                  <Bauble tone={b.t as "pink" | "green" | "gold"} size={b.s} />
-                </motion.div>
-              ))}
-              <p className="relative pt-16 text-[13px] text-white/80">( tu as pioché… )</p>
-              <motion.div className="relative mt-4 flex justify-center" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", damping: 10, delay: 0.2 }}>
-                <div className="rounded-full p-1.5 ring-2 ring-white/40"><Avatar name={a.receiver.displayName} src={a.receiver.avatar} size={84} /></div>
-              </motion.div>
-              <motion.p className="font-display relative mt-3 text-[56px] leading-none" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.35 }}>
-                {a.receiver.displayName}
-              </motion.p>
-              <div className="relative mt-2 flex justify-center"><Ribbon /></div>
-              <p className="relative mt-1 text-sm text-white/85">À toi de lui préparer une belle surprise.</p>
-              {data.budget && <p className="glass relative mt-4 inline-block rounded-full px-4 py-1.5 text-sm font-bold">{formatBudget(data.budget.min, data.budget.max, data.budget.currency)}</p>}
-            </VelvetHero>
+      <section className="relative -mx-4 -mt-2 velvet overflow-hidden rounded-b-[40px] px-6 pb-10 pt-20 text-center text-white">
+        <div className="pointer-events-none absolute inset-0 opacity-50 mix-blend-screen" aria-hidden>
+          <Aurora colorStops={["#f7c5cf", "#d9a441", "#1d6b3c"]} amplitude={0.9} blend={0.6} speed={0.6} />
+        </div>
+        <AnimatePresence mode="wait">
+          {!revealed ? (
+            <motion.div key="ticket" className="relative flex min-h-[70dvh] flex-col items-center justify-center" exit={{ opacity: 0, y: -20 }}>
+              <h2 className="font-display text-[48px] leading-[0.95]">Ton ticket<br />est arrivé.</h2>
+              <p className="mt-3 max-w-[30ch] text-sm text-white/80">Vérifie que personne ne regarde ton écran, puis détache le talon.</p>
+              <div className="mt-10 w-full max-w-[340px]">
+                <TearTicket
+                  width={340}
+                  height={170}
+                  stubSize={92}
+                  radius={18}
+                  background="#fbeee6"
+                  stubBackground="#f7c5cf"
+                  color="#3b0509"
+                  rotate={-3}
+                  disabled={opening}
+                  onTear={reveal}
+                  ariaLabel="Détacher le talon pour découvrir ton Secret Santa"
+                  stub={
+                    <div className="flex h-full flex-col items-center justify-center text-santa-dark">
+                      <span className="font-display text-[30px] leading-none">25</span>
+                      <span className="text-[11px] font-semibold">déc.</span>
+                    </div>
+                  }
+                >
+                  <div className="flex h-full flex-col justify-center px-6 text-left text-santa-dark">
+                    <p className="text-[12px] font-semibold text-santa-dark/60">Admission pour une personne</p>
+                    <p className="font-display mt-1 text-[30px] leading-none">Secret Santa</p>
+                    <p className="mt-3 text-[12px] text-santa-dark/70">{opening ? "Ouverture…" : "Tire le talon vers la droite"}</p>
+                  </div>
+                </TearTicket>
+              </div>
+              <button onClick={reveal} disabled={opening} className="mt-8 text-sm font-semibold text-white/80 underline underline-offset-4">
+                Révéler sans déchirer
+              </button>
+            </motion.div>
+          ) : (
+            <motion.div key="reveal" className="relative flex flex-col items-center" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", damping: 14 }}>
+              <ClickSpark ref={sparkRef} sparkColor={["#d9a441", "#ffe3a1", "#f7c5cf", "#ffffff"]} sparkCount={16} sparkRadius={90} sparkSize={14} shape="star" duration={800} className="!h-auto !w-auto">
+                <FlipCard
+                  width={270}
+                  height={360}
+                  radius={0}
+                  background="transparent"
+                  shadow={false}
+                  glareOpacity={0.12}
+                  ariaLabel="Retourner l'étiquette pour voir le budget et ses envies"
+                  front={
+                    <TagPaper tone="cream">
+                      <p className="text-[14px] font-semibold text-santa-dark/70">Cette année, tu offres à</p>
+                      <div className="mt-4"><Avatar name={a.receiver.displayName} src={a.receiver.avatar} size={64} /></div>
+                      <div className="font-display mt-3 min-h-[52px] text-[40px] leading-none text-santa-red">
+                        <Shuffle text={a.receiver.displayName} tag="span" shuffleTimes={4} duration={0.5} stagger={0.05} animationMode="evenodd" triggerOnHover={false} triggerOnce threshold={0} rootMargin="0px" scrambleCharset="abcdefghijklmnopqrstuvwxyzéè" />
+                      </div>
+                      <p className="mt-4 text-[12px] font-semibold text-santa-dark/60">Retourne l&apos;étiquette</p>
+                    </TagPaper>
+                  }
+                  back={
+                    <TagPaper tone="pink">
+                      <p className="text-[13px] font-semibold text-santa-dark/70">Budget</p>
+                      <p className="font-display mt-1 text-[30px] leading-none text-santa-dark">{budget ?? "Libre"}</p>
+                      <p className="mt-5 text-[13px] font-semibold text-santa-dark/70">Ses envies en un mot</p>
+                      <p className="mt-1 max-w-[18ch] text-[14px] leading-snug text-santa-dark">{a.receiver.giftPreferences || "Rien de précisé. Regarde sa liste plus bas."}</p>
+                    </TagPaper>
+                  }
+                />
+              </ClickSpark>
+              <p className="relative mt-4 text-sm text-white/85">À toi de lui préparer une belle surprise. Personne d&apos;autre ne le sait.</p>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </section>
 
-            {a.receiver.giftPreferences && (
-              <Card className="mt-4">
-                <p className="text-sm font-bold text-stone-500">Ses envies</p>
-                <p className="mt-1">{a.receiver.giftPreferences}</p>
-              </Card>
+      {revealed && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}>
+            {a.wishlist.length > 0 && (
+              <div className="mt-10 flex h-[180px] items-center justify-center">
+                <Folder
+                  items={a.wishlist.slice(0, 5).map((w) => ({ title: w.title, description: w.description ?? CATEGORIES[w.category]?.label }))}
+                  label={`Envies de ${a.receiver.displayName}`}
+                  color="#0f5b3a"
+                  paperColor="#fbeee6"
+                  size={0.9}
+                  layout="spread"
+                  theme="light"
+                  variant="solid"
+                />
+              </div>
             )}
-
-            <Display kicker="Sa wishlist" className="mt-8 text-[32px]">Ses envies</Display>
+            <Display kicker="Sa wishlist" className="mt-6 text-[32px]">Ses envies</Display>
             <p className="mt-1 text-xs text-stone-500">Réserve une idée pour éviter les doublons. {a.receiver.displayName} ne le saura jamais.</p>
             <div className="mt-3 space-y-3">
               {a.wishlist.length === 0 ? (
@@ -148,8 +200,7 @@ function Tirage() {
             </div>
             <p className="mt-8 text-center text-sm font-semibold text-santa-red">🤫 Secret bien gardé !</p>
           </motion.div>
-        )}
-      </AnimatePresence>
+      )}
     </AppShell>
   );
 }

@@ -1,9 +1,12 @@
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import { Plus, Pencil, Trash2, ExternalLink } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
 import { Btn, Card, Display, Empty, Field, Input, Spinner, TextArea, apiCall, useApi } from "@/components/pwa/ui";
 import { CATEGORY_ART } from "@/components/pwa/Illustrations";
 import { CATEGORIES, formatBudget } from "@/lib/secret-santa/format";
+
+const Folder = dynamic(() => import("@/components/bits/Folder"), { ssr: false });
 
 interface Item { id: string; title: string; description: string | null; url: string | null; imageUrl: string | null; category: string; priceMin: number | null; priceMax: number | null }
 const EMPTY = { title: "", description: "", url: "", imageUrl: "", category: "OTHER", priceMin: "", priceMax: "" };
@@ -65,6 +68,21 @@ function Wishlist() {
         <Empty emoji="📝" title="Ta liste est vide" text="Ajoute quelques idées pour aider ton Secret Santa." action={<Btn onClick={() => open()}><Plus className="h-5 w-5" />Ajouter une idée</Btn>} />
       ) : (
         <div className="space-y-3">
+          <div className="velvet -mx-4 mb-6 flex flex-col items-center rounded-b-[36px] px-6 pb-8 pt-6 text-center text-white">
+            <div className="mt-4 flex h-[190px] items-center justify-center">
+              <Folder
+                items={data.slice(0, 5).map((w) => ({ title: w.title, description: w.description ?? CATEGORIES[w.category]?.label }))}
+                label="Mes envies"
+                color="#c4162a"
+                paperColor="#fbeee6"
+                size={0.95}
+                layout="spread"
+                theme="dark"
+                variant="solid"
+              />
+            </div>
+            <p className="mt-2 text-sm text-white/80">{data.length} idée{data.length > 1 ? "s" : ""} dans ta pochette. Ouvre-la pour un aperçu.</p>
+          </div>
           {data.map((w) => (
             <Card key={w.id} className="flex gap-3">
               {w.imageUrl ? (

@@ -137,3 +137,4 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .pwa-root * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+::selection { background: #f7c5cf; color: #7a0a14; }

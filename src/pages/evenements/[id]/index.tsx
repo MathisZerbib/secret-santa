@@ -6,6 +6,9 @@ import { Share2, Copy, Link2, Trash2, Send, UserPlus, MessageCircle, QrCode, Cal
 import AppShell from "@/components/pwa/AppShell";
 import { Avatar, Badge, Btn, Card, Field, Input, Spinner, TextArea, apiCall, useApi } from "@/components/pwa/ui";
 import { toast } from "@/hooks/use-toast";
+import OptionWheel from "@/components/bits/OptionWheel";
+import AnimatedList from "@/components/bits/AnimatedList";
+import ClickSpark from "@/components/bits/ClickSpark";
 import { EVENT_STATUS, formatBudget, formatDate, countdownLabel } from "@/lib/secret-santa/format";
 
 interface Detail {
@@ -35,6 +38,7 @@ function EventPage() {
   const [showQr, setShowQr] = useState(false);
   const [drawing, setDrawing] = useState(false);
   const [confirmDraw, setConfirmDraw] = useState(false);
+  const [spin, setSpin] = useState(0);
   const [add, setAdd] = useState({ name: "", email: "", household: "" });
   const [prefs, setPrefs] = useState<string | null>(null);
 
@@ -60,7 +64,12 @@ function EventPage() {
 
   const doDraw = async () => {
     setDrawing(true);
-    const r = await apiCall<{ count: number }>(`/api/v2/events/${e.id}/draw`, { method: "POST" });
+    setSpin((n) => n + 1);
+    // La roue tourne pendant que le serveur fait le vrai tirage (elle ne révèle rien).
+    const [r] = await Promise.all([
+      apiCall<{ count: number }>(`/api/v2/events/${e.id}/draw`, { method: "POST" }),
+      new Promise((res) => setTimeout(res, 2600)),
+    ]);
     setDrawing(false);
     setConfirmDraw(false);
     if (r) {
@@ -115,10 +124,30 @@ function EventPage() {
             Même toi, tu ne verras que ta propre attribution.
           </p>
           {confirmDraw ? (
-            <div className="flex gap-2">
-              <Btn variant="secondary" onClick={() => setConfirmDraw(false)}>Annuler</Btn>
-              <Btn block loading={drawing} onClick={doDraw}>Confirmer le tirage</Btn>
-            </div>
+            <>
+              <div className="velvet grain relative h-[240px] overflow-hidden rounded-[26px] py-2">
+                <OptionWheel
+                  items={active.map((p) => p.displayName)}
+                  defaultSelected={0}
+                  loop
+                  spin={spin}
+                  smoothing={drawing ? 900 : 200}
+                  side="left"
+                  inset={40}
+                  fontSize={2}
+                  textColor="rgba(253,227,232,0.45)"
+                  activeColor="#ffffff"
+                  className="font-display"
+                />
+              </div>
+              <p className="text-xs text-stone-500">La roue est là pour le plaisir : elle ne montre aucune attribution.</p>
+              <div className="flex gap-2">
+                <Btn variant="secondary" disabled={drawing} onClick={() => setConfirmDraw(false)}>Annuler</Btn>
+                <ClickSpark className="flex-1" sparkColor={["#d9a441", "#ffe3a1", "#f7c5cf"]} shape="star" sparkCount={14} sparkRadius={50}>
+                  <Btn block loading={drawing} onClick={doDraw}>Faire tourner et tirer</Btn>
+                </ClickSpark>
+              </div>
+            </>
           ) : (
             <Btn block disabled={active.length < 3} onClick={() => setConfirmDraw(true)}>🎲 Lancer le tirage</Btn>
           )}
@@ -179,32 +208,47 @@ function EventPage() {
           </button>
         )}
       </div>
-      <div className="mt-3 space-y-2">
-        {participants.map((p) => (
-          <div key={p.id} className="flex items-center gap-3 glass-light rounded-2xl px-4 py-3">
-            <Avatar name={p.displayName} src={p.avatar} />
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-semibold">{p.displayName}{p.isMe ? " (moi)" : ""}</p>
-              {isOrganizer && (p.email || p.household) && (
-                <p className="truncate text-xs text-stone-500">{[p.email, p.household && `Foyer ${p.household}`].filter(Boolean).join(" · ")}</p>
-              )}
-            </div>
-            <Badge className={P_STATUS[p.status]?.cls}>{P_STATUS[p.status]?.label}</Badge>
-            {isOrganizer && p.claimToken && (
-              <button aria-label="Copier son lien personnel" title="Copier son lien personnel" className="p-1 text-stone-400"
-                onClick={() => copy(`${inviteUrl}?p=${p.claimToken}`, `Lien personnel de ${p.displayName} copié`)}>
-                <Link2 className="h-4 w-4" />
-              </button>
-            )}
-            {isOrganizer && e.status === "OPEN" && !p.isMe && (
-              <button aria-label="Retirer" className="p-1 text-stone-400"
-                onClick={async () => { if (confirm(`Retirer ${p.displayName} ?`) && (await apiCall(`/api/v2/events/${e.id}/participants?participantId=${p.id}`, { method: "DELETE" }))) reload(); }}>
-                <Trash2 className="h-4 w-4" />
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
+      <AnimatedList
+        className="mt-3"
+        items={participants.map((p) => ({ id: p.id, title: p.displayName }))}
+        theme="light"
+        frame={false}
+        width="100%"
+        maxHeight="none"
+        animateOnce
+        selectOnHover={false}
+        enableArrowNavigation={false}
+        showGradients={false}
+        displayScrollbar={false}
+        style={{ "--al-tile": "rgba(255,255,255,0.62)", "--al-tile-shadow": "0 10px 30px -18px rgba(120,20,30,0.35)" } as React.CSSProperties}
+        renderItem={(_item, i) => {
+          const p = participants[i];
+          return (
+              <div className="flex w-full items-center gap-3" onClick={(ev) => ev.stopPropagation()}>
+                <Avatar name={p.displayName} src={p.avatar} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{p.displayName}{p.isMe ? " (moi)" : ""}</p>
+                  {isOrganizer && (p.email || p.household) && (
+                    <p className="truncate text-xs text-stone-500">{[p.email, p.household && `Foyer ${p.household}`].filter(Boolean).join(" · ")}</p>
+                  )}
+                </div>
+                <Badge className={P_STATUS[p.status]?.cls}>{P_STATUS[p.status]?.label}</Badge>
+                {isOrganizer && p.claimToken && (
+                  <button aria-label="Copier son lien personnel" title="Copier son lien personnel" className="p-1 text-stone-400"
+                    onClick={() => copy(`${inviteUrl}?p=${p.claimToken}`, `Lien personnel de ${p.displayName} copié`)}>
+                    <Link2 className="h-4 w-4" />
+                  </button>
+                )}
+                {isOrganizer && e.status === "OPEN" && !p.isMe && (
+                  <button aria-label="Retirer" className="p-1 text-stone-400"
+                    onClick={async () => { if (confirm(`Retirer ${p.displayName} ?`) && (await apiCall(`/api/v2/events/${e.id}/participants?participantId=${p.id}`, { method: "DELETE" }))) reload(); }}>
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+          );
+        }}
+      />
       {isOrganizer && participants.some((p) => p.claimToken) && (
         <p className="mt-2 text-xs text-stone-500">🔗 Envoie son lien personnel à chaque personne ajoutée sans compte : elle pourra rattacher son tirage en toute sécurité.</p>
       )}
