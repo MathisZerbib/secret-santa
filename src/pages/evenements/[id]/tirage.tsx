@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useRouter } from "next/router";
 import { motion, AnimatePresence } from "framer-motion";
-import { ExternalLink, BookmarkCheck, Bookmark } from "lucide-react";
+import Link from "next/link";
+import { ExternalLink, BookmarkCheck, Bookmark, ChevronLeft } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
-import { Avatar, Btn, Card, Empty, Spinner, apiCall, useApi } from "@/components/pwa/ui";
+import { GiftBox, Bauble, Sparkles, Ribbon } from "@/components/pwa/Illustrations";
+import { Avatar, Btn, Card, Display, Empty, Spinner, VelvetHero, apiCall, useApi } from "@/components/pwa/ui";
 import { CATEGORIES, formatBudget } from "@/lib/secret-santa/format";
 
 interface Me {
@@ -50,34 +52,53 @@ function Tirage() {
   };
 
   return (
-    <AppShell title="Mon Secret Santa" back={`/evenements/${id}`}>
+    <AppShell>
+      <Link href={`/evenements/${id}`} aria-label="Retour" className="glass fixed left-4 top-[calc(0.75rem+env(safe-area-inset-top))] z-40 rounded-full p-2 text-white"><ChevronLeft className="h-5 w-5" /></Link>
       <AnimatePresence mode="wait">
         {!revealed ? (
-          <motion.div key="box" exit={{ scale: 0.6, opacity: 0 }} className="flex flex-col items-center pt-10 text-center">
-            <motion.button
-              onClick={reveal}
-              disabled={opening}
-              animate={opening ? { rotate: [0, -12, 12, -12, 12, 0], scale: [1, 1.1, 1.1, 1.15, 1.2, 1.3] } : { y: [0, -8, 0] }}
-              transition={opening ? { duration: 1.6 } : { repeat: Infinity, duration: 2 }}
-              className="text-[120px] leading-none"
-              aria-label="Ouvrir le cadeau"
-            >
-              🎁
-            </motion.button>
-            <p className="mt-6 text-xl font-bold">{opening ? "Tirage en cours…" : "Ton Secret Santa t'attend"}</p>
-            <p className="mt-1 text-sm text-stone-500">Assure-toi que personne ne regarde ton écran 👀</p>
-            {!opening && <Btn className="mt-6" onClick={reveal}>Découvrir qui j'ai pioché</Btn>}
+          <motion.div key="box" exit={{ opacity: 0 }}>
+            <VelvetHero className="-mx-4 -mt-2 flex min-h-[86dvh] flex-col items-center justify-center rounded-b-[40px] px-6 text-center">
+              <Sparkles count={10} />
+              <p className="relative text-[11px] font-bold uppercase tracking-[0.25em] text-white/70">Le tirage est prêt</p>
+              <h2 className="font-display relative mt-2 text-[52px] leading-[0.9]">
+                {opening ? <>Ouverture<br /><span className="italic">en cours…</span></> : <>Ton Secret<br /><span className="italic">Santa</span></>}
+              </h2>
+              <motion.button
+                onClick={reveal}
+                disabled={opening}
+                aria-label="Ouvrir le cadeau"
+                className="relative mt-8"
+                animate={opening ? { rotate: [0, -8, 8, -8, 8, 0], scale: [1, 1.06, 1.06, 1.1, 1.12, 1.15] } : { y: [0, -10, 0] }}
+                transition={opening ? { duration: 1.4 } : { repeat: Infinity, duration: 2.4 }}
+              >
+                <GiftBox size={210} tone="red" ribbon="#f6efe7" open={opening} />
+              </motion.button>
+              <p className="relative mt-6 text-sm text-white/80">( Assure-toi que personne ne regarde ton écran )</p>
+              {!opening && <Btn variant="cream" className="relative mt-6" onClick={reveal}>Ouvrir mon cadeau</Btn>}
+            </VelvetHero>
           </motion.div>
         ) : (
-          <motion.div key="reveal" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: "spring", damping: 14 }}>
-            <Card className="relative overflow-hidden bg-gradient-to-br from-santa-red to-santa-dark text-center text-white ring-0">
-              <div aria-hidden className="absolute inset-0 select-none text-2xl opacity-20">❄️ ✨ ❄️ ✨ ❄️ ✨ ❄️</div>
-              <p className="relative text-sm opacity-90">Tu as pioché…</p>
-              <div className="relative mt-3 flex justify-center"><Avatar name={a.receiver.displayName} src={a.receiver.avatar} size={72} /></div>
-              <p className="relative mt-2 text-3xl font-extrabold">{a.receiver.displayName} !</p>
-              <p className="relative mt-2 text-sm opacity-90">À toi de lui préparer une belle surprise.</p>
-              {data.budget && <p className="relative mt-3 inline-block rounded-full bg-white/20 px-3 py-1 text-sm font-semibold">💶 {formatBudget(data.budget.min, data.budget.max, data.budget.currency)}</p>}
-            </Card>
+          <motion.div key="reveal" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+            <VelvetHero className="-mx-4 -mt-2 rounded-b-[40px] px-6 pb-10 pt-6 text-center">
+              <Sparkles count={10} />
+              {/* boules qui tombent */}
+              {[{ x: "24%", t: "pink", d: 0.1, s: 54 }, { x: "78%", t: "green", d: 0.25, s: 64 }, { x: "62%", t: "gold", d: 0.4, s: 40 }].map((b, i) => (
+                <motion.div key={i} className="absolute top-0" style={{ left: b.x }} initial={{ y: -120 }} animate={{ y: 0 }} transition={{ type: "spring", damping: 9, delay: b.d }}>
+                  <div className="mx-auto h-8 w-px bg-white/50" />
+                  <Bauble tone={b.t as "pink" | "green" | "gold"} size={b.s} />
+                </motion.div>
+              ))}
+              <p className="relative pt-16 text-[13px] text-white/80">( tu as pioché… )</p>
+              <motion.div className="relative mt-4 flex justify-center" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: "spring", damping: 10, delay: 0.2 }}>
+                <div className="rounded-full p-1.5 ring-2 ring-white/40"><Avatar name={a.receiver.displayName} src={a.receiver.avatar} size={84} /></div>
+              </motion.div>
+              <motion.p className="font-display relative mt-3 text-[56px] leading-none" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.35 }}>
+                {a.receiver.displayName}
+              </motion.p>
+              <div className="relative mt-2 flex justify-center"><Ribbon /></div>
+              <p className="relative mt-1 text-sm text-white/85">À toi de lui préparer une belle surprise.</p>
+              {data.budget && <p className="glass relative mt-4 inline-block rounded-full px-4 py-1.5 text-sm font-bold">{formatBudget(data.budget.min, data.budget.max, data.budget.currency)}</p>}
+            </VelvetHero>
 
             {a.receiver.giftPreferences && (
               <Card className="mt-4">
@@ -86,8 +107,8 @@ function Tirage() {
               </Card>
             )}
 
-            <h2 className="mt-6 text-lg font-bold">Sa liste de souhaits</h2>
-            <p className="text-xs text-stone-500">Réserve une idée pour éviter les doublons. {a.receiver.displayName} ne le saura jamais.</p>
+            <Display kicker="Sa wishlist" className="mt-8 text-[32px]">Ses envies</Display>
+            <p className="mt-1 text-xs text-stone-500">Réserve une idée pour éviter les doublons. {a.receiver.displayName} ne le saura jamais.</p>
             <div className="mt-3 space-y-3">
               {a.wishlist.length === 0 ? (
                 <Empty emoji="📝" title="Pas encore d'idées" text={a.receiver.hasAccount ? "Sa liste est vide pour l'instant." : "Cette personne n'a pas encore de compte."} />
@@ -99,10 +120,10 @@ function Tirage() {
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={w.imageUrl} alt="" className="h-16 w-16 rounded-xl object-cover" />
                       ) : (
-                        <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-rose-50 text-3xl">{CATEGORIES[w.category]?.emoji}</div>
+                        <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-100 to-rose-200 text-3xl">{CATEGORIES[w.category]?.emoji}</div>
                       )}
                       <div className="min-w-0 flex-1">
-                        <p className="font-bold">{w.title}</p>
+                        <p className="font-display text-lg leading-tight">{w.title}</p>
                         <p className="text-xs text-stone-500">{CATEGORIES[w.category]?.label}{w.priceMin || w.priceMax ? ` · ${formatBudget(w.priceMin, w.priceMax)}` : ""}</p>
                         {w.description && <p className="mt-1 text-sm">{w.description}</p>}
                       </div>

@@ -2,13 +2,20 @@ import { useState } from "react";
 import { useRouter } from "next/router";
 import { Trash2, UserPlus, X } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
-import { Btn, Card, Field, Input, TextArea, Select, apiCall } from "@/components/pwa/ui";
+import { Btn, Card, Display, Field, Input, TextArea, Select, apiCall } from "@/components/pwa/ui";
 import { EVENT_TYPES, formatBudget, formatDate } from "@/lib/secret-santa/format";
 import { cn } from "@/lib/utils";
 
 interface Person { name: string; email: string; household: string }
 
 const STEPS = ["Infos", "Paramètres", "Participants", "Règles", "Récap"];
+const STEP_TITLES: Array<[string, string]> = [
+  ["Étape 01", "Le nom de la fête"],
+  ["Étape 02", "Date & budget"],
+  ["Étape 03", "Les invités"],
+  ["Étape 04", "Les règles du tirage"],
+  ["Étape 05", "Tout est prêt ?"],
+];
 
 function nextChristmas() {
   const now = new Date();
@@ -94,11 +101,13 @@ function Nouveau() {
       <div className="mb-5 flex gap-1.5">
         {STEPS.map((s, i) => (
           <div key={s} className="flex-1">
-            <div className={cn("h-1.5 rounded-full", i <= step ? "bg-santa-red" : "bg-rose-100")} />
+            <div className={cn("h-1.5 rounded-full transition-colors duration-500", i <= step ? "bg-santa-red" : "bg-white/70")} />
             <p className={cn("mt-1 text-[11px] font-semibold", i === step ? "text-santa-red" : "text-stone-400")}>{s}</p>
           </div>
         ))}
       </div>
+
+      <Display kicker={STEP_TITLES[step][0]} className="mb-5 text-[40px]">{STEP_TITLES[step][1]}</Display>
 
       {step === 0 && (
         <div className="space-y-4">
@@ -107,7 +116,7 @@ function Nouveau() {
             <div className="grid grid-cols-2 gap-2">
               {Object.entries(EVENT_TYPES).map(([k, v]) => (
                 <button key={k} type="button" onClick={() => set("type", k)}
-                  className={cn("rounded-2xl border px-3 py-3 text-sm font-semibold", f.type === k ? "border-santa-red bg-rose-50 text-santa-red" : "border-stone-200 bg-white")}>
+                  className={cn("rounded-2xl px-3 py-4 text-sm font-bold transition", f.type === k ? "bg-gradient-to-b from-[#d0202f] to-santa-dark text-white shadow-lg" : "glass-light")}>
                   {v}
                 </button>
               ))}
@@ -130,7 +139,7 @@ function Nouveau() {
             </Field>
           </div>
           <Field label="Date limite d'inscription (facultatif)"><Input type="date" value={f.signupDeadline} onChange={(e) => set("signupDeadline", e.target.value)} /></Field>
-          <label className="flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-semibold ring-1 ring-stone-100">
+          <label className="flex items-center gap-3 glass-light rounded-2xl p-4 text-sm font-semibold">
             <input type="checkbox" checked={f.isRemote} onChange={(e) => set("isRemote", e.target.checked)} className="h-5 w-5 accent-santa-red" />
             Échange à distance (envoi par la poste)
           </label>
@@ -141,7 +150,7 @@ function Nouveau() {
 
       {step === 2 && (
         <div className="space-y-4">
-          <label className="flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-semibold ring-1 ring-stone-100">
+          <label className="flex items-center gap-3 glass-light rounded-2xl p-4 text-sm font-semibold">
             <input type="checkbox" checked={f.organizerParticipates} onChange={(e) => set("organizerParticipates", e.target.checked)} className="h-5 w-5 accent-santa-red" />
             Je participe aussi au tirage
           </label>
@@ -166,7 +175,7 @@ function Nouveau() {
           </p>
           <div className="space-y-2">
             {people.map((p, i) => (
-              <div key={i} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-stone-100">
+              <div key={i} className="flex items-center gap-3 glass-light rounded-2xl px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{p.name}</p>
                   <p className="truncate text-xs text-stone-500">{[p.email || "Sans e-mail", p.household && `Foyer ${p.household}`].filter(Boolean).join(" · ")}</p>
@@ -213,7 +222,7 @@ function Nouveau() {
               </div>
             ))}
           </Card>
-          <label className="flex items-center gap-3 rounded-2xl bg-white p-4 text-sm font-semibold ring-1 ring-stone-100">
+          <label className="flex items-center gap-3 glass-light rounded-2xl p-4 text-sm font-semibold">
             <input type="checkbox" checked={f.avoidPreviousEdition} onChange={(e) => set("avoidPreviousEdition", e.target.checked)} className="h-5 w-5 accent-santa-red" />
             Éviter la même personne que l'an dernier
           </label>
@@ -223,7 +232,7 @@ function Nouveau() {
       {step === 4 && (
         <div className="space-y-3">
           <Card className="space-y-1">
-            <p className="text-xl font-bold">{f.name}</p>
+            <p className="font-display text-3xl leading-tight">{f.name}</p>
             <p className="text-sm text-stone-600">{EVENT_TYPES[f.type]} · {formatDate(f.exchangeDate)}</p>
             <p className="text-sm text-stone-600">💶 {formatBudget(f.budgetMin ? +f.budgetMin : null, f.budgetMax ? +f.budgetMax : null, f.currency)}</p>
             <p className="text-sm text-stone-600">📍 {f.isRemote ? "À distance" : f.location || "Lieu à préciser"}</p>
@@ -239,8 +248,8 @@ function Nouveau() {
         </div>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-rose-100 bg-santa-cream/95 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] backdrop-blur">
-        <div className="mx-auto flex max-w-lg gap-3">
+      <div className="fixed inset-x-0 bottom-0 z-30 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] backdrop-blur">
+        <div className="glass-light mx-auto flex max-w-lg gap-3 rounded-full p-1.5">
           {step > 0 && <Btn variant="secondary" onClick={() => setStep(step - 1)}>Retour</Btn>}
           {step < STEPS.length - 1 ? (
             <Btn block disabled={!canNext} onClick={() => setStep(step + 1)}>Continuer</Btn>

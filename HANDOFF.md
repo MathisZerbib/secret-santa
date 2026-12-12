@@ -31,8 +31,16 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - [x] Écrans : `/bienvenue` (01-02), `/accueil` (04), `/evenements` (05, filtres), `/evenements/nouveau` (06, 5 étapes + import liste + exclusions), `/evenements/[id]` (gestion, partage lien/QR/WhatsApp, liens perso, relance, tirage), `/evenements/[id]/tirage` (09-10-12 : animation, révélation, wishlist + réservation discrète), `/rejoindre/[code]` (07-08), `/wishlist` (11), `/profil` (03-19-20 : avatar, notifs, déconnexion, suppression compte).
 - [x] `next build` OK, `tsc` OK. Règle ESLint `react/no-unescaped-entities` désactivée (apostrophes françaises).
 
+## Direction artistique « Christmas Pop & Soft 3D » (fait)
+- Rouge velours = couleur signature (`.velvet`), vert sapin = respiration (`.velvet-green`), grain tissu (`.grain`), verre dépoli pour l'UI (`.glass` sur fond rouge, `.glass-light` sur fond crème) : `src/app/globals.css`.
+- Typo : Bodoni Moda (titres éditoriaux, gros chiffres `J-13`, classe `font-display`) + Manrope (texte), via `next/font` dans `_app.tsx`.
+- Tokens Tailwind `santa.*` (`red #b3121f`, `dark`, `cream #f6efe7`, `green`, `pine`, `pink #f4b6c2`, `gold`, `ink`).
+- Composants : `Display` (sur-titre + titre Bodoni), `VelvetHero`, boutons `primary/cream/glass/green` dans `ui.tsx` ; illustrations velours SVG `GiftBox` (couvercle qui s'ouvre), `Bauble`, `Ribbon`, `Sparkles`, `CATEGORY_ART` dans `Illustrations.tsx`.
+- Animations : transitions de page (AnimatePresence dans `_app`), onglet actif « pilule » animé, cadeau qui tremble puis s'ouvre, boules qui tombent à la révélation, ruban qui se dessine.
+- **À faire** : remplacer les SVG par de vrais rendus 3D velours (PNG transparents) en gardant les mêmes noms de composants. Une première image a été générée (cadeau velours rouge) dans le flow ElevenLabs de Mathis.
+
 ## Reste à faire (ordre conseillé pour Noël)
-1. **Déployer** : appliquer la migration sur Supabase, configurer les variables d'env sur Vercel, ajouter l'URL de callback e-mail/Google, tester le parcours complet sur un vrai téléphone (créer → inviter → rejoindre → tirage → révélation).
+1. **Déployer** : la migration s'applique désormais au build Vercel (`prisma migrate deploy` dans `yarn build`) ; `NEXT_PUBLIC_APP_URL` est configurée en production, SendGrid l'était déjà. Reste : ajouter l'URL de callback e-mail/Google, tester le parcours complet sur un vrai téléphone (créer → inviter → rejoindre → tirage → révélation).
 2. Enregistrer l'acceptation des CGU côté serveur après la 1ʳᵉ connexion (`PATCH /api/v2/me { acceptTerms: true }`) + pages CGU / confidentialité.
 3. Rappels automatiques (cron Vercel) : date limite d'inscription, J-7 et J-1 de l'échange.
 4. Rediriger `/` vers `/accueil` (ou `/bienvenue`) une fois la PWA validée ; supprimer l'ancienne app et Stripe.

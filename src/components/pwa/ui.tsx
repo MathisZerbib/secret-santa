@@ -39,7 +39,7 @@ export function useApi<T>(url: string | null) {
 }
 
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "ghost" | "danger" | "green";
+  variant?: "primary" | "secondary" | "ghost" | "danger" | "green" | "glass" | "cream";
   block?: boolean;
   loading?: boolean;
 };
@@ -50,12 +50,16 @@ export function Btn({ variant = "primary", block, loading, className, children, 
       {...rest}
       disabled={disabled || loading}
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-full px-5 h-12 text-[15px] font-semibold transition active:scale-[0.98] disabled:opacity-50",
-        variant === "primary" && "bg-santa-red text-white shadow-md shadow-rose-200 hover:bg-santa-dark",
-        variant === "green" && "bg-santa-green text-white hover:opacity-90",
-        variant === "secondary" && "bg-white text-santa-ink border border-stone-200 hover:bg-stone-50",
-        variant === "ghost" && "text-santa-red hover:bg-rose-50",
-        variant === "danger" && "bg-white text-red-700 border border-red-200 hover:bg-red-50",
+        "relative inline-flex items-center justify-center gap-2 rounded-full px-6 h-[52px] text-[15px] font-bold tracking-tight transition active:scale-[0.97] disabled:opacity-45",
+        variant === "primary" &&
+          "bg-gradient-to-b from-[#d0202f] to-santa-dark text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_24px_-8px_rgba(122,10,20,0.7)]",
+        variant === "green" &&
+          "bg-gradient-to-b from-[#24804a] to-santa-pine text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_10px_24px_-8px_rgba(20,83,45,0.6)]",
+        variant === "secondary" && "glass-light text-santa-ink",
+        variant === "glass" && "glass text-white",
+        variant === "cream" && "bg-santa-cream text-santa-red shadow-[0_10px_24px_-10px_rgba(40,0,6,0.6)]",
+        variant === "ghost" && "text-santa-red hover:bg-rose-50/60",
+        variant === "danger" && "glass-light text-red-700",
         block && "w-full",
         className
       )}
@@ -66,9 +70,9 @@ export function Btn({ variant = "primary", block, loading, className, children, 
   );
 }
 
-export function Card({ className, children, ...rest }: React.HTMLAttributes<HTMLDivElement>) {
+export function Card({ className, children, glass, ...rest }: React.HTMLAttributes<HTMLDivElement> & { glass?: boolean }) {
   return (
-    <div {...rest} className={cn("rounded-3xl bg-white p-5 shadow-sm ring-1 ring-stone-100", className)}>
+    <div {...rest} className={cn("rounded-[28px] p-5", glass ? "glass text-white" : "glass-light", className)}>
       {children}
     </div>
   );
@@ -77,7 +81,7 @@ export function Card({ className, children, ...rest }: React.HTMLAttributes<HTML
 export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <label className="block space-y-1.5">
-      <span className="text-sm font-semibold text-santa-ink">{label}</span>
+      <span className="text-[13px] font-bold uppercase tracking-[0.08em] text-santa-ink/70">{label}</span>
       {children}
       {hint ? <span className="block text-xs text-stone-500">{hint}</span> : null}
     </label>
@@ -85,7 +89,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
 }
 
 const inputCls =
-  "w-full rounded-2xl border border-stone-200 bg-white px-4 py-3 text-[16px] text-santa-ink placeholder:text-stone-400 focus:border-santa-red focus:outline-none focus:ring-2 focus:ring-rose-100";
+  "w-full rounded-2xl border border-white/80 bg-white/70 px-4 py-3.5 text-[16px] text-santa-ink placeholder:text-stone-400 shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)] backdrop-blur focus:border-santa-red focus:outline-none focus:ring-4 focus:ring-rose-100";
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   ({ className, ...p }, ref) => <input ref={ref} {...p} className={cn(inputCls, className)} />
@@ -110,9 +114,9 @@ export function Badge({ className, children }: { className?: string; children: R
 
 export function Empty({ emoji, title, text, action }: { emoji: string; title: string; text?: string; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center rounded-3xl border-2 border-dashed border-rose-100 bg-white/60 px-6 py-10 text-center">
-      <div className="text-5xl">{emoji}</div>
-      <p className="mt-3 text-lg font-bold text-santa-ink">{title}</p>
+    <div className="glass-light flex flex-col items-center rounded-[28px] px-6 py-10 text-center">
+      <div className="text-6xl drop-shadow-[0_8px_12px_rgba(122,10,20,0.25)]">{emoji}</div>
+      <p className="font-display mt-3 text-2xl text-santa-ink">{title}</p>
       {text ? <p className="mt-1 text-sm text-stone-500">{text}</p> : null}
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
@@ -140,5 +144,24 @@ export function Avatar({ name, src, size = 40 }: { name: string; src?: string | 
     >
       {emoji ?? name.trim().charAt(0).toUpperCase()}
     </span>
+  );
+}
+
+/** Titre éditorial (Bodoni) avec sur-titre optionnel. */
+export function Display({ kicker, children, className, light }: { kicker?: string; children: React.ReactNode; className?: string; light?: boolean }) {
+  return (
+    <div className={className}>
+      {kicker ? <p className={cn("text-[11px] font-bold uppercase tracking-[0.2em]", light ? "text-white/70" : "text-santa-red")}>{kicker}</p> : null}
+      <h2 className={cn("font-display leading-[0.95] tracking-tight", light ? "text-white" : "text-santa-ink")}>{children}</h2>
+    </div>
+  );
+}
+
+/** Bloc plein cadre en velours rouge (ou vert) avec grain. */
+export function VelvetHero({ green, className, children }: { green?: boolean; className?: string; children: React.ReactNode }) {
+  return (
+    <div className={cn("grain relative overflow-hidden text-white", green ? "velvet-green" : "velvet", className)}>
+      {children}
+    </div>
   );
 }

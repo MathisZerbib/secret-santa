@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useRouter } from "next/router";
 import { signIn, useSession } from "next-auth/react";
 import AppShell from "@/components/pwa/AppShell";
-import { Btn, Card, Empty, Field, Spinner, TextArea, apiCall, useApi } from "@/components/pwa/ui";
+import { motion } from "framer-motion";
+import { Btn, Card, Empty, Field, Spinner, TextArea, VelvetHero, apiCall, useApi } from "@/components/pwa/ui";
+import { GiftBox, Sparkles } from "@/components/pwa/Illustrations";
 import { formatBudget, formatDate } from "@/lib/secret-santa/format";
 
 interface Invite {
@@ -33,11 +35,14 @@ function Rejoindre() {
 
   return (
     <AppShell publicPage hideTabs>
-      <div className="pt-6 text-center">
-        <div className="text-6xl">💌</div>
-        <p className="mt-3 text-sm text-stone-500">{data.organizerName} t'invite{data.invitedAs ? `, ${data.invitedAs},` : ""} au Secret Santa</p>
-        <h1 className="mt-1 text-2xl font-extrabold">{data.name}</h1>
-      </div>
+      <VelvetHero className="-mx-4 -mt-2 rounded-b-[40px] px-6 pb-10 pt-[calc(2rem+env(safe-area-inset-top))] text-center">
+        <Sparkles count={8} />
+        <motion.div className="relative flex justify-center" initial={{ y: -20, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
+          <GiftBox size={120} tone="green" ribbon="#f4b6c2" />
+        </motion.div>
+        <p className="relative mt-4 text-[13px] text-white/80">( {data.organizerName} t'invite{data.invitedAs ? `, ${data.invitedAs},` : ""} )</p>
+        <h1 className="font-display relative mt-2 text-[46px] leading-[0.95]">{data.name}</h1>
+      </VelvetHero>
       <Card className="mt-6 space-y-2 text-sm">
         {data.description && <p>{data.description}</p>}
         <p>📅 Échange le <b>{formatDate(data.exchangeDate, { weekday: "long", day: "numeric", month: "long" })}</b></p>

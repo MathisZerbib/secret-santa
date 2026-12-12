@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
 import { Home, Gift, User, ChevronLeft } from "lucide-react";
+import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Spinner } from "./ui";
 
@@ -19,10 +20,12 @@ interface Props {
   publicPage?: boolean;
   hideTabs?: boolean;
   action?: React.ReactNode;
+  /** Contenu plein cadre au-dessus de l'en-tête (ex. héros velours). */
+  top?: React.ReactNode;
   children: React.ReactNode;
 }
 
-export default function AppShell({ title, back, publicPage, hideTabs, action, children }: Props) {
+export default function AppShell({ title, back, publicPage, hideTabs, action, top, children }: Props) {
   const router = useRouter();
   const { status } = useSession();
 
@@ -35,28 +38,29 @@ export default function AppShell({ title, back, publicPage, hideTabs, action, ch
   const ready = publicPage || status === "authenticated";
 
   return (
-    <div className="min-h-[100dvh] bg-santa-cream text-santa-ink">
+    <div className="min-h-[100dvh]">
+      {top}
       {title !== undefined && (
-        <header className="sticky top-0 z-20 border-b border-rose-100/70 bg-santa-cream/90 backdrop-blur pt-[env(safe-area-inset-top)]">
-          <div className="mx-auto flex h-14 max-w-lg items-center gap-2 px-4">
+        <header className="sticky top-0 z-20 pt-[env(safe-area-inset-top)]">
+          <div className="mx-auto flex h-16 max-w-lg items-center gap-2 px-4">
             {back ? (
               <button
                 aria-label="Retour"
                 onClick={() => (typeof back === "string" ? router.push(back) : router.back())}
-                className="-ml-2 rounded-full p-2 hover:bg-rose-50"
+                className="glass-light -ml-1 rounded-full p-2"
               >
-                <ChevronLeft className="h-6 w-6" />
+                <ChevronLeft className="h-5 w-5" />
               </button>
             ) : null}
-            <h1 className="flex-1 truncate text-lg font-bold">{title}</h1>
+            <h1 className="font-display flex-1 truncate text-[26px] leading-none">{title}</h1>
             {action}
           </div>
         </header>
       )}
-      <main className={cn("mx-auto max-w-lg px-4 pt-4", hideTabs ? "pb-10" : "pb-28")}>{ready ? children : <Spinner />}</main>
+      <main className={cn("mx-auto max-w-lg px-4 pt-2", hideTabs ? "pb-10" : "pb-32")}>{ready ? children : <Spinner />}</main>
       {!hideTabs && !publicPage && (
-        <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-rose-100 bg-white/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
-          <div className="mx-auto grid max-w-lg grid-cols-3">
+        <nav className="fixed inset-x-0 bottom-0 z-30 px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+          <div className="glass-light mx-auto grid max-w-sm grid-cols-3 rounded-full p-1.5">
             {TABS.map((t) => {
               const active = t.match.some((m) => router.pathname.startsWith(m));
               const Icon = t.icon;
@@ -64,10 +68,20 @@ export default function AppShell({ title, back, publicPage, hideTabs, action, ch
                 <Link
                   key={t.href}
                   href={t.href}
-                  className={cn("flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold", active ? "text-santa-red" : "text-stone-400")}
+                  className={cn(
+                    "relative flex flex-col items-center gap-0.5 rounded-full py-2 text-[10.5px] font-bold transition",
+                    active ? "text-white" : "text-santa-ink/50"
+                  )}
                 >
-                  <Icon className="h-6 w-6" strokeWidth={active ? 2.4 : 1.8} />
-                  {t.label}
+                  {active && (
+                    <motion.span
+                      layoutId="tab-pill"
+                      className="absolute inset-0 rounded-full bg-gradient-to-b from-[#d0202f] to-santa-dark shadow-[0_6px_16px_-6px_rgba(122,10,20,0.8)]"
+                      transition={{ type: "spring", stiffness: 400, damping: 32 }}
+                    />
+                  )}
+                  <Icon className="relative h-5 w-5" strokeWidth={active ? 2.4 : 1.9} />
+                  <span className="relative">{t.label}</span>
                 </Link>
               );
             })}

@@ -81,7 +81,7 @@ function EventPage() {
       <Card className="space-y-2">
         <div className="flex items-center justify-between">
           <Badge className={st.cls}>{st.label}</Badge>
-          <span className="text-2xl font-extrabold text-santa-red">{e.status !== "DONE" ? countdownLabel(e.exchangeDate) : "🎁"}</span>
+          <span className="font-display text-4xl text-santa-red">{e.status !== "DONE" ? countdownLabel(e.exchangeDate) : "🎁"}</span>
         </div>
         <p className="text-sm text-stone-500">Organisé par {isOrganizer ? "toi" : e.organizerName}</p>
         {e.description && <p className="text-sm">{e.description}</p>}
@@ -137,7 +137,7 @@ function EventPage() {
               { icon: Copy, label: "Copier", on: () => copy(inviteUrl) },
               { icon: QrCode, label: "QR code", on: () => setShowQr(!showQr) },
             ].map((a) => (
-              <button key={a.label} onClick={a.on} className="flex flex-col items-center gap-1 rounded-2xl bg-santa-cream py-3">
+              <button key={a.label} onClick={a.on} className="flex flex-col items-center gap-1 rounded-2xl bg-white/70 py-3 shadow-[inset_0_1px_0_#fff]">
                 <a.icon className="h-5 w-5 text-santa-red" />{a.label}
               </button>
             ))}
@@ -171,7 +171,7 @@ function EventPage() {
 
       {/* Participants */}
       <div className="mt-6 flex items-center justify-between">
-        <h2 className="text-lg font-bold">Participants ({active.length})</h2>
+        <h2 className="font-display text-[30px] leading-none">Participants <span className="text-santa-red">{active.length}</span></h2>
         {isOrganizer && pending.some((p) => p.email) && e.status === "OPEN" && (
           <button className="inline-flex items-center gap-1 text-sm font-semibold text-santa-red"
             onClick={async () => { const r = await apiCall<{ sent: number }>(`/api/v2/events/${e.id}/participants`, { method: "PATCH", body: { action: "remind" } }); if (r) toast({ title: `${r.sent} relance(s) envoyée(s)` }); }}>
@@ -181,7 +181,7 @@ function EventPage() {
       </div>
       <div className="mt-3 space-y-2">
         {participants.map((p) => (
-          <div key={p.id} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 ring-1 ring-stone-100">
+          <div key={p.id} className="flex items-center gap-3 glass-light rounded-2xl px-4 py-3">
             <Avatar name={p.displayName} src={p.avatar} />
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">{p.displayName}{p.isMe ? " (moi)" : ""}</p>

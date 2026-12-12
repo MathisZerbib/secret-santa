@@ -11,12 +11,14 @@ const config: Config = {
   	extend: {
   		colors: {
   			santa: {
-  				red: '#c8102e',
-  				dark: '#8e0b20',
-  				cream: '#fff7f2',
-  				green: '#1f6f50',
-  				gold: '#e6a93b',
-  				ink: '#2b1d1d'
+  				red: '#b3121f',
+  				dark: '#7a0a14',
+  				cream: '#f6efe7',
+  				green: '#1d6b3c',
+  				pine: '#14532d',
+  				pink: '#f4b6c2',
+  				gold: '#d9a441',
+  				ink: '#2a1214'
   			},
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
