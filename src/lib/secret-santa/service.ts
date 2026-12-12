@@ -1,5 +1,5 @@
 import { prisma, HttpError, displayName } from "./server";
-import { drawAssignments, DrawImpossibleError } from "./draw";
+import { drawAssignments, DrawImpossibleError, diagnose, isFeasible, type DrawInput } from "./draw";
 import { appUrl, escapeHtml, sendMail } from "./mail";
 
 export async function sendInvitation(eventId: string, participantId: string) {
@@ -25,7 +25,7 @@ export async function sendInvitation(eventId: string, participantId: string) {
 }
 
 /** Lance le tirage d'un événement. Seul l'organisateur peut l'appeler. */
-export async function runDraw(eventId: string) {
+export async function runDraw(eventId: string, opts: { relax?: boolean } = {}) {
   const event = await prisma.event.findUnique({
     where: { id: eventId },
     include: { participants: true, exclusions: true },
@@ -52,23 +52,33 @@ export async function runDraw(eventId: string) {
     }
   }
 
+  const names = new Map(pool.map((p) => [p.id, p.displayName]));
+  let input: DrawInput = {
+    participants: pool.map((p) => ({ id: p.id, household: p.household })),
+    exclusions: event.exclusions.map((x) => [x.aId, x.bId] as [string, string]),
+    forbiddenDirected,
+  };
+  // La contrainte « année précédente » est un bonus : on la relâche en silence si elle bloque.
+  if (forbiddenDirected.length && !isFeasible(input)) input = { ...input, forbiddenDirected: [] };
+  const relaxed: string[] = [];
+  if (!isFeasible(input)) {
+    const d = diagnose(input, (id) => names.get(id) ?? "?");
+    if (!opts.relax) throw new HttpError(400, `Tirage impossible. ${d.reasons.join(" ")}`);
+    if (d.fix === "households" || d.fix === "both") {
+      input = { ...input, participants: input.participants.map((p) => ({ id: p.id })) };
+      relaxed.push("households");
+    }
+    if (!isFeasible(input)) {
+      input = { ...input, exclusions: [] };
+      relaxed.push("exclusions");
+    }
+  }
   let result: Map<string, string>;
   try {
-    result = drawAssignments({
-      participants: pool.map((p) => ({ id: p.id, household: p.household })),
-      exclusions: event.exclusions.map((x) => [x.aId, x.bId] as [string, string]),
-      forbiddenDirected,
-    });
+    result = drawAssignments(input);
   } catch (e) {
-    if (e instanceof DrawImpossibleError && forbiddenDirected.length) {
-      // On relâche la contrainte « année précédente » plutôt que de bloquer.
-      result = drawAssignments({
-        participants: pool.map((p) => ({ id: p.id, household: p.household })),
-        exclusions: event.exclusions.map((x) => [x.aId, x.bId] as [string, string]),
-      });
-    } else if (e instanceof DrawImpossibleError) {
-      throw new HttpError(400, "Tirage impossible : les exclusions sont trop nombreuses pour ce groupe.");
-    } else throw e;
+    if (e instanceof DrawImpossibleError) throw new HttpError(400, "Tirage impossible avec ces règles.");
+    throw e;
   }
 
   await prisma.$transaction(async (tx) => {
@@ -100,5 +110,20 @@ export async function runDraw(eventId: string) {
         })
       )
   );
-  return { count: result.size };
+  return { count: result.size, relaxed };
+}
+
+/** Pour l'écran de l'organisateur : le tirage passera-t-il, et sinon pourquoi ? */
+export async function checkDraw(eventId: string) {
+  const event = await prisma.event.findUnique({ where: { id: eventId }, include: { participants: true, exclusions: true } });
+  if (!event) throw new HttpError(404, "Événement introuvable.");
+  const pool = event.participants.filter((p) => p.status !== "DECLINED");
+  const names = new Map(pool.map((p) => [p.id, p.displayName]));
+  return diagnose(
+    {
+      participants: pool.map((p) => ({ id: p.id, household: p.household })),
+      exclusions: event.exclusions.map((x) => [x.aId, x.bId] as [string, string]),
+    },
+    (id) => names.get(id) ?? "?"
+  );
 }

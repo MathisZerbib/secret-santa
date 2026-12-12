@@ -54,6 +54,12 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 5. Étape 3 : notifications push (web-push + abonnement), messagerie anonyme (écran 14), espace groupe (15), jour J (16), révélation finale (17), bilan + « nouvelle édition » qui pré-remplit `previousEditionId` (18).
 6. Étape 4 : inspiration cadeaux + liens d'affiliation (13), FAQ, politique de rétention, rate limiting sur `/api/v2/join`, tests de charge.
 
+## Parcours simplifié (12/12)
+- Création en 3 étapes (`/evenements/nouveau`) : l'organisateur est déjà dans la liste (bouton « Je ne joue pas »), alerte « C'est toi ? » s'il tape son prénom, e-mail facultatif, foyers retirés du formulaire (les exclusions suffisent), vérification en direct que les exclusions laissent un tirage possible.
+- Page du groupe : guide « Où on en est » (une étape courante à la fois), carte « Je participe aussi » / « C'est moi » si l'organisateur n'est pas relié au tirage, carte « Règles du tirage » (foyers et exclusions visibles, retirables, ajout d'exclusion).
+- Tirage impossible : `diagnose()` dans `draw.ts` explique pourquoi (ex. foyer > moitié du groupe) ; `GET /api/v2/events/[id]/draw` renvoie le diagnostic ; `POST` accepte `{ relax: true }` pour ignorer les foyers puis les exclusions si besoin. `draw.ts` utilise Web Crypto (fonctionne côté navigateur et serveur).
+- En-tête collant de l'app : fond crème flouté + ombre au scroll (ne passe plus sur le texte).
+
 ## Points d'attention connus
 - Supprimer un compte supprime aussi les événements qu'il organise (cascade) ; à revoir si on veut transférer l'organisation.
 - Après le tirage, un participant ne peut plus être retiré (procédure de remplacement à concevoir).

@@ -62,9 +62,16 @@ function Rejoindre() {
           {status === "authenticated" && <Btn block className="mt-4" loading={joining} onClick={join}>Retrouver mon tirage</Btn>}
         </Card>
       ) : status !== "authenticated" ? (
-        <div className="mt-6 space-y-3">
-          <Btn block onClick={() => signIn(undefined, { callbackUrl: router.asPath })}>Rejoindre le Secret Santa</Btn>
-          <p className="text-center text-xs text-stone-500">Connexion rapide avec Google ou un lien par e-mail.</p>
+        <div className="mt-6 space-y-4">
+          <ol className="space-y-2 text-sm">
+            {["Connecte-toi (Google ou un lien par e-mail)", "Appuie sur « Je participe »", "Le jour du tirage, tu découvres à qui tu offres"].map((t, i) => (
+              <li key={t} className="flex items-center gap-3">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-santa-red text-[13px] font-bold text-white">{i + 1}</span>
+                {t}
+              </li>
+            ))}
+          </ol>
+          <Btn block onClick={() => signIn(undefined, { callbackUrl: router.asPath })}>Me connecter pour participer</Btn>
         </div>
       ) : (
         <div className="mt-6 space-y-4">
@@ -73,7 +80,8 @@ function Rejoindre() {
               <TextArea value={prefs} onChange={(e) => setPrefs(e.target.value)} placeholder="Livres, plantes, thé… pas de bougies !" />
             </Field>
           )}
-          <Btn block loading={joining} onClick={join}>🎄 Je participe</Btn>
+          <Btn block loading={joining} onClick={join}>Je participe</Btn>
+          <p className="text-center text-xs text-stone-500">Un seul clic et tu es dans le tirage{data.invitedAs ? ` en tant que ${data.invitedAs}` : ""}.</p>
         </div>
       )}
     </AppShell>

@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
@@ -28,6 +28,13 @@ interface Props {
 export default function AppShell({ title, back, publicPage, hideTabs, action, top, children }: Props) {
   const router = useRouter();
   const { status } = useSession();
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 4);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
 
   useEffect(() => {
     if (!publicPage && status === "unauthenticated") {
@@ -41,7 +48,7 @@ export default function AppShell({ title, back, publicPage, hideTabs, action, to
     <div className="min-h-[100dvh]">
       {top}
       {title !== undefined && (
-        <header className="sticky top-0 z-20 pt-[env(safe-area-inset-top)]">
+        <header className={`sticky top-0 z-20 bg-[#f6efe7]/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150 transition-shadow ${scrolled ? "shadow-[0_1px_0_rgba(120,20,30,0.10),0_8px_24px_-16px_rgba(120,20,30,0.35)]" : ""}`}>
           <div className="mx-auto flex h-16 max-w-lg items-center gap-2 px-4">
             {back ? (
               <button
