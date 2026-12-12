@@ -20,18 +20,40 @@ const ERRORS: Record<string, string> = {
 export default function Connexion() {
   const router = useRouter();
   const { status } = useSession();
-  const callbackUrl = typeof router.query.callbackUrl === "string" ? router.query.callbackUrl : "/accueil";
+  const requestedCallback = typeof router.query.callbackUrl === "string" ? router.query.callbackUrl : "/accueil";
+  const callbackUrl = requestedCallback.startsWith("/") && !requestedCallback.startsWith("//") ? requestedCallback : "/accueil";
+  const accepted = router.query.accepted === "1";
   const verify = router.query.verify === "1";
   const error = typeof router.query.error === "string" ? ERRORS[router.query.error] ?? ERRORS.default : null;
   const [providers, setProviders] = useState<Awaited<ReturnType<typeof getProviders>>>(null);
   const [providersChecked, setProvidersChecked] = useState(false);
   const [email, setEmail] = useState("");
-  const [terms, setTerms] = useState(false);
+  const [consentError, setConsentError] = useState(false);
+  const [consentRetry, setConsentRetry] = useState(0);
   const [busy, setBusy] = useState<null | "google" | "apple" | "email">(null);
 
   useEffect(() => {
-    if (status === "authenticated") router.replace(callbackUrl);
-  }, [status, callbackUrl, router]);
+    if (status !== "authenticated") return;
+    let active = true;
+    const finishSignIn = async () => {
+      if (accepted) {
+        try {
+          const response = await fetch("/api/v2/me", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ acceptTerms: true }),
+          });
+          if (!response.ok) throw new Error("Could not save acceptance");
+        } catch {
+          if (active) setConsentError(true);
+          return;
+        }
+      }
+      if (active) router.replace(callbackUrl);
+    };
+    void finishSignIn();
+    return () => { active = false; };
+  }, [status, accepted, callbackUrl, consentRetry, router]);
 
   useEffect(() => {
     let active = true;
@@ -43,7 +65,8 @@ export default function Connexion() {
 
   const go = async (provider: "google" | "apple" | "email") => {
     setBusy(provider);
-    await signIn(provider, provider === "email" ? { email, callbackUrl } : { callbackUrl });
+    const consentCallback = `/connexion?accepted=1&callbackUrl=${encodeURIComponent(callbackUrl)}`;
+    await signIn(provider, provider === "email" ? { email, callbackUrl: consentCallback } : { callbackUrl: consentCallback });
     setBusy(null);
   };
 
@@ -95,7 +118,7 @@ export default function Connexion() {
       {/* Formulaire */}
       <main className="relative -mt-8 flex justify-center rounded-t-[32px] bg-santa-cream px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-8 md:mt-0 md:items-center md:rounded-none md:px-10">
         <div className="w-full max-w-sm">
-          {status === "loading" || status === "authenticated" ? (
+          {status === "loading" || (status === "authenticated" && !consentError) ? (
             <Spinner />
           ) : (
             <AnimatePresence mode="wait">
@@ -124,28 +147,27 @@ export default function Connexion() {
                     </div>
                   )}
 
-                  <label className="glass-light mt-6 flex cursor-pointer items-start gap-3 rounded-2xl p-4 text-[13px] leading-snug text-santa-ink/80">
-                    <input
-                      type="checkbox"
-                      checked={terms}
-                      onChange={(e) => setTerms(e.target.checked)}
-                      className="mt-0.5 h-5 w-5 shrink-0 accent-santa-red"
-                    />
-                    <span>
-                      J&apos;accepte les conditions d&apos;utilisation et la politique de confidentialité. Mes données servent uniquement à organiser mes Secret Santa.
-                    </span>
-                  </label>
+                  {consentError ? (
+                    <div role="alert" className="mt-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-4 text-sm text-red-800">
+                      <p>La connexion est faite, mais ton accord n&apos;a pas pu être enregistré.</p>
+                      <Btn className="mt-3" onClick={() => { setConsentError(false); setConsentRetry((n) => n + 1); }}>Réessayer</Btn>
+                    </div>
+                  ) : (
+                    <p className="mt-5 text-[12px] leading-relaxed text-santa-ink/55">
+                      En continuant, tu acceptes les conditions d&apos;utilisation et la politique de confidentialité.
+                    </p>
+                  )}
 
                   <div className="mt-5 space-y-3">
                     {providers?.google ? (
-                      <Btn block variant="secondary" disabled={!terms} loading={busy === "google"} onClick={() => go("google")} className="bg-white">
+                      <Btn block variant="secondary" loading={busy === "google"} onClick={() => go("google")} className="bg-white">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         {busy !== "google" && <img src="/google-48.png" alt="" className="h-5 w-5" />}
                         Continuer avec Google
                       </Btn>
                     ) : null}
                     {process.env.NEXT_PUBLIC_APPLE_LOGIN === "1" && (
-                      <Btn block disabled={!terms} loading={busy === "apple"} onClick={() => go("apple")} className="bg-black from-black to-black">
+                      <Btn block loading={busy === "apple"} onClick={() => go("apple")} className="bg-black from-black to-black">
                          Continuer avec Apple
                       </Btn>
                     )}
@@ -176,11 +198,10 @@ export default function Connexion() {
                       autoComplete="email"
                       aria-label="Adresse e-mail"
                     />
-                    <Btn block type="submit" disabled={!terms || !email} loading={busy === "email"}>
+                    <Btn block type="submit" disabled={!email} loading={busy === "email"}>
                       Recevoir un lien magique
                     </Btn>
                   </form>
-                  {!terms && <p className="mt-4 text-center text-[12px] text-santa-ink/50">Coche la case ci-dessus pour continuer.</p>}
                 </motion.div>
               )}
             </AnimatePresence>
