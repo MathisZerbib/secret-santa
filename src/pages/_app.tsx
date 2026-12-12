@@ -25,11 +25,12 @@ export default function MyApp({ Component, pageProps }: AppProps) {
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <title>Secret Santa</title>
       </Head>
-      <div className={`${display.variable} ${sans.variable} pwa-root min-h-[100dvh] text-santa-ink`}>
+      <div className={`${display.variable} ${sans.variable} pwa-root min-h-[100dvh] w-full min-w-0 text-santa-ink`}>
         {/* Transitions douces entre les écrans */}
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={router.asPath.split("?")[0]}
+            className="w-full min-w-0"
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}

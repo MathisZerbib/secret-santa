@@ -51,15 +51,15 @@ function Accueil() {
   const hero = (
     <VelvetHero className="rounded-b-[40px] px-5 pb-8 pt-[calc(1.25rem+env(safe-area-inset-top))]">
       <Sparkles count={7} />
-      <div className="relative mx-auto max-w-lg md:max-w-6xl">
+      <div className="relative mx-auto max-w-lg lg:max-w-6xl">
         <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.2em] text-white/70">
           <span>Bonjour {me.data?.displayName ?? ""}</span>
           <span>{formatDate(new Date(), { day: "numeric", month: "short" })}</span>
         </div>
-        <div className="relative mt-4 md:grid md:grid-cols-[1fr_0.8fr] md:items-center md:gap-10">
+        <div className="relative mt-4 lg:grid lg:grid-cols-[1fr_0.8fr] lg:items-center lg:gap-10">
           <div className="relative z-10">
             {next ? (
-              <Link href={`/evenements/${next.id}`} className="block max-w-[74%] md:max-w-none">
+              <Link href={`/evenements/${next.id}`} className="block max-w-[74%] lg:max-w-none">
                 <p className="text-[13px] text-white/80">( prochain échange · {next.name} )</p>
                 <p className="font-display mt-1 text-[clamp(5rem,15vw,7rem)] leading-[0.85] tracking-tight">
                   {days === 0 ? "J" : `J-${days}`}
@@ -68,18 +68,18 @@ function Accueil() {
               </Link>
             ) : (
               <>
-                <p className="font-display max-w-[70%] text-[56px] leading-[0.9] md:max-w-none md:text-[76px]">Joyeux<br /><span className="italic">Noël</span></p>
-                <p className="mt-3 max-w-[70%] text-sm text-white/80 md:max-w-[22rem]">( Crée ton premier Secret Santa et invite tes proches en un lien. )</p>
+                <p className="font-display max-w-[70%] text-[56px] leading-[0.9] lg:max-w-none lg:text-[76px]">Joyeux<br /><span className="italic">Noël</span></p>
+                <p className="mt-3 max-w-[70%] text-sm text-white/80 lg:max-w-[22rem]">( Crée ton premier Secret Santa et invite tes proches en un lien. )</p>
               </>
             )}
             <Link href="/evenements/nouveau" className="mt-6 block max-w-lg">
               <Btn block variant="cream"><Plus className="h-5 w-5" /> Créer un Secret Santa</Btn>
             </Link>
           </div>
-          <div className="pointer-events-none absolute right-0 top-5 md:hidden">
+          <div className="pointer-events-none absolute right-0 top-5 lg:hidden">
             {next ? <Velvet name="cadeau" width={104} priority /> : <Velvet name="sapin" width={90} priority />}
           </div>
-          <div className="pointer-events-none relative hidden h-[250px] md:block md:h-[280px]">
+          <div className="pointer-events-none relative hidden h-[250px] lg:block lg:h-[280px]">
             {next ? (
               <motion.div className="absolute inset-0 flex items-center justify-center" animate={{ y: [0, -8, 0], rotate: [-2, 3, -2] }} transition={{ repeat: Infinity, duration: 4 }}>
                 <Velvet name="cadeau" width={250} priority />
@@ -118,7 +118,7 @@ function Accueil() {
               <Link href={`/evenements/${revealedEvent.id}/tirage`} className="shrink-0 pb-1 text-sm font-bold text-santa-red">Tout voir</Link>
             </div>
             {gift.loading ? <div className="mt-4"><Spinner /></div> : gift.data?.assignment?.wishlist.length ? (
-              <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+              <div className="mt-4 grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
                 {gift.data.assignment.wishlist.slice(0, 3).map((item) => (
                   <WishlistItemCard key={item.id} item={item} note={item.reservedByOther ? "Déjà réservé" : item.reservedByMe ? "Réservé par toi" : "Voir et réserver →"} onClick={() => { setSelectedWish(item); setSelectedWishIsGift(true); }} />
                 ))}
@@ -155,7 +155,7 @@ function Accueil() {
             <Link href="/wishlist" className="pb-1 text-sm font-bold text-santa-red">{ownWishlist.data?.length ? "Tout voir" : "Ajouter"}</Link>
           </div>
           {ownWishlist.loading ? <div className="mt-4"><Spinner /></div> : ownWishlist.data?.length ? (
-            <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className="mt-4 grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
               {ownWishlist.data.slice(0, 3).map((item) => <WishlistItemCard key={item.id} item={item} onClick={() => { setSelectedWish(item); setSelectedWishIsGift(false); }} />)}
             </div>
           ) : (

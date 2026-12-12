@@ -73,7 +73,7 @@ function Wishlist() {
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="velvet grain relative -mx-4 mb-6 overflow-hidden rounded-b-[36px] px-5 pb-7 pt-6 text-center text-white md:mx-0 md:rounded-[36px] md:px-8">
+          <div className="velvet grain relative -mx-4 mb-6 overflow-hidden rounded-b-[36px] px-5 pb-7 pt-6 text-center text-white lg:mx-0 lg:rounded-[36px] lg:px-8">
             <div className="relative z-10">
               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/70">Ta hotte personnelle</p>
               <h2 className="font-display mt-1 text-4xl leading-none">Mes envies</h2>
@@ -99,7 +99,7 @@ function Wishlist() {
             <Velvet name="houx" width={82} shadow={false} className="pointer-events-none absolute right-0 top-3 z-10 rotate-12" />
             <div aria-hidden className="absolute -bottom-20 right-10 h-48 w-48 rounded-full bg-santa-pink/20 blur-3xl" />
           </div>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-3 lg:grid-cols-2">
           {data.map((w) => (
             <div key={w.id} className="space-y-1">
               <WishlistItemCard item={w} onClick={() => setSelectedItem(w)} />

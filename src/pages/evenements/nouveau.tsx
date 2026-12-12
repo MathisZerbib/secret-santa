@@ -119,7 +119,7 @@ function Nouveau() {
   return (
     <AppShell title="Créer un groupe" back="/evenements" hideTabs wide>
       <div className="mx-auto max-w-6xl pb-2">
-        <div className="grid items-start gap-8 md:grid-cols-[minmax(0,1.25fr)_minmax(280px,0.75fr)] md:gap-10">
+        <div className="grid min-w-0 items-start gap-8 lg:grid-cols-[minmax(0,1.25fr)_minmax(280px,0.75fr)] lg:gap-10">
         <div className="min-w-0">
       <div className="mb-4 flex items-center justify-between md:hidden">
         <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-santa-red">Étape {step + 1} sur {STEPS.length}</span>
@@ -173,11 +173,11 @@ function Nouveau() {
             {!dateIsValid && <span role="alert" className="block text-sm font-semibold text-red-700">Choisis une date à venir.</span>}
           </Field>
           <Field label="Budget par cadeau" hint="Facultatif. Laisse vide si vous n'avez pas fixé de budget.">
-            <div className="grid grid-cols-[1fr_auto_1fr_92px] items-center gap-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_92px]">
               <Input inputMode="numeric" aria-label="Budget minimum" placeholder="Min." value={f.budgetMin} onChange={(e) => set("budgetMin", e.target.value.replace(/\D/g, ""))} />
               <span className="text-stone-400">à</span>
               <Input inputMode="numeric" aria-label="Budget maximum" placeholder="Max." value={f.budgetMax} onChange={(e) => set("budgetMax", e.target.value.replace(/\D/g, ""))} />
-              <Select aria-label="Devise" value={f.currency} onChange={(e) => set("currency", e.target.value)} className="px-2">
+              <Select aria-label="Devise" value={f.currency} onChange={(e) => set("currency", e.target.value)} className="col-span-3 px-2 sm:col-span-1">
                 <option>EUR</option><option>USD</option><option>GBP</option><option>CHF</option>
               </Select>
             </div>
@@ -366,7 +366,7 @@ function Nouveau() {
       <div className="h-24 md:hidden" />
       </div>
 
-      <aside className="sticky top-24 hidden md:block">
+      <aside className="sticky top-24 hidden lg:block">
         <div className="velvet grain relative overflow-hidden rounded-[32px] p-6 text-white">
           <p className="relative z-10 text-[11px] font-bold uppercase tracking-[0.18em] text-white/65">Secret Santa · Noël</p>
           <p className="relative z-10 mt-2 max-w-[13ch] font-display text-4xl leading-[0.95]">Simple à organiser, secret jusqu’au bout.</p>
