@@ -1,15 +1,15 @@
-import { useState } from "react";
-import Head from "next/head";
-import Link from "next/link";
-import dynamic from "next/dynamic";
-import { useSession } from "next-auth/react";
-import { motion, useReducedMotion } from "framer-motion";
-import { Lock, Users, Link2, Sparkle } from "lucide-react";
-import FlipCard from "@/components/bits/FlipCard";
-import ClickSpark from "@/components/bits/ClickSpark";
 import AnimatedList, { type AnimatedListEntry } from "@/components/bits/AnimatedList";
+import ClickSpark from "@/components/bits/ClickSpark";
+import FlipCard from "@/components/bits/FlipCard";
 import { TagPaper, TagString, WaxSeal } from "@/components/pwa/GiftTag";
 import { Velvet } from "@/components/pwa/Velvet";
+import { motion, useReducedMotion } from "framer-motion";
+import { Link2, Lock, Sparkle, Users } from "lucide-react";
+import { useSession } from "next-auth/react";
+import dynamic from "next/dynamic";
+import Head from "next/head";
+import Link from "next/link";
+import { useState } from "react";
 
 // GSAP + SplitText : chargés seulement côté client.
 const Shuffle = dynamic(() => import("@/components/bits/Shuffle"), { ssr: false });
@@ -207,18 +207,18 @@ export default function Landing() {
             <svg aria-hidden className="absolute left-0 right-0 top-0 hidden h-10 w-full md:block" preserveAspectRatio="none" viewBox="0 0 1000 40">
               <path d="M0 6 C 250 34, 750 34, 1000 6" stroke="#b8862f" strokeWidth="2.5" fill="none" vectorEffect="non-scaling-stroke" />
             </svg>
-            <ol className="grid gap-10 md:grid-cols-3 md:gap-8">
+            <ol className="grid gap-14 md:grid-cols-3 md:gap-8">
               {STEPS.map((s, i) => (
-                <li key={s.n} className="flex flex-col items-center md:pt-4" style={{ transform: `rotate(${[-2.5, 1.5, -1][i]}deg)` }}>
+                <li key={s.n} className="relative flex flex-col items-center pb-24 md:pt-4" style={{ transform: `rotate(${[-2.5, 1.5, -1][i]}deg)` }}>
                   <span aria-hidden className="h-8 w-[2.5px] bg-[#b8862f]" />
-                  <div className="-mt-3 h-[250px] w-full max-w-[290px] md:h-[290px]">
+                  <div className="relative z-10 -mt-3 h-[250px] w-full max-w-[290px] md:h-[290px]">
                     <TagPaper tone={(["cream", "red", "green"] as const)[i]}>
                       <span className="font-display text-[72px] leading-none">{s.n}</span>
                       <h3 className="font-display mt-3 text-[30px] leading-none">{s.t}</h3>
                       <p className="mt-3 text-[15px] leading-snug opacity-85">{s.d}</p>
                     </TagPaper>
                   </div>
-                  <Velvet name={(["sapin", "enveloppe", "clochettes"] as const)[i]} width={[96, 112, 120][i]} className={`mt-3 ${["-ml-40", "ml-40", "-ml-40"][i]}`} />
+                  <Velvet name={(["sapin", "enveloppe", "clochettes"] as const)[i]} width={[172, 176, 184][i]} className={`absolute bottom-0 z-20 ${["-right-8 -rotate-6", "-left-8 rotate-6", "-right-7 -rotate-6"][i]}`} />
                 </li>
               ))}
             </ol>
@@ -299,21 +299,30 @@ export default function Landing() {
       </section>
 
       {/* ENVIES */}
-      <section className="relative overflow-hidden bg-[#4a0710] text-[#fde3e8]">
+      <section className="relative isolate overflow-hidden bg-[#4a0710] text-[#fde3e8]">
+        <div aria-hidden className="pointer-events-none absolute -left-36 top-1/4 h-[28rem] w-[28rem] rounded-full bg-[#1d6b3c]/25 blur-[100px]" />
+        <div aria-hidden className="pointer-events-none absolute -right-36 bottom-0 h-[34rem] w-[34rem] rounded-full bg-[#c4162a]/30 blur-[110px]" />
         <div className="mx-auto grid max-w-[1240px] grid-cols-1 items-center gap-12 px-5 py-24 md:grid-cols-[minmax(0,1fr)_1fr] md:px-10 md:py-32">
-          <div className="relative order-2 flex min-h-[380px] items-center justify-center md:order-1">
-            <Velvet name="botte" width={150} className="absolute -left-2 -top-10 z-10 -rotate-12 md:-left-4" />
-            <Folder items={WISHES} label="Envies de Léa" color="#c4162a" paperColor="#fbeee6" size={1.6} layout="spread" theme="dark" variant="solid" />
+          <div className="relative order-2 flex min-h-[540px] min-w-0 items-center justify-center overflow-hidden md:order-1 md:min-h-[560px]">
+            <div aria-hidden className="absolute inset-x-[8%] top-[15%] h-[68%] rounded-[48%] border border-white/10 bg-white/[0.035] shadow-[inset_0_1px_40px_rgba(255,255,255,0.06)] backdrop-blur-2xl" />
+            <div className="relative z-10 flex h-full w-full flex-col items-center justify-center gap-1 py-4">
+              <Folder items={WISHES} label="Envies de Léa" color="#c4162a" paperColor="#fbeee6" size={0.9} layout="spread" theme="dark" variant="glass" frost={0.72} />
+              <Velvet name="botte" className="w-[110px] rotate-[-12deg] md:w-[135px]" />
+            </div>
           </div>
-          <div className="order-1 md:order-2">
-            <Velvet name="poinsettia" width={130} className="mb-6" />
-            <h2 className={`${h2Class} max-w-[12ch] text-white`}>Une pochette d&apos;envies pour chacun.</h2>
-            <p className="mt-7 max-w-[30rem] text-[18px] leading-[1.6] text-[#fde3e8]/85">
-              Chaque participant y glisse ses idées, avec un lien et un prix s&apos;il veut. Quand tu réserves l&apos;une d&apos;elles, la personne n&apos;en sait rien jusqu&apos;au jour J.
-            </p>
-            <p className="mt-6 flex items-center gap-2 text-[14px] text-[#fde3e8]/65">
-              <Sparkle className="h-4 w-4 text-[#d9a441]" /> Ouvre la pochette pour voir un exemple.
-            </p>
+          <div className="relative order-1 md:order-2">
+            <div className="glass relative overflow-hidden rounded-[2rem] p-6 sm:p-8 md:p-10">
+              <div className="mb-2 flex h-[148px] items-center justify-end md:h-[180px]">
+                <Velvet name="poinsettia" className="w-[128px] md:w-[160px]" />
+              </div>
+              <h2 className={`${h2Class} max-w-[12ch] text-white`}>Votre liste de souhaits enfin respectée</h2>
+              <p className="mt-7 max-w-[30rem] text-[18px] leading-[1.6] text-[#fde3e8]/85">
+                Chaque participant y glisse ses idées, avec un lien et un prix s&apos;il veut. Quand tu réserves l&apos;une d&apos;elles, la personne n&apos;en sait rien jusqu&apos;au jour J.
+              </p>
+              <p className="mt-6 flex items-center gap-2 text-[14px] text-[#fde3e8]/65">
+                <Sparkle className="h-4 w-4 text-[#d9a441]" /> Ouvre la pochette pour voir un exemple.
+              </p>
+            </div>
           </div>
         </div>
       </section>

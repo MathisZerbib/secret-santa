@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { signIn, useSession } from "next-auth/react";
+import { getProviders, signIn, useSession } from "next-auth/react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, Mail } from "lucide-react";
 import { Btn, Input, Spinner } from "@/components/pwa/ui";
@@ -11,7 +11,7 @@ import { Velvet } from "@/components/pwa/Velvet";
 
 const ERRORS: Record<string, string> = {
   OAuthAccountNotLinked: "Cet e-mail est déjà associé à une autre méthode de connexion. Utilise celle d'origine.",
-  EmailSignin: "Impossible d'envoyer l'e-mail de connexion pour le moment. Essaie avec Google.",
+  EmailSignin: "Le lien n'a pas pu être envoyé. Vérifie la configuration e-mail ou réessaie plus tard.",
   Verification: "Ce lien de connexion a expiré ou a déjà servi. Demandes-en un nouveau.",
   default: "La connexion a échoué. Réessaie dans un instant.",
 };
@@ -23,6 +23,8 @@ export default function Connexion() {
   const callbackUrl = typeof router.query.callbackUrl === "string" ? router.query.callbackUrl : "/accueil";
   const verify = router.query.verify === "1";
   const error = typeof router.query.error === "string" ? ERRORS[router.query.error] ?? ERRORS.default : null;
+  const [providers, setProviders] = useState<Awaited<ReturnType<typeof getProviders>>>(null);
+  const [providersChecked, setProvidersChecked] = useState(false);
   const [email, setEmail] = useState("");
   const [terms, setTerms] = useState(false);
   const [busy, setBusy] = useState<null | "google" | "apple" | "email">(null);
@@ -30,6 +32,14 @@ export default function Connexion() {
   useEffect(() => {
     if (status === "authenticated") router.replace(callbackUrl);
   }, [status, callbackUrl, router]);
+
+  useEffect(() => {
+    let active = true;
+    getProviders()
+      .then((available) => { if (active) { setProviders(available); setProvidersChecked(true); } })
+      .catch(() => { if (active) setProvidersChecked(true); });
+    return () => { active = false; };
+  }, []);
 
   const go = async (provider: "google" | "apple" | "email") => {
     setBusy(provider);
@@ -127,17 +137,24 @@ export default function Connexion() {
                   </label>
 
                   <div className="mt-5 space-y-3">
-                    <Btn block variant="secondary" disabled={!terms} loading={busy === "google"} onClick={() => go("google")} className="bg-white">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {busy !== "google" && <img src="/google-48.png" alt="" className="h-5 w-5" />}
-                      Continuer avec Google
-                    </Btn>
+                    {providers?.google ? (
+                      <Btn block variant="secondary" disabled={!terms} loading={busy === "google"} onClick={() => go("google")} className="bg-white">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {busy !== "google" && <img src="/google-48.png" alt="" className="h-5 w-5" />}
+                        Continuer avec Google
+                      </Btn>
+                    ) : null}
                     {process.env.NEXT_PUBLIC_APPLE_LOGIN === "1" && (
                       <Btn block disabled={!terms} loading={busy === "apple"} onClick={() => go("apple")} className="bg-black from-black to-black">
                          Continuer avec Apple
                       </Btn>
                     )}
                   </div>
+                  {providersChecked && !providers?.google && (
+                    <p className="mt-3 text-center text-[12px] text-santa-ink/50">
+                      Google n&apos;est pas configuré dans cet environnement.
+                    </p>
+                  )}
 
                   <div className="my-6 flex items-center gap-3 text-[11px] font-bold uppercase tracking-[0.18em] text-santa-ink/40">
                     <span className="h-px flex-1 bg-santa-ink/15" /> ou par e-mail <span className="h-px flex-1 bg-santa-ink/15" />

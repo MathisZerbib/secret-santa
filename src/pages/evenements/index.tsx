@@ -22,6 +22,7 @@ function Evenements() {
 
   return (
     <AppShell
+      wide
       title="Mes Secret Santa"
       action={
         <Link href="/evenements/nouveau" aria-label="Créer" className="rounded-full bg-santa-red p-2 text-white">
@@ -29,7 +30,7 @@ function Evenements() {
         </Link>
       }
     >
-      <div className="flex gap-2 rounded-full bg-white p-1 ring-1 ring-stone-100">
+      <div className="flex max-w-lg gap-2 rounded-full bg-white/70 p-1 ring-1 ring-stone-100 backdrop-blur">
         {FILTERS.map((x) => (
           <button
             key={x.key}
@@ -40,18 +41,20 @@ function Evenements() {
           </button>
         ))}
       </div>
-      <div className="mt-4 space-y-3">
+      <div className="mt-4 grid gap-3 md:grid-cols-2">
         {loading ? (
           <Spinner />
         ) : list.length ? (
           list.map((e) => <EventCard key={e.id} e={e} />)
         ) : (
-          <Empty
-            art="bonhomme-neige"
-            title="Rien par ici"
-            text={filter === "upcoming" ? "Lance ton premier Secret Santa !" : undefined}
-            action={filter === "upcoming" ? <Link href="/evenements/nouveau"><Btn>Créer un Secret Santa</Btn></Link> : undefined}
-          />
+          <div className="md:col-span-2">
+            <Empty
+              art="bonhomme-neige"
+              title="Rien par ici"
+              text={filter === "upcoming" ? "Lance ton premier Secret Santa !" : undefined}
+              action={filter === "upcoming" ? <Link href="/evenements/nouveau"><Btn>Créer un Secret Santa</Btn></Link> : undefined}
+            />
+          </div>
         )}
       </div>
     </AppShell>

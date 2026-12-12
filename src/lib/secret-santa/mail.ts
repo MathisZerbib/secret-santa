@@ -38,9 +38,9 @@ function layout(title: string, body: string, cta?: { label: string; href: string
   return `<!doctype html><html><body style="margin:0;background:#fff7f2;font-family:Arial,sans-serif;color:#2b1d1d">
   <div style="max-width:520px;margin:0 auto;padding:32px 24px">
     <div style="font-size:28px">🎅</div>
-    <h1 style="font-size:22px;margin:12px 0">${title}</h1>
+    <h1 style="font-size:22px;margin:12px 0">${escapeHtml(title)}</h1>
     <div style="font-size:15px;line-height:1.6">${body}</div>
-    ${cta ? `<p style="margin:28px 0"><a href="${cta.href}" style="background:#c8102e;color:#fff;padding:14px 22px;border-radius:999px;text-decoration:none;font-weight:bold">${cta.label}</a></p>` : ""}
+    ${cta ? `<p style="margin:28px 0"><a href="${escapeHtml(cta.href)}" style="background:#c8102e;color:#fff;padding:14px 22px;border-radius:999px;text-decoration:none;font-weight:bold">${escapeHtml(cta.label)}</a></p>` : ""}
     <p style="font-size:12px;color:#8a7b7b;margin-top:32px">Secret Santa · Tu reçois cet e-mail car quelqu'un t'a invité à un échange de cadeaux.</p>
   </div></body></html>`;
 }

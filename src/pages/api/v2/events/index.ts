@@ -120,7 +120,6 @@ export default api({
       if (pairs.length) {
         await tx.exclusion.createMany({
           data: pairs.map(([aId, bId]: [string, string]) => ({ eventId: event.id, aId, bId })),
-          skipDuplicates: true,
         });
       }
       return { event, ids, organizerPid };

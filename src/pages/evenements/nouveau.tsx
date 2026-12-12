@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useRouter } from "next/router";
-import { Check, ChevronDown, Link2, Plus, X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { CalendarDays, Check, ChevronDown, Gift, Link2, Plus, Users, X } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
 import { Avatar, Btn, Card, Field, Input, TextArea, Select, apiCall, useApi } from "@/components/pwa/ui";
 import { Velvet } from "@/components/pwa/Velvet";
@@ -12,9 +13,9 @@ interface Person { name: string; email: string }
 
 /** Les 3 étapes, en langage de tous les jours. */
 const STEPS = [
-  { short: "Le groupe", title: "On fête quoi, et quand ?" },
-  { short: "Qui joue", title: "Qui participe ?" },
-  { short: "C'est parti", title: "Tout est prêt" },
+  { short: "Le groupe", title: "Organisons le moment." },
+  { short: "Les personnes", title: "Qui participe ?" },
+  { short: "Le récap", title: "Tout est prêt." },
 ];
 
 function nextChristmas() {
@@ -23,10 +24,15 @@ function nextChristmas() {
   return `${y}-12-24`;
 }
 const norm = (s: string) => s.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const localDateValue = () => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+};
 
 /** Écran 06 — Créer un Secret Santa, en 3 étapes simples. */
 function Nouveau() {
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
   const me = useApi<{ displayName: string }>("/api/v2/me");
   const myName = me.data?.displayName || "Moi";
   const [step, setStep] = useState(0);
@@ -58,6 +64,7 @@ function Nouveau() {
 
   // « Mathis » tapé dans la liste alors que Mathis organise : c'est presque toujours lui.
   const looksLikeMe = draft.trim().length > 1 && norm(draft) === norm(myName.split(" ")[0]);
+  const duplicatePerson = !!draft.trim() && !looksLikeMe && people.some((person) => norm(person.name) === norm(draft));
 
   const addPerson = () => {
     const name = draft.trim();
@@ -65,6 +72,7 @@ function Nouveau() {
     if (looksLikeMe) {
       set("organizerParticipates", true);
       setDraft("");
+      setDraftEmail("");
       return;
     }
     setPeople((p) => [...p, { name, email: draftEmail.trim() }]);
@@ -83,11 +91,14 @@ function Nouveau() {
     ? diagnose({ participants: ids.map((id) => ({ id })), exclusions: exclusions.map(([a, b]) => [String(a), String(b)] as [string, string]) }, (id) => nameOf(Number(id)))
     : null;
 
-  const canNext = [
-    !!f.name.trim() && !!f.exchangeDate && (!f.budgetMin || !f.budgetMax || Number(f.budgetMin) <= Number(f.budgetMax)),
-    true,
-    true,
-  ][step];
+  const budgetIsValid = !f.budgetMin || !f.budgetMax || Number(f.budgetMin) <= Number(f.budgetMax);
+  const dateIsValid = f.exchangeDate >= localDateValue();
+  const deadlineIsValid = !f.signupDeadline || f.signupDeadline <= f.exchangeDate;
+  const canNext = step === 0
+    ? !!f.name.trim() && !!f.exchangeDate && dateIsValid && deadlineIsValid && budgetIsValid
+    : step === 1
+      ? !drawCheck || drawCheck.feasible
+      : true;
 
   const submit = async () => {
     setSaving(true);
@@ -106,93 +117,137 @@ function Nouveau() {
   };
 
   return (
-    <AppShell title="Nouveau Secret Santa" back="/evenements" hideTabs>
-      {/* Fil d'étapes : on voit toujours où on en est et ce qui reste */}
-      <ol className="mb-6 flex items-center gap-2" aria-label="Étapes">
+    <AppShell title="Créer un groupe" back="/evenements" hideTabs wide>
+      <div className="mx-auto max-w-6xl pb-2">
+        <div className="grid items-start gap-8 md:grid-cols-[minmax(0,1.25fr)_minmax(280px,0.75fr)] md:gap-10">
+        <div className="min-w-0">
+      <div className="mb-4 flex items-center justify-between md:hidden">
+        <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-santa-red">Étape {step + 1} sur {STEPS.length}</span>
+        <span className="text-xs font-semibold text-santa-ink/60">{STEPS[step].short}</span>
+      </div>
+      <div className="mb-6 h-1.5 overflow-hidden rounded-full bg-santa-red/10 md:hidden">
+        <motion.div className="h-full rounded-full bg-santa-red" animate={{ width: `${((step + 1) / STEPS.length) * 100}%` }} transition={{ duration: 0.3 }} />
+      </div>
+      <ol className="mb-7 hidden items-center md:flex" aria-label="Étapes de création">
         {STEPS.map((s, i) => (
-          <li key={s.short} className="flex flex-1 items-center gap-2">
+          <li key={s.short} className="flex flex-1 items-center last:flex-none" aria-current={step === i ? "step" : undefined}>
             <span
               className={cn(
-                "flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold transition-colors",
-                i < step ? "bg-santa-green text-white" : i === step ? "bg-santa-red text-white" : "bg-white/80 text-stone-400",
+                "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-colors",
+                i < step ? "bg-santa-green text-white" : i === step ? "bg-santa-red text-white shadow-[0_8px_20px_-8px_rgba(122,10,20,0.65)]" : "glass-light text-santa-ink/45",
               )}
             >
               {i < step ? <Check className="h-4 w-4" /> : i + 1}
             </span>
-            <span className={cn("text-[13px] font-semibold", i === step ? "text-santa-ink" : "text-stone-400")}>{s.short}</span>
+            <span className={cn("ml-3 text-sm font-semibold", i === step ? "text-santa-ink" : "text-santa-ink/45")}>{s.short}</span>
+            {i < STEPS.length - 1 && <span className="mx-4 h-px flex-1 bg-santa-ink/10" />}
           </li>
         ))}
       </ol>
 
-      <h2 className="font-display mb-5 text-[38px] leading-[0.95]">{STEPS[step].title}</h2>
+      <section className="glass-light rounded-[30px] p-5 sm:p-7 md:rounded-[36px] md:p-9">
+      <div className="mb-6">
+        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-santa-red">{STEPS[step].short}</p>
+        <h1 className="font-display mt-2 text-[clamp(2.4rem,6vw,3.8rem)] leading-[0.95] tracking-tight text-santa-ink">{STEPS[step].title}</h1>
+        <p className="mt-3 max-w-[48ch] text-sm leading-relaxed text-santa-ink/65">
+          {step === 0 && "On commence par l’essentiel. Tu pourras compléter les détails plus tard."}
+          {step === 1 && "Ajoute les personnes déjà certaines. Les autres pourront rejoindre avec ton lien."}
+          {step === 2 && "Vérifie les informations avant de créer le groupe. Le tirage se fera plus tard, quand tu le décideras."}
+        </p>
+        <div className="mt-4 flex items-center justify-between rounded-2xl bg-santa-red/[0.05] px-4 py-2.5 md:hidden">
+          <span className="text-xs font-semibold text-santa-ink/60">
+            {step === 0 ? "Un échange à votre image" : step === 1 ? "Le groupe se remplit à votre rythme" : "Le tirage reste entre tes mains"}
+          </span>
+          <Velvet name={step === 0 ? "cadeau" : step === 1 ? "enveloppe" : "sapin"} width={64} shadow={false} />
+        </div>
+      </div>
 
+      <AnimatePresence mode="wait" initial={false}>
       {step === 0 && (
-        <div className="space-y-4">
-          <Field label="Nom du groupe"><Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="Noël chez Mamie" /></Field>
-          <Field label="Jour de l'échange des cadeaux"><Input type="date" value={f.exchangeDate} onChange={(e) => set("exchangeDate", e.target.value)} /></Field>
-          <Field label="Budget par cadeau" hint="Laisse vide si c'est libre.">
-            <div className="flex items-center gap-2">
-              <Input inputMode="numeric" aria-label="Budget minimum" value={f.budgetMin} onChange={(e) => set("budgetMin", e.target.value.replace(/\D/g, ""))} />
+        <motion.div key="group" initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }} className="space-y-4">
+          <Field label="Nom du groupe" hint="Obligatoire · par exemple : Noël chez Mamie">
+            <Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="Notre Secret Santa" maxLength={120} />
+          </Field>
+          <Field label="Date de l'échange" hint="Obligatoire">
+            <Input type="date" min={localDateValue()} value={f.exchangeDate} onChange={(e) => set("exchangeDate", e.target.value)} />
+            {!dateIsValid && <span role="alert" className="block text-sm font-semibold text-red-700">Choisis une date à venir.</span>}
+          </Field>
+          <Field label="Budget par cadeau" hint="Facultatif. Laisse vide si vous n'avez pas fixé de budget.">
+            <div className="grid grid-cols-[1fr_auto_1fr_92px] items-center gap-2">
+              <Input inputMode="numeric" aria-label="Budget minimum" placeholder="Min." value={f.budgetMin} onChange={(e) => set("budgetMin", e.target.value.replace(/\D/g, ""))} />
               <span className="text-stone-400">à</span>
-              <Input inputMode="numeric" aria-label="Budget maximum" value={f.budgetMax} onChange={(e) => set("budgetMax", e.target.value.replace(/\D/g, ""))} />
-              <Select aria-label="Devise" value={f.currency} onChange={(e) => set("currency", e.target.value)} className="w-24">
+              <Input inputMode="numeric" aria-label="Budget maximum" placeholder="Max." value={f.budgetMax} onChange={(e) => set("budgetMax", e.target.value.replace(/\D/g, ""))} />
+              <Select aria-label="Devise" value={f.currency} onChange={(e) => set("currency", e.target.value)} className="px-2">
                 <option>EUR</option><option>USD</option><option>GBP</option><option>CHF</option>
               </Select>
             </div>
+            {!budgetIsValid && <p role="alert" className="mt-2 text-sm font-semibold text-red-700">Le budget minimum doit être inférieur ou égal au maximum.</p>}
           </Field>
 
-          <button type="button" onClick={() => setMore(!more)} className="flex items-center gap-1 text-sm font-semibold text-santa-red">
+          <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="flex w-full items-center justify-between gap-3 border-t border-santa-ink/10 pt-4 text-left">
+            <span>
+              <span className="block text-sm font-bold text-santa-ink">Personnaliser le groupe</span>
+              <span className="mt-0.5 block text-xs text-santa-ink/55">Type, lieu, message et date limite · tout est facultatif</span>
+            </span>
             <ChevronDown className={cn("h-4 w-4 transition-transform", more && "rotate-180")} />
-            Plus d&apos;options (lieu, message, date limite)
           </button>
           {more && (
             <div className="space-y-4">
-              <Field label="Type de groupe">
+              <Field label="Pour qui ?">
                 <div className="grid grid-cols-2 gap-2">
                   {Object.entries(EVENT_TYPES).map(([k, v]) => (
                     <button key={k} type="button" onClick={() => set("type", k)}
-                      className={cn("rounded-2xl px-3 py-3 text-sm font-bold transition", f.type === k ? "bg-santa-red text-white" : "glass-light")}>
+                      aria-pressed={f.type === k}
+                      className={cn("rounded-2xl px-3 py-3 text-sm font-bold transition", f.type === k ? "bg-santa-red text-white shadow-md" : "glass-light text-santa-ink hover:bg-white")}>
                       {v}
                     </button>
                   ))}
                 </div>
               </Field>
-              <label className="glass-light flex items-center gap-3 rounded-2xl p-4 text-sm font-semibold">
+              <label className="glass-light flex cursor-pointer items-center gap-3 rounded-2xl p-4 text-sm font-semibold">
                 <input type="checkbox" checked={f.isRemote} onChange={(e) => set("isRemote", e.target.checked)} className="h-5 w-5 accent-santa-red" />
-                Échange à distance (envoi par la poste)
+                L'échange se fera à distance
               </label>
-              {!f.isRemote && <Field label="Lieu"><Input value={f.location} onChange={(e) => set("location", e.target.value)} placeholder="Chez Mamie, 18h" /></Field>}
-              <Field label="Un mot pour les participants"><TextArea value={f.description} onChange={(e) => set("description", e.target.value)} placeholder="Fait main bienvenu, pas de cartes cadeaux…" /></Field>
-              <Field label="Date limite pour s'inscrire"><Input type="date" value={f.signupDeadline} onChange={(e) => set("signupDeadline", e.target.value)} /></Field>
+              {!f.isRemote && <Field label="Lieu de l'échange"><Input value={f.location} onChange={(e) => set("location", e.target.value)} placeholder="Chez Mamie, à 18 h…" /></Field>}
+              <Field label="Un mot pour le groupe"><TextArea value={f.description} onChange={(e) => set("description", e.target.value)} placeholder="Une précision utile pour tout le monde…" /></Field>
+              <Field label="Date limite pour rejoindre le groupe"><Input type="date" min={localDateValue()} value={f.signupDeadline} onChange={(e) => set("signupDeadline", e.target.value)} /></Field>
             </div>
           )}
-        </div>
+          {!deadlineIsValid && <p role="alert" className="text-sm font-semibold text-red-700">La date limite ne peut pas être après l'échange.</p>}
+        </motion.div>
       )}
 
       {step === 1 && (
-        <div className="space-y-4">
-          <p className="text-[15px] leading-relaxed text-stone-600">
-            Pas besoin de tout remplir maintenant. Après la création, tu auras un lien à envoyer : chacun s&apos;inscrit lui-même.
-          </p>
+        <motion.div key="people" initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }} className="space-y-4">
+          <div className="flex items-center justify-between rounded-2xl bg-santa-red/[0.06] px-4 py-3">
+            <span className="flex items-center gap-2 text-sm font-bold text-santa-ink"><Users className="h-4 w-4 text-santa-red" /> {total} participant{total === 1 ? "" : "s"}</span>
+            <span className="text-xs text-santa-ink/55">3 minimum pour le tirage</span>
+          </div>
 
           {/* La liste commence par l'organisateur : on ne se rajoute pas à la main */}
           <div className="space-y-2">
-            <div className={cn("flex items-center gap-3 rounded-2xl px-4 py-3", f.organizerParticipates ? "glass-light" : "border border-dashed border-stone-300")}>
-              <Avatar name={myName} size={36} />
-              <div className="min-w-0 flex-1">
-                <p className={cn("truncate font-semibold", !f.organizerParticipates && "text-stone-400 line-through")}>{myName} (toi)</p>
-                <p className="text-xs text-stone-500">{f.organizerParticipates ? "Tu participes au tirage" : "Tu organises sans participer"}</p>
-              </div>
-              <button type="button" onClick={() => set("organizerParticipates", !f.organizerParticipates)} className="text-xs font-semibold text-santa-red">
-                {f.organizerParticipates ? "Je ne joue pas" : "Je joue aussi"}
-              </button>
-            </div>
+            <label className="glass-light flex cursor-pointer items-center gap-3 rounded-2xl p-4">
+              <Avatar name={myName} size={42} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-bold text-santa-ink">{myName} <span className="font-normal text-santa-ink/55">(toi)</span></span>
+                <span className="block text-xs text-santa-ink/60">{f.organizerParticipates ? "Tu participes au tirage" : "Tu organises sans participer"}</span>
+              </span>
+              <input type="checkbox" checked={f.organizerParticipates} onChange={(e) => {
+                const participates = e.target.checked;
+                set("organizerParticipates", participates);
+                if (!participates) {
+                  setExclusions((current) => current.filter(([a, b]) => a !== -1 && b !== -1));
+                  if (exA === "-1") setExA("");
+                  if (exB === "-1") setExB("");
+                }
+              }} className="h-5 w-5 accent-santa-red" aria-label="Je participe au tirage" />
+            </label>
             {people.map((p, i) => (
               <div key={i} className="glass-light flex items-center gap-3 rounded-2xl px-4 py-3">
                 <Avatar name={p.name} size={36} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{p.name}</p>
-                  <p className="truncate text-xs text-stone-500">{p.email ? `Invitation envoyée à ${p.email}` : "Tu lui enverras son lien"}</p>
+                  <p className="truncate text-xs text-santa-ink/55">{p.email ? `Invitation par e-mail après création · ${p.email}` : "Tu pourras partager le lien après création"}</p>
                 </div>
                 <button type="button" aria-label={`Retirer ${p.name}`} onClick={() => removePerson(i)} className="p-2 text-stone-400"><X className="h-4 w-4" /></button>
               </div>
@@ -200,26 +255,34 @@ function Nouveau() {
           </div>
 
           <Card className="space-y-3">
-            <form onSubmit={(e) => { e.preventDefault(); addPerson(); }} className="flex gap-2">
-              <Input placeholder="Prénom d'un participant" value={draft} onChange={(e) => setDraft(e.target.value)} enterKeyHint="done" />
-              <Btn type="submit" variant="green" className="shrink-0 px-4" disabled={!draft.trim()} aria-label="Ajouter"><Plus className="h-5 w-5" /></Btn>
+            <p className="text-sm font-bold text-santa-ink">Ajouter une personne</p>
+            <form onSubmit={(e) => { e.preventDefault(); addPerson(); }} className="space-y-3">
+              <Field label="Son prénom"><Input placeholder="Camille" value={draft} onChange={(e) => setDraft(e.target.value)} enterKeyHint="done" autoComplete="off" /></Field>
+              {showEmail ? (
+                <Field label="Son e-mail" hint="Une invitation lui sera envoyée après la création.">
+                  <Input type="email" placeholder="camille@exemple.fr" value={draftEmail} onChange={(e) => setDraftEmail(e.target.value)} autoComplete="email" />
+                </Field>
+              ) : (
+                <button type="button" onClick={() => setShowEmail(true)} className="text-left text-xs font-semibold text-santa-red">+ Ajouter son e-mail pour l'inviter directement</button>
+              )}
+              {duplicatePerson && <p role="alert" className="text-sm font-semibold text-red-700">Cette personne est déjà dans la liste.</p>}
+              <Btn type="submit" variant="green" block disabled={!draft.trim() || duplicatePerson}><Plus className="h-4 w-4" /> Ajouter cette personne</Btn>
             </form>
             {looksLikeMe && (
               <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
                 C&apos;est toi ? Tu es déjà dans la liste, inutile de t&apos;ajouter. Appuie sur + pour confirmer que tu participes.
               </p>
             )}
-            {showEmail ? (
-              <Input type="email" placeholder="Son e-mail (on lui envoie l'invitation)" value={draftEmail} onChange={(e) => setDraftEmail(e.target.value)} />
-            ) : (
-              <button type="button" onClick={() => setShowEmail(true)} className="text-sm font-semibold text-santa-red">+ Ajouter son e-mail pour l&apos;inviter directement</button>
-            )}
           </Card>
 
           {total >= 2 && (
-            <Card className="space-y-3">
-              <p className="font-bold">Deux personnes ne doivent pas se tirer ? <span className="font-normal text-stone-500">(facultatif)</span></p>
-              <p className="text-sm text-stone-500">Par exemple un couple, qui s&apos;offre déjà des cadeaux.</p>
+            <details className="group border-t border-santa-ink/10 pt-4">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-bold text-santa-ink [&::-webkit-details-marker]:hidden">
+                <span>Règles entre participants <span className="font-normal text-santa-ink/50">(facultatif)</span></span>
+                <ChevronDown className="h-4 w-4 text-santa-red transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="space-y-3 pt-4">
+              <p className="text-sm text-santa-ink/60">Par exemple, deux personnes d'un couple ne se tirent pas l'une l'autre.</p>
               <div className="flex items-center gap-2">
                 {[exA, exB].map((v, k) => (
                   <Select key={k} aria-label={k ? "Deuxième personne" : "Première personne"} value={v} onChange={(e) => (k ? setExB : setExA)(e.target.value)}>
@@ -233,39 +296,41 @@ function Nouveau() {
                   <Plus className="h-5 w-5" />
                 </Btn>
               </div>
-              {drawCheck && !drawCheck.feasible && (
-                <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                  Avec {total} personnes, ces exclusions rendent le tirage impossible. Ajoute d&apos;autres participants ou retire une exclusion.
-                </p>
-              )}
               {exclusions.map(([a, b], i) => (
                 <div key={i} className="flex items-center justify-between rounded-xl bg-rose-50 px-3 py-2 text-sm">
                   <span>{nameOf(a)} et {nameOf(b)} ne se tireront pas</span>
                   <button aria-label="Supprimer" onClick={() => setExclusions((x) => x.filter((_, j) => j !== i))}><X className="h-4 w-4" /></button>
                 </div>
               ))}
-            </Card>
+              </div>
+            </details>
           )}
-        </div>
+          {drawCheck && !drawCheck.feasible && (
+            <p role="alert" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              Ces règles empêchent le tirage avec ce groupe. Ajoute des participants ou retire une règle.
+            </p>
+          )}
+        </motion.div>
       )}
 
       {step === 2 && (
-        <div className="space-y-4">
-          <Card className="space-y-1">
+        <motion.div key="review" initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }} className="space-y-4">
+          <Card className="space-y-2">
             <p className="font-display text-3xl leading-tight">{f.name}</p>
-            <p className="text-sm text-stone-600">{formatDate(f.exchangeDate, { weekday: "long", day: "numeric", month: "long" })}, {formatBudget(f.budgetMin ? +f.budgetMin : null, f.budgetMax ? +f.budgetMax : null, f.currency)}</p>
-            <p className="pt-1 text-sm text-stone-600">
-              {total} participant{total > 1 ? "s" : ""} pour l&apos;instant : {[f.organizerParticipates && myName, ...people.map((p) => p.name)].filter(Boolean).join(", ") || "personne encore"}
+            <p className="flex items-center gap-2 text-sm text-santa-ink/70"><CalendarDays className="h-4 w-4 text-santa-red" />{formatDate(f.exchangeDate, { weekday: "long", day: "numeric", month: "long" })}</p>
+            <p className="flex items-center gap-2 text-sm text-santa-ink/70"><Gift className="h-4 w-4 text-santa-red" />{formatBudget(f.budgetMin ? +f.budgetMin : null, f.budgetMax ? +f.budgetMax : null, f.currency)}</p>
+            <p className="flex items-center gap-2 pt-2 text-sm text-santa-ink/70">
+              <Users className="h-4 w-4 text-santa-red" />{total} participant{total === 1 ? "" : "s"} : {[f.organizerParticipates && myName, ...people.map((p) => p.name)].filter(Boolean).join(", ") || "personne pour le moment"}
             </p>
           </Card>
 
           <div>
-            <p className="mb-3 font-bold">Et ensuite ?</p>
+            <p className="mb-3 text-sm font-bold text-santa-ink">Après la création</p>
             <ol className="space-y-3">
               {[
-                [Link2, "Tu envoies le lien du groupe", "Par WhatsApp, SMS ou QR code. Chacun s'inscrit en 1 clic."],
+                [Link2, "Tu partages le lien du groupe", "Par message, WhatsApp ou QR code. Les autres peuvent rejoindre plus tard."],
                 [Plus, "Chacun note ses envies", "Une liste d'idées pour aider son Secret Santa."],
-                [Check, "Tu lances le tirage", "Dès 3 inscrits. Personne ne voit les résultats des autres, pas même toi."],
+                [Check, "Tu décides quand lancer le tirage", "À partir de 3 personnes. La création du groupe ne lance pas le tirage."],
               ].map(([Icon, t, d], i) => {
                 const I = Icon as typeof Link2;
                 return (
@@ -280,23 +345,45 @@ function Nouveau() {
               })}
             </ol>
           </div>
-          <div className="flex justify-center pt-2"><Velvet name="cadeau" width={120} /></div>
-        </div>
+        </motion.div>
       )}
+      </AnimatePresence>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] backdrop-blur">
-        <div className="glass-light mx-auto flex max-w-lg gap-3 rounded-full p-1.5">
-          {step > 0 && <Btn variant="secondary" onClick={() => setStep(step - 1)}>Retour</Btn>}
+      </section>
+
+      <div className="fixed inset-x-0 bottom-0 z-30 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] backdrop-blur-xl md:static md:mt-5 md:p-0 md:backdrop-blur-none">
+        <div className="glass-light mx-auto flex max-w-lg gap-3 rounded-full p-1.5 md:max-w-none">
+          {step > 0 && <Btn type="button" variant="secondary" onClick={() => setStep(step - 1)}>Retour</Btn>}
           {step < STEPS.length - 1 ? (
-            <Btn block disabled={!canNext} onClick={() => setStep(step + 1)}>
-              {step === 1 && people.length === 0 ? "Continuer, j'enverrai le lien" : "Continuer"}
+            <Btn type="button" block disabled={!canNext} onClick={() => setStep(step + 1)}>
+              {step === 1 && people.length === 0 ? "Continuer sans ajouter" : "Continuer"}
             </Btn>
           ) : (
-            <Btn block loading={saving} onClick={submit}>Créer le groupe</Btn>
+            <Btn type="button" block loading={saving} onClick={submit}>Créer le groupe</Btn>
           )}
         </div>
       </div>
-      <div className="h-24" />
+      <div className="h-24 md:hidden" />
+      </div>
+
+      <aside className="sticky top-24 hidden md:block">
+        <div className="velvet grain relative overflow-hidden rounded-[32px] p-6 text-white">
+          <p className="relative z-10 text-[11px] font-bold uppercase tracking-[0.18em] text-white/65">Secret Santa · Noël</p>
+          <p className="relative z-10 mt-2 max-w-[13ch] font-display text-4xl leading-[0.95]">Simple à organiser, secret jusqu’au bout.</p>
+          <div className="relative z-10 mt-5 flex justify-end">
+            <Velvet name={step === 0 ? "cadeau" : step === 1 ? "enveloppe" : "sapin"} className="w-[150px]" shadow={false} />
+          </div>
+          <div aria-hidden className="absolute -bottom-16 -left-16 h-48 w-48 rounded-full bg-santa-pink/20 blur-3xl" />
+        </div>
+        <Card className="mt-4 !rounded-[26px] !p-5">
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-santa-red">Ton récapitulatif</p>
+          <p className="font-display mt-2 break-words text-2xl leading-tight text-santa-ink">{f.name || "Nom du groupe"}</p>
+          <p className="mt-2 flex items-center gap-2 text-sm text-santa-ink/65"><CalendarDays className="h-4 w-4 text-santa-red" />{f.exchangeDate ? formatDate(f.exchangeDate, { day: "numeric", month: "long", year: "numeric" }) : "Choisis une date"}</p>
+          <p className="mt-2 flex items-center gap-2 text-sm text-santa-ink/65"><Users className="h-4 w-4 text-santa-red" />{total} participant{total === 1 ? "" : "s"} pour le moment</p>
+        </Card>
+      </aside>
+        </div>
+      </div>
     </AppShell>
   );
 }
