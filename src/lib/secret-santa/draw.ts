@@ -1,4 +1,12 @@
-import { randomInt } from "crypto";
+/** Entier aléatoire uniforme dans [0, max), via Web Crypto (serveur et navigateur). */
+function secureRandomInt(max: number): number {
+  const limit = Math.floor(0x100000000 / max) * max;
+  const buf = new Uint32Array(1);
+  for (;;) {
+    globalThis.crypto.getRandomValues(buf);
+    if (buf[0] < limit) return buf[0] % max;
+  }
+}
 
 export interface DrawParticipant {
   id: string;
@@ -40,7 +48,7 @@ function shuffle<T>(items: T[], rand: Random): T[] {
  */
 export function drawAssignments(
   input: DrawInput,
-  rand: Random = (max) => randomInt(max)
+  rand: Random = secureRandomInt
 ): Map<string, string> {
   const { participants } = input;
   const ids = participants.map((p) => p.id);
@@ -94,4 +102,63 @@ export function drawAssignments(
 
   if (!solve(0)) throw new DrawImpossibleError();
   return result;
+}
+
+/** Le tirage est-il possible avec ces contraintes ? */
+export function isFeasible(input: DrawInput): boolean {
+  try {
+    drawAssignments(input, (max) => Math.floor(Math.random() * max));
+    return true;
+  } catch (e) {
+    if (e instanceof DrawImpossibleError) return false;
+    throw e;
+  }
+}
+
+export interface Diagnosis {
+  feasible: boolean;
+  /** Explications lisibles, en français. */
+  reasons: string[];
+  /** Le plus petit assouplissement qui rend le tirage possible. */
+  fix: "households" | "exclusions" | "both" | null;
+}
+
+/** Explique pourquoi un tirage est impossible, et comment le débloquer. */
+export function diagnose(input: DrawInput, nameOf: (id: string) => string = (id) => id): Diagnosis {
+  const n = input.participants.length;
+  if (n < 3) return { feasible: false, reasons: ["Il faut au moins 3 participants."], fix: null };
+  if (isFeasible(input)) return { feasible: true, reasons: [], fix: null };
+
+  const reasons: string[] = [];
+  const groups = new Map<string, { label: string; size: number }>();
+  for (const p of input.participants) {
+    const k = p.household?.trim().toLowerCase();
+    if (!k) continue;
+    const g = groups.get(k) ?? { label: p.household!.trim(), size: 0 };
+    g.size += 1;
+    groups.set(k, g);
+  }
+  Array.from(groups.values()).forEach((g) => {
+    if (g.size > n - g.size)
+      reasons.push(
+        `Le foyer « ${g.label} » compte ${g.size} personnes sur ${n}. Ses membres ne peuvent offrir qu'aux ${n - g.size} autres, il n'y a pas assez de destinataires.`
+      );
+  });
+  const noHouseholds = { ...input, participants: input.participants.map((p) => ({ id: p.id })) };
+  const counts = new Map<string, number>();
+  for (const [a, b] of input.exclusions ?? []) {
+    counts.set(a, (counts.get(a) ?? 0) + 1);
+    counts.set(b, (counts.get(b) ?? 0) + 1);
+  }
+  counts.forEach((c, id) => {
+    if (c >= n - 2) reasons.push(`${nameOf(id)} a ${c} exclusions : il ne reste presque personne à qui offrir.`);
+  });
+  if (!reasons.length) reasons.push("Les foyers et les exclusions bloquent toutes les combinaisons possibles.");
+
+  const fix = isFeasible(noHouseholds)
+    ? "households"
+    : isFeasible({ ...input, exclusions: [], forbiddenDirected: [] })
+      ? "exclusions"
+      : "both";
+  return { feasible: false, reasons, fix };
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { drawAssignments, DrawImpossibleError } from "./draw";
+import { drawAssignments, DrawImpossibleError, diagnose } from "./draw";
 
 const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}` }));
 
@@ -76,4 +76,17 @@ test("reste rapide sur un grand groupe contraint", () => {
   const t = Date.now();
   check(drawAssignments({ participants: p }), p.map((x) => x.id));
   assert.ok(Date.now() - t < 2000);
+});
+
+test("diagnostic : un foyer de 4 sur 6 bloque le tirage et on propose d'ignorer les foyers", () => {
+  const p = [
+    { id: "a", household: "Duo" }, { id: "b", household: "Duo" },
+    { id: "c", household: "Martin" }, { id: "d", household: "Martin" }, { id: "e", household: "Martin" }, { id: "f", household: "Martin" },
+  ];
+  const d = diagnose({ participants: p });
+  assert.equal(d.feasible, false);
+  assert.equal(d.fix, "households");
+  assert.match(d.reasons[0], /Martin.*4 personnes sur 6/);
+  assert.equal(diagnose({ participants: people(5) }).feasible, true);
+  assert.equal(diagnose({ participants: people(3), exclusions: [["p0", "p1"]] }).fix, "exclusions");
 });

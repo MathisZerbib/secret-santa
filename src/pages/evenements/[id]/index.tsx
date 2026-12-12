@@ -2,9 +2,9 @@ import { useState } from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
 import QRCode from "react-qr-code";
-import { Share2, Copy, Link2, Trash2, Send, UserPlus, MessageCircle, QrCode, Calendar, MapPin, Wallet } from "lucide-react";
+import { Check, Plus, Share2, Copy, Link2, Trash2, Send, UserPlus, MessageCircle, QrCode, Calendar, MapPin, Wallet } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
-import { Avatar, Badge, Btn, Card, Field, Input, Spinner, TextArea, apiCall, useApi } from "@/components/pwa/ui";
+import { Avatar, Badge, Btn, Card, Field, Input, Select, Spinner, TextArea, apiCall, useApi } from "@/components/pwa/ui";
 import { toast } from "@/hooks/use-toast";
 import OptionWheel from "@/components/bits/OptionWheel";
 import AnimatedList from "@/components/bits/AnimatedList";
@@ -23,11 +23,13 @@ interface Detail {
     id: string; displayName: string; status: string; avatar: string | null; isMe: boolean; hasAccount: boolean;
     email?: string | null; household?: string | null; claimToken?: string | null;
   }>;
+  exclusions?: Array<[string, string]>;
 }
+interface DrawCheck { feasible: boolean; reasons: string[]; fix: "households" | "exclusions" | "both" | null }
 
 const P_STATUS: Record<string, { label: string; cls: string }> = {
   JOINED: { label: "Inscrit", cls: "bg-emerald-100 text-emerald-800" },
-  INVITED: { label: "En attente", cls: "bg-amber-100 text-amber-800" },
+  INVITED: { label: "Pas encore inscrit", cls: "bg-amber-100 text-amber-800" },
   DECLINED: { label: "A décliné", cls: "bg-stone-200 text-stone-600" },
 };
 
@@ -41,6 +43,11 @@ function EventPage() {
   const [spin, setSpin] = useState(0);
   const [add, setAdd] = useState({ name: "", email: "", household: "" });
   const [prefs, setPrefs] = useState<string | null>(null);
+  const myself = useApi<{ displayName: string }>("/api/v2/me");
+  const canCheck = !!data?.isOrganizer && data.event.status === "OPEN" && data.participants.filter((p) => p.status !== "DECLINED").length >= 3;
+  const check = useApi<DrawCheck>(canCheck && id ? `/api/v2/events/${id}/draw?v=${data?.participants.length}-${data?.exclusions?.length}-${data?.participants.map((p) => p.household ?? "").join("|")}` : null);
+  const [exA, setExA] = useState("");
+  const [exB, setExB] = useState("");
 
   if (loading || !data) return <AppShell title="" back="/evenements">{loading ? <Spinner /> : null}</AppShell>;
   const { event: e, isOrganizer, me, participants } = data;
@@ -62,12 +69,22 @@ function EventPage() {
   const whatsapp = () =>
     window.open(`https://wa.me/?text=${encodeURIComponent(`🎁 Rejoins mon Secret Santa « ${e.name} » : ${inviteUrl}`)}`, "_blank");
 
-  const doDraw = async () => {
+  const firstName = (myself.data?.displayName ?? "").split(" ")[0];
+  const norm = (x: string) => x.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const selfMatch = !me && firstName ? participants.find((p) => !p.hasAccount && p.claimToken && norm(p.displayName).split(" ")[0] === norm(firstName)) : undefined;
+  const joinSelf = async (claimToken?: string) => {
+    if (await apiCall(`/api/v2/join/${e.inviteCode}`, { method: "POST", body: { claimToken } })) {
+      toast({ title: "C'est fait, tu participes au tirage." });
+      reload();
+    }
+  };
+
+  const doDraw = async (relax = false) => {
     setDrawing(true);
     setSpin((n) => n + 1);
     // La roue tourne pendant que le serveur fait le vrai tirage (elle ne révèle rien).
     const [r] = await Promise.all([
-      apiCall<{ count: number }>(`/api/v2/events/${e.id}/draw`, { method: "POST" }),
+      apiCall<{ count: number }>(`/api/v2/events/${e.id}/draw`, { method: "POST", body: { relax } }),
       new Promise((res) => setTimeout(res, 2600)),
     ]);
     setDrawing(false);
@@ -78,15 +95,141 @@ function EventPage() {
     }
   };
 
+  const inviteBody = (
+    <div className="space-y-3">
+      <Btn block onClick={share}><Share2 className="h-5 w-5" />Envoyer le lien du groupe</Btn>
+      <div className="grid grid-cols-3 gap-2 text-xs font-semibold">
+        {[
+          { icon: MessageCircle, label: "WhatsApp", on: whatsapp },
+          { icon: Copy, label: "Copier le lien", on: () => copy(inviteUrl) },
+          { icon: QrCode, label: "QR code", on: () => setShowQr(!showQr) },
+        ].map((x) => (
+          <button key={x.label} onClick={x.on} className="flex flex-col items-center gap-1 rounded-2xl bg-white/70 py-3 shadow-[inset_0_1px_0_#fff]">
+            <x.icon className="h-5 w-5 text-santa-red" />{x.label}
+          </button>
+        ))}
+      </div>
+      {showQr && (
+        <div className="flex justify-center rounded-2xl bg-white p-4 ring-1 ring-stone-100">
+          <QRCode value={inviteUrl} size={180} />
+        </div>
+      )}
+      <p className="text-xs text-stone-500">Chacun ouvre le lien, se connecte et appuie sur « Je participe ». Tu le verras passer en « Inscrit » ci-dessous.</p>
+    </div>
+  );
+
+  const blocked = !!check.data && !check.data.feasible;
+  const refresh = () => { reload(); };
+  const pName = (pid: string) => participants.find((p) => p.id === pid)?.displayName ?? "?";
+  const households = Array.from(
+    participants.reduce((m, p) => (p.household ? m.set(p.household, [...(m.get(p.household) ?? []), p]) : m), new Map<string, typeof participants>())
+  );
+  const exclusions = data.exclusions ?? [];
+
+  const drawBody = (
+    <div className="space-y-3">
+      {blocked && check.data && (
+        <div className="space-y-2 rounded-2xl bg-rose-50 p-4 text-sm text-rose-950">
+          <p className="font-bold">Avec ces règles, le tirage est impossible.</p>
+          {check.data.reasons.map((t) => <p key={t}>{t}</p>)}
+          <p className="pt-1 font-semibold">
+            Deux solutions : {check.data.fix === "households" ? "retirer un foyer" : check.data.fix === "exclusions" ? "retirer une exclusion" : "retirer des foyers ou des exclusions"} dans « Règles du tirage » plus bas, ou laisser l&apos;app assouplir {check.data.fix === "households" ? "les foyers" : check.data.fix === "exclusions" ? "les exclusions" : "les règles"} juste pour ce tirage.
+          </p>
+        </div>
+      )}
+      {pending.length > 0 && (
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          {pending.length} personne{pending.length > 1 ? "s ne sont" : " n'est"} pas encore inscrite{pending.length > 1 ? "s" : ""}. Elles seront quand même dans le tirage et pourront voir leur nom en ouvrant leur lien personnel.
+        </p>
+      )}
+      {confirmDraw ? (
+        <>
+          <div className="velvet grain relative h-[240px] overflow-hidden rounded-[26px] py-2">
+            <OptionWheel
+              items={active.map((p) => p.displayName)}
+              defaultSelected={0}
+              loop
+              spin={spin}
+              smoothing={drawing ? 900 : 200}
+              side="left"
+              inset={40}
+              fontSize={2}
+              textColor="rgba(253,227,232,0.45)"
+              activeColor="#ffffff"
+              className="font-display"
+            />
+          </div>
+          <p className="text-xs text-stone-500">Une fois lancé, plus personne ne peut rejoindre. La roue est là pour le plaisir : elle ne montre aucun résultat.</p>
+          <div className="flex gap-2">
+            <Btn variant="secondary" disabled={drawing} onClick={() => setConfirmDraw(false)}>Annuler</Btn>
+            <ClickSpark className="flex-1" sparkColor={["#d9a441", "#ffe3a1", "#f7c5cf"]} shape="star" sparkCount={14} sparkRadius={50}>
+              <Btn block loading={drawing} onClick={() => doDraw(blocked)}>{blocked ? "Tirer en assouplissant les règles" : "Faire tourner et tirer"}</Btn>
+            </ClickSpark>
+          </div>
+        </>
+      ) : (
+        <Btn block onClick={() => setConfirmDraw(true)}>{blocked ? "Lancer en assouplissant les règles" : "Lancer le tirage"}</Btn>
+      )}
+    </div>
+  );
+
+  const prefsBody = me && (
+    <div className="space-y-2">
+      <TextArea
+        value={prefs ?? me.giftPreferences ?? ""}
+        onChange={(ev) => setPrefs(ev.target.value)}
+        placeholder="Décoration, livres, chocolat noir… pas de parfum !"
+      />
+      <div className="flex gap-2">
+        <Btn variant="secondary" disabled={prefs === null}
+          onClick={async () => { if (await apiCall(`/api/v2/events/${e.id}/me`, { method: "POST", body: { action: "preferences", giftPreferences: prefs } })) { toast({ title: "Envies enregistrées" }); setPrefs(null); reload(); } }}>
+          Enregistrer
+        </Btn>
+        <Link href="/wishlist" className="flex-1"><Btn block variant="ghost">Liste détaillée</Btn></Link>
+      </div>
+    </div>
+  );
+
+  const revealBody = (
+    <Link href={`/evenements/${e.id}/tirage`} className="block"><Btn block>Découvrir à qui j&apos;offre</Btn></Link>
+  );
+
+  type Step = { title: string; text?: string; state: "done" | "current" | "todo"; body?: React.ReactNode };
+  const joined = active.filter((p) => p.status === "JOINED").length;
+  const open = e.status === "OPEN";
+  const enough = active.length >= 3;
+  const steps: Step[] = isOrganizer
+    ? [
+        { title: "Créer le groupe", state: "done" },
+        {
+          title: "Inviter les participants",
+          text: `${joined} inscrit${joined > 1 ? "s" : ""}${pending.length ? `, ${pending.length} en attente` : ""}.${open && !enough ? ` Il en faut au moins 3.` : ""}`,
+          state: !open ? "done" : enough ? "done" : "current",
+          body: inviteBody,
+        },
+        {
+          title: "Lancer le tirage",
+          text: open ? (enough ? "Quand tout le monde est là, lance-le. Tu pourras toujours partager le lien avant." : undefined) : "Fait. Chacun a reçu son nom.",
+          state: !open ? "done" : enough ? "current" : "todo",
+          body: drawBody,
+        },
+        ...(me
+          ? [{ title: "Découvrir à qui tu offres", state: (open ? "todo" : "current") as Step["state"], text: "Ton nom n'apparaît que sur ton téléphone.", body: revealBody }]
+          : [{ title: "Chacun découvre son nom", state: (open ? "todo" : "done") as Step["state"], text: "Sur son propre téléphone." }]),
+      ]
+    : [
+        { title: "Rejoindre le groupe", state: "done" },
+        { title: "Noter tes envies", text: "Pour aider ton Secret Santa. Facultatif.", state: open ? (me?.giftPreferences ? "done" : "current") : "done", body: prefsBody },
+        { title: "Attendre le tirage", text: open ? `${e.organizerName} le lancera. Tu seras prévenu·e.` : "Fait !", state: open ? (me?.giftPreferences ? "current" : "todo") : "done" },
+        { title: "Découvrir à qui tu offres", state: open ? "todo" : "current", body: revealBody },
+      ];
+  if (isOrganizer && me && open) {
+    // L'organisateur qui joue peut aussi noter ses envies, sans en faire une étape bloquante.
+    steps.splice(2, 0, { title: "Noter tes envies", text: me.giftPreferences ? "C'est noté." : "Facultatif, mais ça aide ton Secret Santa.", state: me.giftPreferences ? "done" : enough ? "todo" : "current", body: prefsBody });
+  }
+
   return (
     <AppShell title={e.name} back="/evenements">
-      {router.query.created && e.status === "OPEN" && (
-        <Card className="mb-4 bg-emerald-50 ring-emerald-200">
-          <p className="font-bold">🎄 Ton Secret Santa est créé !</p>
-          <p className="text-sm text-stone-600">Partage le lien d'invitation, puis lance le tirage quand tout le monde est inscrit.</p>
-        </Card>
-      )}
-
       <Card className="space-y-2">
         <div className="flex items-center justify-between">
           <Badge className={st.cls}>{st.label}</Badge>
@@ -103,98 +246,85 @@ function EventPage() {
         {e.rules && <p className="rounded-2xl bg-santa-cream p-3 text-sm">📜 {e.rules}</p>}
       </Card>
 
-      {/* Tirage */}
-      {e.status !== "OPEN" && me && (
-        <Link href={`/evenements/${e.id}/tirage`} className="mt-4 block">
-          <Btn block>🎅 Voir mon Secret Santa</Btn>
-        </Link>
-      )}
-      {e.status === "OPEN" && !isOrganizer && (
-        <Card className="mt-4 text-center">
-          <p className="text-3xl">⏳</p>
-          <p className="font-bold">En attente du tirage</p>
-          <p className="text-sm text-stone-500">{active.length} participant(s) inscrit(s). Tu seras prévenu·e dès que le tirage sera fait.</p>
-        </Card>
-      )}
-      {e.status === "OPEN" && isOrganizer && (
-        <Card className="mt-4 space-y-3">
-          <p className="font-bold">Lancer le tirage</p>
-          <p className="text-sm text-stone-500">
-            {active.length} participant(s){pending.length ? `, dont ${pending.length} pas encore inscrit(s)` : ""}. Une fois lancé, plus personne ne peut rejoindre.
-            Même toi, tu ne verras que ta propre attribution.
-          </p>
-          {confirmDraw ? (
+      {/* Pas encore dans le tirage alors qu'on organise : on le dit clairement et on règle ça en 1 clic */}
+      {isOrganizer && !me && e.status === "OPEN" && (
+        <Card className="mt-4 space-y-3 !bg-amber-50/90">
+          {selfMatch ? (
             <>
-              <div className="velvet grain relative h-[240px] overflow-hidden rounded-[26px] py-2">
-                <OptionWheel
-                  items={active.map((p) => p.displayName)}
-                  defaultSelected={0}
-                  loop
-                  spin={spin}
-                  smoothing={drawing ? 900 : 200}
-                  side="left"
-                  inset={40}
-                  fontSize={2}
-                  textColor="rgba(253,227,232,0.45)"
-                  activeColor="#ffffff"
-                  className="font-display"
-                />
-              </div>
-              <p className="text-xs text-stone-500">La roue est là pour le plaisir : elle ne montre aucune attribution.</p>
-              <div className="flex gap-2">
-                <Btn variant="secondary" disabled={drawing} onClick={() => setConfirmDraw(false)}>Annuler</Btn>
-                <ClickSpark className="flex-1" sparkColor={["#d9a441", "#ffe3a1", "#f7c5cf"]} shape="star" sparkCount={14} sparkRadius={50}>
-                  <Btn block loading={drawing} onClick={doDraw}>Faire tourner et tirer</Btn>
-                </ClickSpark>
-              </div>
+              <p className="font-bold">« {selfMatch.displayName} » dans la liste, c&apos;est toi ?</p>
+              <p className="text-sm text-stone-600">Pour l&apos;instant ce nom n&apos;est relié à aucun compte, donc tu ne pourrais pas voir ton tirage.</p>
+              <Btn block onClick={() => joinSelf(selfMatch.claimToken ?? undefined)}>Oui, c&apos;est moi</Btn>
             </>
           ) : (
-            <Btn block disabled={active.length < 3} onClick={() => setConfirmDraw(true)}>🎲 Lancer le tirage</Btn>
+            <>
+              <p className="font-bold">Tu ne participes pas au tirage</p>
+              <p className="text-sm text-stone-600">Tu organises seulement. Si tu veux aussi offrir et recevoir un cadeau, rejoins le tirage.</p>
+              <Btn block onClick={() => joinSelf()}>Je participe aussi</Btn>
+            </>
           )}
-          {active.length < 3 && <p className="text-xs text-stone-500">Il faut au moins 3 participants.</p>}
         </Card>
       )}
 
-      {/* Invitation */}
-      {e.status === "OPEN" && (
-        <Card className="mt-4 space-y-3">
-          <p className="font-bold">Inviter des participants</p>
-          <div className="grid grid-cols-4 gap-2 text-xs font-semibold">
-            {[
-              { icon: Share2, label: "Partager", on: share },
-              { icon: MessageCircle, label: "WhatsApp", on: whatsapp },
-              { icon: Copy, label: "Copier", on: () => copy(inviteUrl) },
-              { icon: QrCode, label: "QR code", on: () => setShowQr(!showQr) },
-            ].map((a) => (
-              <button key={a.label} onClick={a.on} className="flex flex-col items-center gap-1 rounded-2xl bg-white/70 py-3 shadow-[inset_0_1px_0_#fff]">
-                <a.icon className="h-5 w-5 text-santa-red" />{a.label}
+      {/* Le guide : une seule chose à faire à la fois */}
+      <section className="mt-6">
+        <h2 className="font-display text-[30px] leading-none">{router.query.created && e.status === "OPEN" ? "C'est créé ! La suite :" : "Où on en est"}</h2>
+        <ol className="mt-4 space-y-3">
+          {steps.map((st, i) => (
+            <li key={st.title} className={`rounded-[24px] p-4 ${st.state === "current" ? "glass-light ring-2 ring-santa-red/70" : "bg-white/40"}`}>
+              <div className="flex items-start gap-3">
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${st.state === "done" ? "bg-santa-green text-white" : st.state === "current" ? "bg-santa-red text-white" : "bg-white text-stone-400"}`}>
+                  {st.state === "done" ? <Check className="h-4 w-4" /> : i + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className={`font-semibold ${st.state === "todo" ? "text-stone-400" : ""}`}>{st.title}</p>
+                  {st.text && st.state !== "todo" && <p className="mt-0.5 text-sm text-stone-600">{st.text}</p>}
+                </div>
+              </div>
+              {st.state === "current" && st.body && <div className="mt-4">{st.body}</div>}
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* Règles du tirage : visibles et modifiables, pour ne jamais rester bloqué */}
+      {isOrganizer && e.status === "OPEN" && (
+        <Card className="mt-6 space-y-3">
+          <p className="font-bold">Règles du tirage</p>
+          <p className="text-sm text-stone-500">Toujours : personne ne se tire soi-même, chacun offre et reçoit un seul cadeau.</p>
+          {households.map(([h, members]) => (
+            <div key={h} className="flex items-center gap-2 rounded-xl bg-white/70 px-3 py-2 text-sm">
+              <span className="min-w-0 flex-1">
+                <b>Foyer {h}</b> : {members.map((m) => m.displayName).join(", ")} ne se tirent pas entre eux.
+                {members.length * 2 > active.length && <span className="block text-rose-700">Trop grand : un foyer ne peut pas dépasser la moitié du groupe.</span>}
+              </span>
+              <button className="shrink-0 text-xs font-semibold text-santa-red"
+                onClick={async () => { for (const m of members) await apiCall(`/api/v2/events/${e.id}/participants`, { method: "PATCH", body: { participantId: m.id, household: "" } }); refresh(); }}>
+                Retirer
               </button>
-            ))}
-          </div>
-          {showQr && (
-            <div className="flex justify-center rounded-2xl bg-white p-4 ring-1 ring-stone-100">
-              <QRCode value={inviteUrl} size={180} />
             </div>
-          )}
-        </Card>
-      )}
-
-      {/* Mes préférences */}
-      {me && e.status === "OPEN" && (
-        <Card className="mt-4 space-y-2">
-          <p className="font-bold">Mes envies pour ce Secret Santa</p>
-          <TextArea
-            value={prefs ?? me.giftPreferences ?? ""}
-            onChange={(ev) => setPrefs(ev.target.value)}
-            placeholder="Décoration, livres, chocolat noir… pas de parfum !"
-          />
-          <div className="flex gap-2">
-            <Btn variant="secondary" disabled={prefs === null}
-              onClick={async () => { if (await apiCall(`/api/v2/events/${e.id}/me`, { method: "POST", body: { action: "preferences", giftPreferences: prefs } })) { toast({ title: "Envies enregistrées" }); setPrefs(null); reload(); } }}>
-              Enregistrer
+          ))}
+          {exclusions.map(([x, y]) => (
+            <div key={`${x}-${y}`} className="flex items-center gap-2 rounded-xl bg-white/70 px-3 py-2 text-sm">
+              <span className="min-w-0 flex-1">{pName(x)} et {pName(y)} ne se tirent pas.</span>
+              <button className="shrink-0 text-xs font-semibold text-santa-red"
+                onClick={async () => { if (await apiCall(`/api/v2/events/${e.id}/participants`, { method: "PATCH", body: { action: "exclusion", aId: x, bId: y, remove: true } })) refresh(); }}>
+                Retirer
+              </button>
+            </div>
+          ))}
+          <div className="flex items-center gap-2">
+            {[exA, exB].map((v, k) => (
+              <Select key={k} aria-label={k ? "Deuxième personne" : "Première personne"} value={v} onChange={(ev) => (k ? setExB : setExA)(ev.target.value)}>
+                <option value="">{k ? "et…" : "Empêcher…"}</option>
+                {active.map((p) => <option key={p.id} value={p.id}>{p.displayName}</option>)}
+              </Select>
+            ))}
+            <Btn variant="secondary" className="shrink-0 px-4" disabled={!exA || !exB || exA === exB} aria-label="Ajouter cette exclusion"
+              onClick={async () => { if (await apiCall(`/api/v2/events/${e.id}/participants`, { method: "PATCH", body: { action: "exclusion", aId: exA, bId: exB } })) { setExA(""); setExB(""); refresh(); } }}>
+              <Plus className="h-5 w-5" />
             </Btn>
-            <Link href="/wishlist" className="flex-1"><Btn block variant="ghost">Ma wishlist détaillée</Btn></Link>
           </div>
+          <p className="text-xs text-stone-500">Par exemple un couple. L&apos;app te prévient tout de suite si une règle rend le tirage impossible.</p>
         </Card>
       )}
 
@@ -234,9 +364,9 @@ function EventPage() {
                 </div>
                 <Badge className={P_STATUS[p.status]?.cls}>{P_STATUS[p.status]?.label}</Badge>
                 {isOrganizer && p.claimToken && (
-                  <button aria-label="Copier son lien personnel" title="Copier son lien personnel" className="p-1 text-stone-400"
-                    onClick={() => copy(`${inviteUrl}?p=${p.claimToken}`, `Lien personnel de ${p.displayName} copié`)}>
-                    <Link2 className="h-4 w-4" />
+                  <button aria-label={`Copier le lien personnel de ${p.displayName}`} className="flex items-center gap-1 rounded-full bg-white/80 px-2.5 py-1 text-xs font-semibold text-santa-red"
+                    onClick={() => copy(`${inviteUrl}?p=${p.claimToken}`, `Lien de ${p.displayName} copié, envoie-le-lui`)}>
+                    <Link2 className="h-3.5 w-3.5" />Son lien
                   </button>
                 )}
                 {isOrganizer && e.status === "OPEN" && !p.isMe && (
@@ -250,15 +380,15 @@ function EventPage() {
         }}
       />
       {isOrganizer && participants.some((p) => p.claimToken) && (
-        <p className="mt-2 text-xs text-stone-500">🔗 Envoie son lien personnel à chaque personne ajoutée sans compte : elle pourra rattacher son tirage en toute sécurité.</p>
+        <p className="mt-2 text-xs text-stone-500">Les personnes « pas encore inscrites » ont été ajoutées par leur prénom. Envoie à chacune son lien (bouton « Son lien ») : en l&apos;ouvrant, elle récupère sa place et son tirage.</p>
       )}
 
       {isOrganizer && e.status === "OPEN" && (
         <Card className="mt-4 space-y-3">
-          <p className="font-bold">Ajouter quelqu'un</p>
+          <p className="font-bold">Ajouter quelqu'un par son prénom</p>
+          <p className="text-xs text-stone-500">Pratique pour ceux qui n'ont pas le lien. Pour toi, inutile : utilise le bouton en haut.</p>
           <Field label="Prénom"><Input value={add.name} onChange={(ev) => setAdd({ ...add, name: ev.target.value })} /></Field>
           <Input type="email" placeholder="E-mail (facultatif)" value={add.email} onChange={(ev) => setAdd({ ...add, email: ev.target.value })} />
-          <Input placeholder="Foyer (facultatif)" value={add.household} onChange={(ev) => setAdd({ ...add, household: ev.target.value })} />
           <Btn block variant="green" disabled={!add.name.trim()}
             onClick={async () => { if (await apiCall(`/api/v2/events/${e.id}/participants`, { method: "POST", body: add })) { setAdd({ name: "", email: "", household: "" }); reload(); } }}>
             <UserPlus className="h-5 w-5" />Ajouter
