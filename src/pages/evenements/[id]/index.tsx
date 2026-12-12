@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { useRouter } from "next/router";
 import Link from "next/link";
+import { AnimatePresence, useReducedMotion } from "framer-motion";
 import QRCode from "react-qr-code";
 import { Check, Plus, Share2, Copy, Link2, Trash2, Send, UserPlus, MessageCircle, QrCode, Calendar, MapPin, Wallet } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
 import { Avatar, Badge, Btn, Card, Field, Input, Select, Spinner, TextArea, apiCall, useApi } from "@/components/pwa/ui";
 import { toast } from "@/hooks/use-toast";
-import OptionWheel from "@/components/bits/OptionWheel";
 import AnimatedList from "@/components/bits/AnimatedList";
 import ClickSpark from "@/components/bits/ClickSpark";
+import { DrawCelebration } from "@/components/pwa/DrawCelebration";
+import { Velvet } from "@/components/pwa/Velvet";
 import { EVENT_STATUS, formatBudget, formatDate, countdownLabel } from "@/lib/secret-santa/format";
 
 interface Detail {
@@ -35,12 +37,13 @@ const P_STATUS: Record<string, { label: string; cls: string }> = {
 
 function EventPage() {
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
   const id = router.query.id as string | undefined;
   const { data, loading, reload } = useApi<Detail>(id ? `/api/v2/events/${id}` : null);
   const [showQr, setShowQr] = useState(false);
   const [drawing, setDrawing] = useState(false);
   const [confirmDraw, setConfirmDraw] = useState(false);
-  const [spin, setSpin] = useState(0);
+  const [drawPhase, setDrawPhase] = useState<"drawing" | "done" | null>(null);
   const [add, setAdd] = useState({ name: "", email: "", household: "" });
   const [prefs, setPrefs] = useState<string | null>(null);
   const myself = useApi<{ displayName: string }>("/api/v2/me");
@@ -81,18 +84,18 @@ function EventPage() {
 
   const doDraw = async (relax = false) => {
     setDrawing(true);
-    setSpin((n) => n + 1);
-    // La roue tourne pendant que le serveur fait le vrai tirage (elle ne révèle rien).
+    setDrawPhase("drawing");
     const [r] = await Promise.all([
       apiCall<{ count: number }>(`/api/v2/events/${e.id}/draw`, { method: "POST", body: { relax } }),
-      new Promise((res) => setTimeout(res, 2600)),
+      new Promise((res) => setTimeout(res, reduceMotion ? 700 : 4200)),
     ]);
     setDrawing(false);
     setConfirmDraw(false);
     if (r) {
       toast({ title: "🎉 Tirage effectué !", description: `${r.count} participants ont reçu leur Secret Santa.` });
-      reload();
-    }
+      await reload();
+      setDrawPhase("done");
+    } else setDrawPhase(null);
   };
 
   const inviteBody = (
@@ -144,31 +147,24 @@ function EventPage() {
       )}
       {confirmDraw ? (
         <>
-          <div className="velvet grain relative h-[240px] overflow-hidden rounded-[26px] py-2">
-            <OptionWheel
-              items={active.map((p) => p.displayName)}
-              defaultSelected={0}
-              loop
-              spin={spin}
-              smoothing={drawing ? 900 : 200}
-              side="left"
-              inset={40}
-              fontSize={2}
-              textColor="rgba(253,227,232,0.45)"
-              activeColor="#ffffff"
-              className="font-display"
-            />
+          <div className="velvet grain relative flex min-h-44 items-center gap-4 overflow-hidden rounded-[26px] p-5 text-white">
+            <Velvet name="enveloppe" width={84} shadow={false} className="relative z-10 shrink-0" />
+            <div className="relative z-10">
+              <p className="font-display text-2xl leading-tight">Les petits papiers sont prêts.</p>
+              <p className="mt-1 text-sm text-white/75">Une surprise privée attend chacune des {active.length} personnes.</p>
+            </div>
+            <div aria-hidden className="absolute -bottom-16 -right-10 h-40 w-40 rounded-full bg-santa-gold/20 blur-3xl" />
           </div>
-          <p className="text-xs text-stone-500">Une fois lancé, plus personne ne peut rejoindre. La roue est là pour le plaisir : elle ne montre aucun résultat.</p>
+          <p className="text-xs text-stone-500">Une fois lancé, plus personne ne peut rejoindre. L&apos;animation célèbre le tirage sans révéler les attributions.</p>
           <div className="flex gap-2">
             <Btn variant="secondary" disabled={drawing} onClick={() => setConfirmDraw(false)}>Annuler</Btn>
             <ClickSpark className="flex-1" sparkColor={["#d9a441", "#ffe3a1", "#f7c5cf"]} shape="star" sparkCount={14} sparkRadius={50}>
-              <Btn block loading={drawing} onClick={() => doDraw(blocked)}>{blocked ? "Tirer en assouplissant les règles" : "Faire tourner et tirer"}</Btn>
+              <Btn block loading={drawing} onClick={() => doDraw(blocked)}>{blocked ? "Lancer en assouplissant les règles" : "Lancer le tirage au sort"}</Btn>
             </ClickSpark>
           </div>
         </>
       ) : (
-        <Btn block onClick={() => setConfirmDraw(true)}>{blocked ? "Lancer en assouplissant les règles" : "Lancer le tirage"}</Btn>
+        <Btn block onClick={() => setConfirmDraw(true)}>{blocked ? "Lancer en assouplissant les règles" : "Lancer le tirage au sort"}</Btn>
       )}
     </div>
   );
@@ -409,6 +405,9 @@ function EventPage() {
           </Btn>
         </div>
       )}
+      <AnimatePresence>
+        {drawPhase && <DrawCelebration eventName={e.name} participantCount={active.length} done={drawPhase === "done"} onContinue={() => setDrawPhase(null)} />}
+      </AnimatePresence>
     </AppShell>
   );
 }

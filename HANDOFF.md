@@ -5,7 +5,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 
 ## Décisions prises
 - **Objectif** : MVP utilisable pour **Noël 2026** (échange le 25/12). Tout ce qui n'est pas indispensable passe après.
-- **Stack conservé** : Next 14 (pages router), Prisma + Postgres Supabase, NextAuth, Tailwind, framer-motion. E-mails via **SMTP Gmail** (nodemailer, gratuit, sans nom de domaine).
+- **Stack conservé** : Next.js 16 (Pages Router), Prisma + PostgreSQL Supabase, NextAuth, Tailwind, framer-motion. E-mails via **SMTP Gmail** (nodemailer, gratuit, sans nom de domaine).
 - **App gratuite**. Plus de paywall Stripe dans la nouvelle app. Modèle économique futur : **affiliation** (écran 13 « Inspiration cadeaux »).
 - **Ancienne app supprimée** (12/12) : pages `/dashboard`, `/group`, `/admin`, API legacy, Stripe, three.js, SendGrid, app router `src/app`, modèles `Gift`/`Recipient`/`SecretSantaGroup`/`AppManager` et champs Stripe de `User` (migration `20261212150000_remove_legacy`). Il ne reste que la PWA.
 - **Interface en français**, mobile d'abord, navigation en 3 onglets : Accueil (`/accueil`), Mes Secret Santa (`/evenements`), Profil (`/profil`).
@@ -35,13 +35,14 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - Rouge velours = couleur signature (`.velvet`), vert sapin = respiration (`.velvet-green`), grain tissu (`.grain`), verre dépoli pour l'UI (`.glass` sur fond rouge, `.glass-light` sur fond crème) : `src/styles/globals.css`.
 - Typo : Bodoni Moda (titres éditoriaux, gros chiffres `J-13`, classe `font-display`) + Manrope (texte), via `next/font` dans `_app.tsx`.
 - Tokens Tailwind `santa.*` (`red #b3121f`, `dark`, `cream #f6efe7`, `green`, `pine`, `pink #f4b6c2`, `gold`, `ink`).
-- Composants : `Display` (sur-titre + titre Bodoni), `VelvetHero`, boutons `primary/cream/glass/green` dans `ui.tsx` ; illustrations velours SVG `GiftBox` (couvercle qui s'ouvre), `Bauble`, `Ribbon`, `Sparkles`, `CATEGORY_ART` dans `Illustrations.tsx`.
+- Composants : `Display` (sur-titre + titre Bodoni), `VelvetHero`, boutons `primary/cream/glass/green` dans `ui.tsx` ; paillettes `Sparkles` et visuels de catégories `CATEGORY_ART` dans `Illustrations.tsx`. Les illustrations principales viennent des objets 3D velours dans `public/noel/`.
 - Animations : transitions de page (AnimatePresence dans `_app`), onglet actif « pilule » animé, cadeau qui tremble puis s'ouvre, boules qui tombent à la révélation, ruban qui se dessine.
-- **Composants React Bits** (`src/components/bits/`, copiés depuis DavidHDev/react-bits variante ts-tailwind, licence MIT + Commons Clause, en-tête de crédit dans chaque fichier ; adaptés : `motion/react` → `framer-motion`, syntaxe Tailwind v4 → v3) : `FlipCard`, `Shuffle`, `TearTicket`, `ClickSpark`, `Aurora`, `OptionWheel` (prop `spin` ajoutée pour lancer la roue), `AnimatedList`, `Folder`.
+- **Composants React Bits** (`src/components/bits/`, copiés depuis DavidHDev/react-bits variante ts-tailwind, licence MIT + Commons Clause, en-tête de crédit dans chaque fichier ; adaptés : `motion/react` → `framer-motion`, syntaxe Tailwind v4 → v3) : `FlipCard`, `Shuffle`, `TearTicket`, `ClickSpark`, `Aurora`, `AnimatedList`, `Folder`. L’ancienne roulette `OptionWheel` a été supprimée.
   - Landing : étiquette cadeau qui se retourne (FlipCard + Shuffle d'un prénom fictif + ClickSpark), liste animée de participants fictifs, pochette d'envies (Folder).
-  - Tirage organisateur (`/evenements/[id]`) : roue OptionWheel décorative (ne montre aucune attribution) + bouton ClickSpark ; participants en AnimatedList.
-  - Révélation (`/evenements/[id]/tirage`) : fond Aurora rouge/or/vert, ticket à détacher (TearTicket, ou lien « Révéler sans déchirer »), puis étiquette FlipCard (recto prénom en Shuffle, verso budget + envies) avec gerbe ClickSpark ; envies du destinataire en Folder vert.
-  - Wishlist : pochette Folder « Mes envies ».
+  - Tirage organisateur (`/evenements/[id]`) : animation plein écran de Noël pendant le calcul côté serveur ; elle ne révèle aucune attribution. Participants en AnimatedList.
+  - Révélation (`/evenements/[id]/tirage`) : ticket à ouvrir (TearTicket), étiquette FlipCard enrichie, puis envies détaillées et réservables du destinataire en Folder vert.
+  - Wishlist : pochette Folder « Mes envies » avec titre, catégorie et prix ; chaque objet ouvre une fiche avec description, prix, lien, photo et réservation si nécessaire.
+  - Accueil : envies du destinataire déjà révélé d’abord, puis les envies personnelles ; chaque objet ouvre la même fiche détaillée.
 - `GiftTag.tsx` : `TagPaper` (étiquette papier), `TagString`, `WaxSeal`.
 - Règles design suivies (skills `impeccable` de pbakaus et `frontend-design` d'Anthropic) : pas de sur-titres en capitales, pas de « → » dans les boutons, pas de grilles de cartes à icônes identiques, une seule animation orchestrée par écran, démos marquées « Exemple ».
 - **Objets velours 3D** (assets de Mathis, 12/12) : `public/noel/*.webp` (16 objets détourés, WebP q94 à résolution native ~300-450 px), composant `Velvet` (`src/components/pwa/Velvet.tsx`, `<Velvet name="cadeau" width={140} />`). Utilisés sur la landing, la connexion, l'accueil, l'invitation, le tirage, les cartes d'événement et les états vides (`<Empty art="sapin" />`). Pour rester nets sur Retina, ne pas dépasser la moitié de la largeur source ; pour de plus grands formats, il faut des sources en 1024-2048 px.

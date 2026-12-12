@@ -6,6 +6,12 @@ import { cn } from "@/lib/utils";
  * motif signature : landing, révélation du tirage, étapes.
  */
 const TAG_CLIP = "polygon(22% 0, 78% 0, 100% 16%, 100% 100%, 0 100%, 0 16%)";
+const TAG_TONES = {
+  pink: { paper: "bg-gradient-to-br from-[#fff1f2] via-[#f7d8dc] to-[#e9b7c1]", ink: "text-santa-dark" },
+  cream: { paper: "bg-gradient-to-br from-[#fffaf3] via-[#f8eee3] to-[#ead9c8]", ink: "text-santa-dark" },
+  red: { paper: "bg-gradient-to-br from-[#d42c3e] via-[#b3121f] to-[#7a0a14]", ink: "text-white" },
+  green: { paper: "bg-gradient-to-br from-[#2f8751] via-[#1d6b3c] to-[#0b3a1f]", ink: "text-white" },
+};
 
 export function TagPaper({
   className,
@@ -16,28 +22,22 @@ export function TagPaper({
   children?: React.ReactNode;
   tone?: "pink" | "cream" | "red" | "green";
 }) {
-  const bg = {
-    pink: "bg-[#f7c5cf] text-santa-dark",
-    cream: "bg-[#fbeee6] text-santa-dark",
-    red: "bg-[#c4162a] text-[#fde3e8]",
-    green: "bg-[#1d6b3c] text-[#e4f5e9]",
-  }[tone];
   return (
-    <div className={cn("h-full w-full [filter:drop-shadow(0_18px_22px_rgba(60,0,8,0.35))]", className)}>
-      <div className={cn("relative flex h-full w-full flex-col items-center", bg)} style={{ clipPath: TAG_CLIP }}>
-        {/* grain papier */}
+    <div className={cn("relative h-full w-full [filter:drop-shadow(0_24px_30px_rgba(40,0,6,0.4))]", className)}>
+      <div className="absolute inset-0 bg-[#d9a441]" style={{ clipPath: TAG_CLIP }} />
+      <div className={cn("absolute inset-[2px]", TAG_TONES[tone].paper)} style={{ clipPath: TAG_CLIP }}>
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-[0.22] mix-blend-multiply"
+          className="pointer-events-none absolute inset-0 opacity-[0.15] mix-blend-multiply"
           style={{
             backgroundImage:
               "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='p'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3'/><feColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.1 0 0 0 0 0.12 0 0 0 0.5 0'/></filter><rect width='100%' height='100%' filter='url(%23p)'/></svg>\")",
           }}
         />
-        {/* œillet */}
-        <span aria-hidden className="relative mt-[7%] h-4 w-4 rounded-full bg-[#7a0a14]/80 ring-[3px] ring-[#d9a441] shadow-[inset_0_2px_3px_rgba(0,0,0,0.5)]" />
-        <div className="relative flex w-full flex-1 flex-col items-center justify-center px-5 text-center">{children}</div>
       </div>
+      <span aria-hidden className="absolute left-1/2 top-[5.5%] z-10 h-9 w-9 -translate-x-1/2 rounded-full border-[5px] border-[#d9a441] bg-[#7a0a14] shadow-[inset_0_2px_4px_rgba(0,0,0,0.5),0_2px_4px_rgba(80,30,10,0.2)]" />
+      <span aria-hidden className="absolute left-1/2 top-[calc(5.5%+14px)] z-10 h-5 w-5 -translate-x-1/2 rounded-full bg-[#240609] shadow-[inset_0_2px_3px_rgba(0,0,0,0.8)]" />
+      <div className={cn("relative flex h-full w-full flex-col items-center px-5 pb-7 pt-[23%] text-center", TAG_TONES[tone].ink)}>{children}</div>
     </div>
   );
 }
