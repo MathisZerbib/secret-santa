@@ -138,3 +138,109 @@ body {
   .pwa-root * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 ::selection { background: #f7c5cf; color: #7a0a14; }
+
+/* Tirage : les papiers convergent vers le cadeau, puis le sceau confirme le résultat. */
+.draw-celebration {
+  isolation: isolate;
+  background-color: #3a0710;
+  background-image:
+    radial-gradient(75% 62% at 50% 46%, rgba(201, 28, 48, 0.34), transparent 76%),
+    radial-gradient(70% 52% at 50% 100%, rgba(12, 64, 37, 0.42), transparent 74%),
+    linear-gradient(155deg, #650b17 0%, #39060e 58%, #21050a 100%);
+}
+.draw-celebration__scene { z-index: -1; }
+.draw-celebration__spotlight {
+  position: absolute;
+  left: 50%;
+  top: 53%;
+  width: min(94vw, 880px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 227, 161, 0.16) 0%, rgba(196, 22, 42, 0.09) 37%, transparent 70%);
+  transform: translate3d(-50%, -50%, 0);
+}
+.draw-celebration__flake {
+  opacity: 0;
+  box-shadow: 0 0 10px rgba(255, 240, 218, 0.72);
+  animation: draw-snowfall var(--snow-duration, 6s) linear var(--snow-delay, 0s) infinite;
+}
+.draw-celebration__stage { height: clamp(14.5rem, 42vh, 23rem); }
+.draw-celebration__orbit {
+  overflow: visible;
+  animation: draw-orbit 42s linear infinite;
+}
+.draw-celebration__token {
+  transform: translate3d(var(--token-x), var(--token-y), 0) rotate(var(--token-rotate));
+  animation: draw-token-drift 4.8s cubic-bezier(0.77, 0, 0.175, 1) var(--token-delay) infinite;
+  backface-visibility: hidden;
+}
+.draw-celebration__burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(76vw, 330px);
+  aspect-ratio: 1;
+  border: 1px solid rgba(255, 227, 161, 0.65);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 227, 161, 0.25), rgba(255, 227, 161, 0.04) 48%, transparent 72%);
+  opacity: 0;
+  transform: translate3d(-50%, -50%, 0) scale(0.62);
+}
+.draw-celebration__seal { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.72); }
+.draw-celebration--done .draw-celebration__orbit { animation-play-state: paused; }
+.draw-celebration--done .draw-celebration__token {
+  animation-name: draw-token-gather;
+  animation-duration: 920ms;
+  animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  animation-fill-mode: both;
+}
+.draw-celebration--done .draw-celebration__burst { animation: draw-burst 900ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.draw-celebration--done .draw-celebration__seal { animation: draw-seal-arrive 650ms cubic-bezier(0.23, 1, 0.32, 1) 180ms both; }
+
+@keyframes draw-snowfall {
+  0% { opacity: 0; transform: translate3d(0, -16vh, 0); }
+  20% { opacity: 0.8; }
+  100% { opacity: 0; transform: translate3d(var(--snow-drift), 24vh, 0); }
+}
+@keyframes draw-orbit { to { transform: rotate(360deg); } }
+@keyframes draw-token-drift {
+  0%, 100% { transform: translate3d(var(--token-x), var(--token-y), 0) rotate(var(--token-rotate)); }
+  50% { transform: translate3d(calc(var(--token-x) + var(--token-float-x)), calc(var(--token-y) + var(--token-float-y)), 0) rotate(calc(var(--token-rotate) + 8deg)); }
+}
+@keyframes draw-token-gather {
+  0% { opacity: 1; transform: translate3d(var(--token-x), var(--token-y), 0) rotate(var(--token-rotate)) scale(1); }
+  65% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0) scale(1.12); }
+  100% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0) scale(0.04); }
+}
+@keyframes draw-burst {
+  0% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.62); }
+  42% { opacity: 1; }
+  100% { opacity: 0.3; transform: translate3d(-50%, -50%, 0) scale(1.16); }
+}
+@keyframes draw-seal-arrive {
+  0% { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.72); }
+  76% { opacity: 1; transform: translate3d(0, -3px, 0) scale(1.1); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.draw-celebration--reduced .draw-celebration__flake,
+.draw-celebration--reduced .draw-celebration__orbit,
+.draw-celebration--reduced .draw-celebration__token,
+.draw-celebration--reduced .draw-celebration__burst,
+.draw-celebration--reduced .draw-celebration__seal {
+  animation: none !important;
+}
+.draw-celebration--reduced .draw-celebration__flake { opacity: 0.35; }
+.draw-celebration--reduced .draw-celebration__burst { opacity: 0; }
+.draw-celebration--reduced .draw-celebration__seal { opacity: 0; }
+.draw-celebration--reduced.draw-celebration--done .draw-celebration__seal { opacity: 1; transform: none; }
+
+@media (max-height: 700px) {
+  .draw-celebration__stage { height: 12.5rem; margin-block: 0.5rem; }
+  .draw-celebration__present { width: 10rem; height: 10rem; }
+  .draw-celebration__gift-image { width: 10rem !important; }
+  .draw-celebration__tokens { transform: scale(0.74); }
+  .draw-celebration__seal { width: 3rem; height: 3rem; }
+  .draw-celebration__title { margin-top: 0.5rem; }
+  .draw-celebration__description { margin-top: 0.75rem; }
+}
