@@ -6,7 +6,8 @@ import { signIn, useSession } from "next-auth/react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowLeft, Mail } from "lucide-react";
 import { Btn, Input, Spinner } from "@/components/pwa/ui";
-import { GiftBox, Bauble, Sparkles } from "@/components/pwa/Illustrations";
+import { Sparkles } from "@/components/pwa/Illustrations";
+import { Velvet } from "@/components/pwa/Velvet";
 
 const ERRORS: Record<string, string> = {
   OAuthAccountNotLinked: "Cet e-mail est déjà associé à une autre méthode de connexion. Utilise celle d'origine.",
@@ -73,10 +74,11 @@ export default function Connexion() {
             transition={{ type: "spring", stiffness: 110, damping: 12, delay: 0.25 }}
           >
             <motion.div animate={{ y: [0, -10, 0], rotate: [-3, 3, -3] }} transition={{ repeat: Infinity, duration: 4.5 }}>
-              <GiftBox size={240} tone="green" ribbon="#f4b6c2" />
+              <Velvet name="cadeau" width={220} priority />
             </motion.div>
           </motion.div>
-          <Bauble tone="pink" size={60} className="absolute right-64 -top-4" animate={{ y: [0, 8, 0] }} transition={{ repeat: Infinity, duration: 3.4 }} />
+          <Velvet name="boule" width={80} priority className="absolute right-64 -top-8" animate={{ y: [0, 8, 0] }} transition={{ repeat: Infinity, duration: 3.4 }} />
+          <Velvet name="houx" width={110} priority className="absolute right-[300px] bottom-2 -rotate-12" />
         </div>
       </aside>
 

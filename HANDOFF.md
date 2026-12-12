@@ -44,7 +44,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
   - Wishlist : pochette Folder « Mes envies ».
 - `GiftTag.tsx` : `TagPaper` (étiquette papier), `TagString`, `WaxSeal`.
 - Règles design suivies (skills `impeccable` de pbakaus et `frontend-design` d'Anthropic) : pas de sur-titres en capitales, pas de « → » dans les boutons, pas de grilles de cartes à icônes identiques, une seule animation orchestrée par écran, démos marquées « Exemple ».
-- **À faire** : remplacer les SVG par de vrais rendus 3D velours (PNG transparents) en gardant les mêmes noms de composants. Une première image a été générée (cadeau velours rouge) dans le flow ElevenLabs de Mathis.
+- **Objets velours 3D** (assets de Mathis, 12/12) : `public/noel/*.webp` (16 objets détourés, WebP q94 à résolution native ~300-450 px), composant `Velvet` (`src/components/pwa/Velvet.tsx`, `<Velvet name="cadeau" width={140} />`). Utilisés sur la landing, la connexion, l'accueil, l'invitation, le tirage, les cartes d'événement et les états vides (`<Empty art="sapin" />`). Pour rester nets sur Retina, ne pas dépasser la moitié de la largeur source ; pour de plus grands formats, il faut des sources en 1024-2048 px.
 
 ## Reste à faire (ordre conseillé pour Noël)
 1. **Tester** le parcours complet sur un vrai téléphone (créer → inviter → rejoindre → tirage → révélation). Côté serveur, Google est vérifié (`/api/auth/providers` OK, `NEXTAUTH_URL` ajoutée en prod le 12/12). Vérifier que l'URI de redirection Google `https://secret-santa-wishlist.vercel.app/api/auth/callback/google` est autorisée dans la console Google.

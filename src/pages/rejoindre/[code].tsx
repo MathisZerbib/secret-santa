@@ -4,7 +4,8 @@ import { signIn, useSession } from "next-auth/react";
 import AppShell from "@/components/pwa/AppShell";
 import { motion } from "framer-motion";
 import { Btn, Card, Empty, Field, Spinner, TextArea, VelvetHero, apiCall, useApi } from "@/components/pwa/ui";
-import { GiftBox, Sparkles } from "@/components/pwa/Illustrations";
+import { Sparkles } from "@/components/pwa/Illustrations";
+import { Velvet } from "@/components/pwa/Velvet";
 import { formatBudget, formatDate } from "@/lib/secret-santa/format";
 
 interface Invite {
@@ -24,7 +25,7 @@ function Rejoindre() {
   const [joining, setJoining] = useState(false);
 
   if (loading || status === "loading") return <AppShell publicPage hideTabs><Spinner /></AppShell>;
-  if (!data) return <AppShell publicPage hideTabs><Empty emoji="🔍" title="Invitation introuvable" text="Le lien est peut-être incomplet ou expiré." /></AppShell>;
+  if (!data) return <AppShell publicPage hideTabs><Empty art="galet-flocon" title="Invitation introuvable" text="Le lien est peut-être incomplet ou expiré." /></AppShell>;
 
   const join = async () => {
     setJoining(true);
@@ -38,7 +39,7 @@ function Rejoindre() {
       <VelvetHero className="-mx-4 -mt-2 rounded-b-[40px] px-6 pb-10 pt-[calc(2rem+env(safe-area-inset-top))] text-center">
         <Sparkles count={8} />
         <motion.div className="relative flex justify-center" initial={{ y: -20, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
-          <GiftBox size={120} tone="green" ribbon="#f4b6c2" />
+          <Velvet name="enveloppe" width={130} priority />
         </motion.div>
         <p className="relative mt-4 text-[13px] text-white/80">( {data.organizerName} t'invite{data.invitedAs ? `, ${data.invitedAs},` : ""} )</p>
         <h1 className="font-display relative mt-2 text-[46px] leading-[0.95]">{data.name}</h1>
