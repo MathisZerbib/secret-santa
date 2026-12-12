@@ -79,7 +79,7 @@ export async function runDraw(eventId: string) {
     });
     if (updated.count !== 1) throw new HttpError(409, "Le tirage a déjà été effectué.");
     await tx.assignment.createMany({
-      data: [...result].map(([giverId, receiverId]) => ({ eventId, giverId, receiverId })),
+      data: Array.from(result).map(([giverId, receiverId]) => ({ eventId, giverId, receiverId })),
     });
   });
 

@@ -65,7 +65,7 @@ export function drawAssignments(
 
   // Candidats possibles par donneur ; on traite d'abord les plus contraints.
   const candidates = new Map(ids.map((g) => [g, ids.filter((r) => allowed(g, r))]));
-  for (const [g, c] of candidates) {
+  for (const [g, c] of Array.from(candidates)) {
     if (c.length === 0) throw new DrawImpossibleError(`Aucun destinataire possible pour ${g}.`);
   }
   const givers = shuffle(ids, rand).sort(

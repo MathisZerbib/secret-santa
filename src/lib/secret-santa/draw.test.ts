@@ -6,9 +6,9 @@ const people = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`
 
 function check(map: Map<string, string>, ids: string[]) {
   assert.equal(map.size, ids.length);
-  assert.deepEqual([...map.keys()].sort(), [...ids].sort());
-  assert.deepEqual([...map.values()].sort(), [...ids].sort());
-  for (const [g, r] of map) assert.notEqual(g, r);
+  assert.deepEqual(Array.from(map.keys()).sort(), [...ids].sort());
+  assert.deepEqual(Array.from(map.values()).sort(), [...ids].sort());
+  for (const [g, r] of Array.from(map)) assert.notEqual(g, r);
 }
 
 test("chacun offre et reçoit exactement une fois, sans auto-attribution", () => {
