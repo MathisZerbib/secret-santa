@@ -59,6 +59,11 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - Les e-mails ne contiennent jamais le nom tiré.
 - Participants ajoutés à la main sans compte : ils rattachent leur compte via un lien personnel `/rejoindre/<inviteCode>?p=<claimToken>` (ou e-mail identique). Sans ça, on ne peut pas « réclamer » un nom (sinon on verrait son tirage).
 
+## Base de données
+- L'ancien projet Supabase (2024) n'existe plus. Nouveau projet Supabase **`secret-santa`** (ref `sunxjteeqfgoacvfppxe`, eu-west-3, org Vercel de Mathis), créé le 12/12/2026.
+- Connexion Prisma via le **session pooler** avec un rôle dédié `prisma` (recommandation Supabase), stockée dans `SUPABASE_URL` sur Vercel (toutes cibles).
+- Les migrations sont appliquées au build (`prisma migrate deploy` dans `yarn build`) : attention, les previews de PR migrent aussi cette base (une seule base pour tout).
+
 ## Variables d'environnement
 `SUPABASE_URL` (Postgres), `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID/SECRET`, `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL`, `SENDGRID_FROM_NAME`, `NEXT_PUBLIC_APP_URL`. Optionnel : `APPLE_ID`, `APPLE_SECRET` (connexion Apple activée seulement si présents).
 
