@@ -1,4 +1,4 @@
-import { api, requireUser, prisma, str, date, displayName } from "@/lib/secret-santa/server";
+import { api, requireUser, prisma, str, date, displayName, HttpError } from "@/lib/secret-santa/server";
 
 export default api({
   GET: async (req, res) => {
@@ -19,11 +19,20 @@ export default api({
   PATCH: async (req, res) => {
     const u = await requireUser(req, res);
     const b = req.body ?? {};
+    let avatar: string | null | undefined;
+    if (b.avatar !== undefined) {
+      if (b.avatar === null) avatar = null;
+      else if (typeof b.avatar !== "string") throw new HttpError(400, "Cette photo n'est pas valide.");
+      else if (/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(b.avatar) && b.avatar.length <= 80_000) avatar = b.avatar;
+      else if (/^https?:\/\/[\S]{1,1990}$/.test(b.avatar)) avatar = b.avatar;
+      else if (Array.from(b.avatar).length <= 16 && !/[\u0000-\u001f]/.test(b.avatar) && !b.avatar.includes(":")) avatar = b.avatar;
+      else throw new HttpError(400, "La photo doit être une image WebP ou le fichier est trop volumineux.");
+    }
     await prisma.user.update({
       where: { id: u.id },
       data: {
         ...(b.nickname !== undefined && { nickname: str(b.nickname, 60) }),
-        ...(b.avatar !== undefined && { avatar: str(b.avatar, 500) }),
+        ...(b.avatar !== undefined && { avatar }),
         ...(b.birthDate !== undefined && { birthDate: date(b.birthDate) }),
         ...(typeof b.notifyEmail === "boolean" && { notifyEmail: b.notifyEmail }),
         ...(typeof b.notifyPush === "boolean" && { notifyPush: b.notifyPush }),

@@ -73,7 +73,7 @@ export function Btn({ variant = "primary", block, loading, className, children, 
 
 export function Card({ className, children, glass, ...rest }: React.HTMLAttributes<HTMLDivElement> & { glass?: boolean }) {
   return (
-    <div {...rest} className={cn("rounded-[28px] p-5", glass ? "glass text-white" : "glass-light", className)}>
+    <div {...rest} className={cn("rounded-[24px] p-5", glass ? "glass text-white" : "glass-light", className)}>
       {children}
     </div>
   );
@@ -133,7 +133,7 @@ export function Spinner() {
 }
 
 export function Avatar({ name, src, size = 40 }: { name: string; src?: string | null; size?: number }) {
-  if (src && /^https?:\/\//.test(src))
+  if (src && (/^https?:\/\//.test(src) || /^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(src)))
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={src} alt="" width={size} height={size} className="rounded-full object-cover" style={{ width: size, height: size }} />;
   const emoji = src && !/^https?:/.test(src) ? src : null;

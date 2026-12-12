@@ -124,6 +124,7 @@ model Event {
   previousEditionId    String?
   previousEdition      Event?        @relation("EventEditions", fields: [previousEditionId], references: [id], onDelete: SetNull)
   nextEditions         Event[]       @relation("EventEditions")
+  lastAnnouncementAt  DateTime?
   participants         Participant[]
   exclusions           Exclusion[]
   assignments          Assignment[]
