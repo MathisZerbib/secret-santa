@@ -1,5 +1,8 @@
 import NextAuth, { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
+import EmailProvider from "next-auth/providers/email";
+import AppleProvider from "next-auth/providers/apple";
+import { sendMail } from "@/lib/secret-santa/mail";
 import { Adapter } from "next-auth/adapters";
 import prisma from "../../../../prisma/prisma";
 import Stripe from "stripe";
@@ -12,7 +15,28 @@ export const authOptions: NextAuthOptions = {
 			clientId: process.env.GOOGLE_CLIENT_ID!,
 			clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
 		}),
+		// Connexion par lien magique (e-mail), envoyé via SendGrid.
+		EmailProvider({
+			from: process.env.SENDGRID_FROM_EMAIL,
+			maxAge: 24 * 60 * 60,
+			async sendVerificationRequest({ identifier, url }) {
+				await sendMail({
+					to: identifier,
+					subject: "🎅 Ton lien de connexion Secret Santa",
+					title: "Connexion à Secret Santa",
+					body: "Clique sur le bouton ci-dessous pour te connecter. Ce lien est valable 24 heures.",
+					cta: { label: "Me connecter", href: url },
+				});
+			},
+		}),
+		...(process.env.APPLE_ID && process.env.APPLE_SECRET
+			? [AppleProvider({ clientId: process.env.APPLE_ID, clientSecret: process.env.APPLE_SECRET })]
+			: []),
 	],
+	pages: {
+		signIn: "/bienvenue",
+		verifyRequest: "/bienvenue?verify=1",
+	},
 	secret: process.env.NEXTAUTH_SECRET,
 
 	callbacks: {
@@ -45,6 +69,8 @@ export const authOptions: NextAuthOptions = {
 	},
 	events: {
 		createUser: async ({ user }) => {
+			// App gratuite : le client Stripe n'est créé que si Stripe est encore configuré.
+			if (!process.env.STRIPE_SECRET_KEY || !user.email) return;
 			const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
 				apiVersion: "2024-09-30.acacia",
 			});
@@ -61,7 +87,8 @@ export const authOptions: NextAuthOptions = {
 							stripeCustomerId: customer.id,
 						},
 					});
-				});
+				})
+				.catch((e) => console.error("[stripe] création client échouée", e));
 		},
 	},
 };

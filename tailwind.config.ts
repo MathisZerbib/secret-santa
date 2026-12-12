@@ -10,6 +10,14 @@ const config: Config = {
   theme: {
   	extend: {
   		colors: {
+  			santa: {
+  				red: '#c8102e',
+  				dark: '#8e0b20',
+  				cream: '#fff7f2',
+  				green: '#1f6f50',
+  				gold: '#e6a93b',
+  				ink: '#2b1d1d'
+  			},
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {
