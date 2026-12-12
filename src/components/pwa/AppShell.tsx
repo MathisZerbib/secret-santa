@@ -31,7 +31,7 @@ export default function AppShell({ title, back, publicPage, hideTabs, action, to
 
   useEffect(() => {
     if (!publicPage && status === "unauthenticated") {
-      router.replace(`/bienvenue?callbackUrl=${encodeURIComponent(router.asPath)}`);
+      router.replace(`/connexion?callbackUrl=${encodeURIComponent(router.asPath)}`);
     }
   }, [publicPage, status, router]);
 

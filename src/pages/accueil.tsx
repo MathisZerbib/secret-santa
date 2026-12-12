@@ -101,5 +101,4 @@ function Accueil() {
     </AppShell>
   );
 }
-Accueil.pwa = true;
 export default Accueil;

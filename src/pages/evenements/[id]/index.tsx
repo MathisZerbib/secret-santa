@@ -238,5 +238,4 @@ function EventPage() {
     </AppShell>
   );
 }
-EventPage.pwa = true;
 export default EventPage;

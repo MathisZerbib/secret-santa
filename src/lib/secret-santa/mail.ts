@@ -1,7 +1,23 @@
-import sgMail from "@sendgrid/mail";
+import nodemailer, { type Transporter } from "nodemailer";
 
-const apiKey = process.env.SENDGRID_API_KEY;
-if (apiKey) sgMail.setApiKey(apiKey);
+/**
+ * Envoi gratuit et sans nom de domaine : SMTP Gmail avec un mot de passe d'application
+ * (GMAIL_USER + GMAIL_APP_PASSWORD, ~500 mails/jour). SMTP_URL permet de brancher
+ * n'importe quel autre fournisseur SMTP plus tard (ex. Resend avec un domaine).
+ */
+const gmailUser = process.env.GMAIL_USER;
+const fromAddress = process.env.MAIL_FROM || gmailUser;
+let transporter: Transporter | null = null;
+function getTransport(): Transporter | null {
+  if (transporter) return transporter;
+  if (process.env.SMTP_URL) transporter = nodemailer.createTransport(process.env.SMTP_URL);
+  else if (gmailUser && process.env.GMAIL_APP_PASSWORD)
+    transporter = nodemailer.createTransport({
+      service: "gmail",
+      auth: { user: gmailUser, pass: process.env.GMAIL_APP_PASSWORD.replace(/\s+/g, "") },
+    });
+  return transporter;
+}
 
 export function appUrl(path = ""): string {
   const base =
@@ -36,17 +52,15 @@ export async function sendMail(opts: {
   body: string;
   cta?: { label: string; href: string };
 }): Promise<boolean> {
-  if (!apiKey || !process.env.SENDGRID_FROM_EMAIL) {
-    console.warn(`[mail] SendGrid non configuré, e-mail non envoyé à ${opts.to}`);
+  const transport = getTransport();
+  if (!transport || !fromAddress) {
+    console.warn(`[mail] envoi non configuré (GMAIL_USER / GMAIL_APP_PASSWORD), e-mail non envoyé à ${opts.to}`);
     return false;
   }
   try {
-    await sgMail.send({
+    await transport.sendMail({
       to: opts.to,
-      from: {
-        email: process.env.SENDGRID_FROM_EMAIL,
-        name: process.env.SENDGRID_FROM_NAME || "Secret Santa",
-      },
+      from: { address: fromAddress, name: process.env.MAIL_FROM_NAME || "Secret Santa" },
       subject: opts.subject,
       html: layout(opts.title, opts.body, opts.cta),
       text: `${opts.title}\n\n${opts.body.replace(/<[^>]+>/g, "")}${opts.cta ? `\n\n${opts.cta.label} : ${opts.cta.href}` : ""}`,

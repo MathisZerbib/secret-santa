@@ -78,5 +78,4 @@ function Rejoindre() {
     </AppShell>
   );
 }
-Rejoindre.pwa = true;
 export default Rejoindre;

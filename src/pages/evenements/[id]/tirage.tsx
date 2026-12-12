@@ -153,5 +153,4 @@ function Tirage() {
     </AppShell>
   );
 }
-Tirage.pwa = true;
 export default Tirage;

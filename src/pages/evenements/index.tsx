@@ -57,5 +57,4 @@ function Evenements() {
     </AppShell>
   );
 }
-Evenements.pwa = true;
 export default Evenements;

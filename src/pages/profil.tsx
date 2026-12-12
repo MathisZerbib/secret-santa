@@ -67,13 +67,13 @@ function Profil() {
 
       <Card className="mt-6 space-y-3">
         <p className="font-bold">Compte</p>
-        <Btn block variant="secondary" onClick={() => signOut({ callbackUrl: "/bienvenue" })}><LogOut className="h-4 w-4" />Se déconnecter</Btn>
+        <Btn block variant="secondary" onClick={() => signOut({ callbackUrl: "/" })}><LogOut className="h-4 w-4" />Se déconnecter</Btn>
         {confirmDelete ? (
           <div className="space-y-2 rounded-2xl bg-red-50 p-3 text-sm">
             <p>Ton compte, ta wishlist et tes données personnelles seront supprimés définitivement. Tes participations passées seront anonymisées.</p>
             <div className="flex gap-2">
               <Btn variant="secondary" onClick={() => setConfirmDelete(false)}>Annuler</Btn>
-              <Btn block variant="danger" onClick={async () => { if (await apiCall("/api/v2/me", { method: "DELETE" })) signOut({ callbackUrl: "/bienvenue" }); }}>Supprimer</Btn>
+              <Btn block variant="danger" onClick={async () => { if (await apiCall("/api/v2/me", { method: "DELETE" })) signOut({ callbackUrl: "/" }); }}>Supprimer</Btn>
             </div>
           </div>
         ) : (
@@ -83,5 +83,4 @@ function Profil() {
     </AppShell>
   );
 }
-Profil.pwa = true;
 export default Profil;

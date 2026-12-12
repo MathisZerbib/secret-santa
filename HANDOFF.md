@@ -5,9 +5,9 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 
 ## Décisions prises
 - **Objectif** : MVP utilisable pour **Noël 2026** (échange le 25/12). Tout ce qui n'est pas indispensable passe après.
-- **Stack conservé** : Next 14 (pages router), Prisma + Postgres Supabase, NextAuth, SendGrid, Tailwind + composants shadcn (`src/components/ui`).
+- **Stack conservé** : Next 14 (pages router), Prisma + Postgres Supabase, NextAuth, Tailwind, framer-motion. E-mails via **SMTP Gmail** (nodemailer, gratuit, sans nom de domaine).
 - **App gratuite**. Plus de paywall Stripe dans la nouvelle app. Modèle économique futur : **affiliation** (écran 13 « Inspiration cadeaux »).
-- **Approche additive** : la nouvelle PWA vit à côté de l'ancienne app (`/dashboard`, `/group/[id]`, modèles `Recipient`/`Gift`/`SecretSantaGroup`), qui n'est pas modifiée. On pourra la supprimer une fois la PWA en ligne.
+- **Ancienne app supprimée** (12/12) : pages `/dashboard`, `/group`, `/admin`, API legacy, Stripe, three.js, SendGrid, app router `src/app`, modèles `Gift`/`Recipient`/`SecretSantaGroup`/`AppManager` et champs Stripe de `User` (migration `20261212150000_remove_legacy`). Il ne reste que la PWA.
 - **Interface en français**, mobile d'abord, navigation en 3 onglets : Accueil (`/accueil`), Mes Secret Santa (`/evenements`), Profil (`/profil`).
 
 ## Plan en 4 étapes
@@ -18,21 +18,21 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 
 ## Fait (branche `claude/project-thread-jm547f`)
 **Données & logique**
-- [x] `prisma/schema.prisma` : `Event`, `Participant` (+ `household`, `claimToken`), `Exclusion`, `Assignment`, `WishlistItem`, champs profil sur `User`. Migration additive `prisma/migrations/20261212120000_pwa_secret_santa/` → **à appliquer** : `npx prisma migrate deploy`.
+- [x] `prisma/schema.prisma` : `Event`, `Participant` (+ `household`, `claimToken`), `Exclusion`, `Assignment`, `WishlistItem`, champs profil sur `User`. Migrations appliquées automatiquement au build Vercel.
 - [x] `src/lib/secret-santa/draw.ts` : tirage (backtracking aléatoire, `crypto.randomInt`) : 1 cadeau offert/reçu, pas d'auto-attribution, exclusions bidirectionnelles, foyers, pas la même personne que l'édition précédente. `yarn test` (6 tests OK).
-- [x] `service.ts` : `runDraw()` (transaction + verrou anti double tirage, min 3 participants, relâche « année précédente » si impossible), `sendInvitation()`. `mail.ts` : SendGrid (no-op si non configuré). `server.ts` : helpers API.
+- [x] `service.ts` : `runDraw()` (transaction + verrou anti double tirage, min 3 participants, relâche « année précédente » si impossible), `sendInvitation()`. `mail.ts` : SMTP Gmail via nodemailer (`GMAIL_USER` + `GMAIL_APP_PASSWORD`, ~500 mails/jour), ou `SMTP_URL` pour tout autre fournisseur ; no-op si non configuré. `server.ts` : helpers API.
 
 **API `/api/v2/*`** (toutes authentifiées sauf GET `join/[code]`)
 - `events` GET (mes événements) / POST (création wizard) · `events/[id]` GET/PATCH/DELETE · `events/[id]/participants` POST (ajout) / PATCH (`remind`, `exclusion`, foyer) / DELETE · `events/[id]/draw` POST (organisateur) · `events/[id]/me` GET (MON tirage + wishlist du destinataire) / POST (`reveal`, `reserve`, `preferences`) · `join/[code]` GET (aperçu) / POST (rejoindre ou rattacher) · `wishlist`, `wishlist/[id]` · `me` GET/PATCH/DELETE (suppression RGPD).
 
-**PWA & écrans** (pages router, flag `Page.pwa = true` → pas de fond shader, three.js chargé à la demande : 391 kB → 151 kB)
+**PWA & écrans** (pages router uniquement, ~150 kB de JS au premier chargement)
 - [x] `public/manifest.webmanifest`, `public/sw.js` (réseau d'abord, jamais de cache sur `/api`, page `offline.html`, handlers push prêts), icônes `public/icons/`, `_document.tsx`.
-- [x] Auth : Google + **lien magique e-mail** (SendGrid) + Apple (si `APPLE_ID`/`APPLE_SECRET`, et `NEXT_PUBLIC_APPLE_LOGIN=1` pour afficher le bouton). Page de connexion `/bienvenue`. Création client Stripe désormais optionnelle.
-- [x] Écrans : `/bienvenue` (01-02), `/accueil` (04), `/evenements` (05, filtres), `/evenements/nouveau` (06, 5 étapes + import liste + exclusions), `/evenements/[id]` (gestion, partage lien/QR/WhatsApp, liens perso, relance, tirage), `/evenements/[id]/tirage` (09-10-12 : animation, révélation, wishlist + réservation discrète), `/rejoindre/[code]` (07-08), `/wishlist` (11), `/profil` (03-19-20 : avatar, notifs, déconnexion, suppression compte).
+- [x] Auth : Google + **lien magique e-mail** (SMTP Gmail) + Apple (si `APPLE_ID`/`APPLE_SECRET`, et `NEXT_PUBLIC_APPLE_LOGIN=1` pour afficher le bouton). Page de connexion `/connexion` (aussi page d'erreur NextAuth).
+- [x] Écrans : `/` landing marketing (héros velours, étapes, « même l'organisateur ne sait pas », fonctionnalités, catégories cadeaux, FAQ, CTA), `/connexion` (01-02, split velours/formulaire sur ordinateur), `/accueil` (04), `/evenements` (05, filtres), `/evenements/nouveau` (06, 5 étapes + import liste + exclusions), `/evenements/[id]` (gestion, partage lien/QR/WhatsApp, liens perso, relance, tirage), `/evenements/[id]/tirage` (09-10-12 : animation, révélation, wishlist + réservation discrète), `/rejoindre/[code]` (07-08), `/wishlist` (11), `/profil` (03-19-20 : avatar, notifs, déconnexion, suppression compte).
 - [x] `next build` OK, `tsc` OK. Règle ESLint `react/no-unescaped-entities` désactivée (apostrophes françaises).
 
 ## Direction artistique « Christmas Pop & Soft 3D » (fait)
-- Rouge velours = couleur signature (`.velvet`), vert sapin = respiration (`.velvet-green`), grain tissu (`.grain`), verre dépoli pour l'UI (`.glass` sur fond rouge, `.glass-light` sur fond crème) : `src/app/globals.css`.
+- Rouge velours = couleur signature (`.velvet`), vert sapin = respiration (`.velvet-green`), grain tissu (`.grain`), verre dépoli pour l'UI (`.glass` sur fond rouge, `.glass-light` sur fond crème) : `src/styles/globals.css`.
 - Typo : Bodoni Moda (titres éditoriaux, gros chiffres `J-13`, classe `font-display`) + Manrope (texte), via `next/font` dans `_app.tsx`.
 - Tokens Tailwind `santa.*` (`red #b3121f`, `dark`, `cream #f6efe7`, `green`, `pine`, `pink #f4b6c2`, `gold`, `ink`).
 - Composants : `Display` (sur-titre + titre Bodoni), `VelvetHero`, boutons `primary/cream/glass/green` dans `ui.tsx` ; illustrations velours SVG `GiftBox` (couvercle qui s'ouvre), `Bauble`, `Ribbon`, `Sparkles`, `CATEGORY_ART` dans `Illustrations.tsx`.
@@ -40,15 +40,14 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - **À faire** : remplacer les SVG par de vrais rendus 3D velours (PNG transparents) en gardant les mêmes noms de composants. Une première image a été générée (cadeau velours rouge) dans le flow ElevenLabs de Mathis.
 
 ## Reste à faire (ordre conseillé pour Noël)
-1. **Déployer** : la migration s'applique désormais au build Vercel (`prisma migrate deploy` dans `yarn build`) ; `NEXT_PUBLIC_APP_URL` est configurée en production, SendGrid l'était déjà. Reste : ajouter l'URL de callback e-mail/Google, tester le parcours complet sur un vrai téléphone (créer → inviter → rejoindre → tirage → révélation).
+1. **Tester** le parcours complet sur un vrai téléphone (créer → inviter → rejoindre → tirage → révélation). Vérifier que l'URI de redirection Google `https://secret-santa-wishlist.vercel.app/api/auth/callback/google` est autorisée dans la console Google.
 2. Enregistrer l'acceptation des CGU côté serveur après la 1ʳᵉ connexion (`PATCH /api/v2/me { acceptTerms: true }`) + pages CGU / confidentialité.
 3. Rappels automatiques (cron Vercel) : date limite d'inscription, J-7 et J-1 de l'échange.
-4. Rediriger `/` vers `/accueil` (ou `/bienvenue`) une fois la PWA validée ; supprimer l'ancienne app et Stripe.
+4. Supprimer les variables Vercel devenues inutiles (`STRIPE_*`, `SENDGRID_*`, `NEXT_PUBLIC_STRIPE_*`, `NEXT_PUBLIC_CLOUDFLARE_*`, `SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_URL`).
 5. Étape 3 : notifications push (web-push + abonnement), messagerie anonyme (écran 14), espace groupe (15), jour J (16), révélation finale (17), bilan + « nouvelle édition » qui pré-remplit `previousEditionId` (18).
 6. Étape 4 : inspiration cadeaux + liens d'affiliation (13), FAQ, politique de rétention, rate limiting sur `/api/v2/join`, tests de charge.
 
 ## Points d'attention connus
-- L'ancienne route `src/pages/api/organize-secret-santa.ts` tire parmi **tous** les `Recipient` de la base (pas par groupe) et sans contraintes : ne plus l'utiliser.
 - Supprimer un compte supprime aussi les événements qu'il organise (cascade) ; à revoir si on veut transférer l'organisation.
 - Après le tirage, un participant ne peut plus être retiré (procédure de remplacement à concevoir).
 - Pas encore de tests d'API/E2E (seul l'algorithme est testé).
@@ -66,7 +65,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - Les migrations sont appliquées au build (`prisma migrate deploy` dans `yarn build`) : attention, les previews de PR migrent aussi cette base (une seule base pour tout).
 
 ## Variables d'environnement
-`SUPABASE_URL` (Postgres), `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID/SECRET`, `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL`, `SENDGRID_FROM_NAME`, `NEXT_PUBLIC_APP_URL`. Optionnel : `APPLE_ID`, `APPLE_SECRET` (connexion Apple activée seulement si présents).
+`SUPABASE_URL` (Postgres), `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID/SECRET`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` (mot de passe d'application Google, production uniquement pour l'instant), `NEXT_PUBLIC_APP_URL`. Optionnel : `MAIL_FROM_NAME`, `SMTP_URL`. Optionnel : `APPLE_ID`, `APPLE_SECRET` (connexion Apple activée seulement si présents).
 
 ## Avancement
-- 2026-12-12 : étapes 1 et 2 (MVP) codées, build OK. Suivant : déploiement + test sur téléphone (point 1 ci-dessus).
+- 2026-12-12 : étapes 1 et 2 (MVP) codées, base Supabase migrée, build Vercel vert. Landing `/` + page `/connexion` refaites, ancienne app supprimée, e-mails passés sur SMTP Gmail. Suivant : test sur téléphone (point 1).

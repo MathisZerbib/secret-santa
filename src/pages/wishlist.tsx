@@ -90,5 +90,4 @@ function Wishlist() {
     </AppShell>
   );
 }
-Wishlist.pwa = true;
 export default Wishlist;

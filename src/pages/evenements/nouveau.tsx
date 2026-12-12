@@ -262,5 +262,4 @@ function Nouveau() {
     </AppShell>
   );
 }
-Nouveau.pwa = true;
 export default Nouveau;
