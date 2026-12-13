@@ -3,7 +3,7 @@ import { useRouter } from "next/router";
 import Link from "next/link";
 import { AnimatePresence, useReducedMotion } from "framer-motion";
 import QRCode from "react-qr-code";
-import { Check, Plus, Share2, Copy, Link2, Trash2, Send, UserPlus, MessageCircle, QrCode, Calendar, MapPin, Wallet, Mail, ChevronDown } from "lucide-react";
+import { Check, Plus, Share2, Copy, Link2, Trash2, Send, UserPlus, MessageCircle, QrCode, Calendar, CalendarPlus, MapPin, Wallet, Mail, ChevronDown } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
 import { Avatar, Badge, Btn, Card, Field, Input, Select, Spinner, TextArea, apiCall, useApi } from "@/components/pwa/ui";
 import { toast } from "@/hooks/use-toast";
@@ -83,6 +83,35 @@ function EventPage() {
   };
   const whatsapp = () =>
     window.open(`https://wa.me/?text=${encodeURIComponent(`🎁 Rejoins mon Secret Santa « ${e.name} » : ${inviteUrl}`)}`, "_blank");
+  const addToCalendar = () => {
+    const escape = (value: string) => value.replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
+    const day = (value: Date) => `${value.getFullYear()}${String(value.getMonth() + 1).padStart(2, "0")}${String(value.getDate()).padStart(2, "0")}`;
+    const start = new Date(e.exchangeDate);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    const description = [
+      e.description,
+      `Budget : ${formatBudget(e.budgetMin, e.budgetMax, e.currency)}`,
+      `Invitation : ${inviteUrl}`,
+    ].filter(Boolean).join("\\n");
+    const lines = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Secret Santa//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+      "BEGIN:VEVENT", `UID:${e.id}@secret-santa`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z")}`,
+      `DTSTART;VALUE=DATE:${day(start)}`, `DTEND;VALUE=DATE:${day(end)}`, `SUMMARY:${escape(`Secret Santa · ${e.name}`)}`,
+      `DESCRIPTION:${escape(description)}`,
+      ...(e.location ? [`LOCATION:${escape(e.location)}`] : []), `URL:${escape(inviteUrl)}`,
+      "END:VEVENT", "END:VCALENDAR",
+    ];
+    const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${e.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "secret-santa"}.ics`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   const firstName = (myself.data?.displayName ?? "").split(" ")[0];
   const norm = (x: string) => x.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -272,6 +301,7 @@ function EventPage() {
           {e.signupDeadline && <p className="text-xs text-stone-500">Inscriptions jusqu'au {formatDate(e.signupDeadline)}</p>}
         </div>
         {e.rules && <p className="rounded-2xl bg-santa-cream p-3 text-sm">📜 {e.rules}</p>}
+        <Btn variant="secondary" block onClick={addToCalendar}><CalendarPlus className="h-4 w-4" />Ajouter à mon agenda</Btn>
       </Card>
 
       {/* Pas encore dans le tirage alors qu'on organise : on le dit clairement et on règle ça en 1 clic */}
