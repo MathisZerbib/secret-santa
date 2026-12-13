@@ -181,7 +181,7 @@ export default function Landing() {
               garde le secret.
             </motion.h1>
             <p className="mt-8 max-w-[34rem] text-[18px] leading-[1.6] text-[#fde3e8]/90">
-              Invite ta famille ou tes collègues par un simple lien. Le tirage respecte les couples et les exclusions, et personne, pas même toi qui organises, ne voit qui offre à qui.
+              Réunis ta famille, tes amis ou ton équipe avec un simple lien. Le tirage respecte les couples et les exclusions ; personne, pas même toi qui organises, ne voit qui offre à qui.
             </p>
             <div className="mt-9 flex flex-col gap-4 sm:flex-row sm:items-center">
               <Link href={startHref} className={ctaClass}>

@@ -1,3 +1,4 @@
+import "@mantine/core/styles.css";
 import "../styles/globals.css";
 import { AppProps } from "next/app";
 import Provider from "@/components/provider";
