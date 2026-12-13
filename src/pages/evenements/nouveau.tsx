@@ -5,11 +5,29 @@ import { CalendarDays, Check, ChevronDown, Gift, Link2, Plus, Users, X } from "l
 import AppShell from "@/components/pwa/AppShell";
 import { Avatar, Btn, Card, Field, Input, TextArea, Select, apiCall, useApi } from "@/components/pwa/ui";
 import { Velvet } from "@/components/pwa/Velvet";
-import { EVENT_TYPES, formatBudget, formatDate } from "@/lib/secret-santa/format";
+import { EVENT_TYPES, daysUntil, formatBudget, formatDate } from "@/lib/secret-santa/format";
 import { cn } from "@/lib/utils";
 import { diagnose } from "@/lib/secret-santa/draw";
+import type { EventSummary } from "@/components/pwa/EventCard";
 
-interface Person { name: string; email: string }
+interface Person { name: string; email: string; household: string }
+interface ReusableEdition {
+  event: {
+    id: string;
+    name: string;
+    description: string | null;
+    type: string;
+    exchangeDate: string;
+    budgetMin: number | null;
+    budgetMax: number | null;
+    currency: string;
+    location: string | null;
+    isRemote: boolean;
+    rules: string | null;
+  };
+  participants: Array<{ id: string; displayName: string; status: string; isMe: boolean; email?: string | null; household?: string | null }>;
+  exclusions: string[][];
+}
 
 /** Les 3 étapes, en langage de tous les jours. */
 const STEPS = [
@@ -34,6 +52,7 @@ function Nouveau() {
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const me = useApi<{ displayName: string }>("/api/v2/me");
+  const events = useApi<EventSummary[]>("/api/v2/events");
   const myName = me.data?.displayName || "Moi";
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -52,15 +71,66 @@ function Nouveau() {
     rules: "",
     organizerParticipates: true,
     avoidPreviousEdition: true,
+    previousEditionId: "",
+    organizerHousehold: "",
   });
   const [people, setPeople] = useState<Person[]>([]);
   const [draft, setDraft] = useState("");
   const [draftEmail, setDraftEmail] = useState("");
   const [showEmail, setShowEmail] = useState(false);
+  const [draftHousehold, setDraftHousehold] = useState("");
+  const [showHousehold, setShowHousehold] = useState(false);
+  const [sourceEditionId, setSourceEditionId] = useState("");
+  const [loadingEdition, setLoadingEdition] = useState(false);
   const [exclusions, setExclusions] = useState<Array<[number, number]>>([]);
   const [exA, setExA] = useState("");
   const [exB, setExB] = useState("");
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
+  const pastEditions = (events.data ?? []).filter((event) => event.isOrganizer && daysUntil(event.exchangeDate) < 0);
+
+  const reuseEdition = async () => {
+    if (!sourceEditionId) return;
+    setLoadingEdition(true);
+    const data = await apiCall<ReusableEdition>(`/api/v2/events/${sourceEditionId}`);
+    setLoadingEdition(false);
+    if (!data) return;
+
+    const eligible = data.participants.filter((participant) => participant.status !== "DECLINED");
+    const organizer = eligible.find((participant) => participant.isMe);
+    const others = eligible.filter((participant) => !participant.isMe);
+    const nextYear = new Date().getFullYear();
+    const oldYear = new Date(data.event.exchangeDate).getFullYear();
+    const oldIds = new Map(eligible.map((participant) => [participant.id, participant.isMe ? -1 : others.findIndex((other) => other.id === participant.id)]));
+    const reusedExclusions = data.exclusions
+      .map(([a, b]) => [oldIds.get(a), oldIds.get(b)] as const)
+      .filter((pair): pair is readonly [number, number] => pair[0] !== undefined && pair[1] !== undefined && pair[0] !== pair[1])
+      .map(([a, b]) => [a, b] as [number, number]);
+
+    setF((current) => ({
+      ...current,
+      name: data.event.name.replace(new RegExp(String(oldYear), "g"), String(nextYear)),
+      description: data.event.description ?? "",
+      type: data.event.type,
+      budgetMin: data.event.budgetMin == null ? "" : String(data.event.budgetMin),
+      budgetMax: data.event.budgetMax == null ? "" : String(data.event.budgetMax),
+      currency: data.event.currency,
+      location: data.event.location ?? "",
+      isRemote: data.event.isRemote,
+      rules: data.event.rules ?? "",
+      organizerParticipates: !!organizer,
+      organizerHousehold: organizer?.household ?? "",
+      previousEditionId: data.event.id,
+      signupDeadline: "",
+      avoidPreviousEdition: true,
+    }));
+    setPeople(others.map((participant) => ({
+      name: participant.displayName,
+      email: participant.email ?? "",
+      household: participant.household ?? "",
+    })));
+    setExclusions(reusedExclusions);
+    setMore(true);
+  };
 
   // « Mathis » tapé dans la liste alors que Mathis organise : c'est presque toujours lui.
   const looksLikeMe = draft.trim().length > 1 && norm(draft) === norm(myName.split(" ")[0]);
@@ -75,7 +145,7 @@ function Nouveau() {
       setDraftEmail("");
       return;
     }
-    setPeople((p) => [...p, { name, email: draftEmail.trim() }]);
+    setPeople((p) => [...p, { name, email: draftEmail.trim(), household: draftHousehold.trim() }]);
     setDraft("");
     setDraftEmail("");
   };
@@ -85,10 +155,14 @@ function Nouveau() {
   };
   const nameOf = (i: number) => (i === -1 ? myName : people[i]?.name ?? "?");
   const total = people.length + (f.organizerParticipates ? 1 : 0);
-  // Vérifie en direct que les exclusions laissent un tirage possible.
+  // Vérifie en direct que les foyers et exclusions laissent un tirage possible.
   const ids = [...(f.organizerParticipates ? ["-1"] : []), ...people.map((_, i) => String(i))];
-  const drawCheck = exclusions.length && total >= 3
-    ? diagnose({ participants: ids.map((id) => ({ id })), exclusions: exclusions.map(([a, b]) => [String(a), String(b)] as [string, string]) }, (id) => nameOf(Number(id)))
+  const hasHouseholds = !!f.organizerHousehold.trim() || people.some((person) => !!person.household.trim());
+  const drawCheck = (exclusions.length > 0 || hasHouseholds) && total >= 3
+    ? diagnose({
+        participants: ids.map((id) => ({ id, household: id === "-1" ? f.organizerHousehold : people[Number(id)]?.household })),
+        exclusions: exclusions.map(([a, b]) => [String(a), String(b)] as [string, string]),
+      }, (id) => nameOf(Number(id)))
     : null;
 
   const budgetIsValid = !f.budgetMin || !f.budgetMax || Number(f.budgetMin) <= Number(f.budgetMax);
@@ -108,7 +182,7 @@ function Nouveau() {
         ...f,
         exchangeDate: new Date(`${f.exchangeDate}T18:00:00`).toISOString(),
         signupDeadline: f.signupDeadline ? new Date(`${f.signupDeadline}T23:59:00`).toISOString() : null,
-        participants: people.map((p) => ({ ...p, household: "" })),
+        participants: people,
         exclusions,
       },
     });
@@ -165,6 +239,29 @@ function Nouveau() {
       <AnimatePresence mode="wait" initial={false}>
       {step === 0 && (
         <motion.div key="group" initial={reduceMotion ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2 }} className="space-y-4">
+          {pastEditions.length > 0 && !f.previousEditionId && (
+            <Card className="!border !border-santa-red/10 !bg-[#fffaf6] !p-4 sm:!p-5">
+              <div className="flex items-start gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-santa-red/10 text-santa-red"><Users className="h-5 w-5" /></span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold text-santa-ink">Vous vous retrouvez chaque année ?</p>
+                  <p className="mt-1 text-sm leading-relaxed text-santa-ink/60">Reprends la liste et les règles d’une ancienne édition. Le tirage essaiera de changer les attributions.</p>
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                    <Select aria-label="Édition précédente" value={sourceEditionId} onChange={(event) => setSourceEditionId(event.target.value)}>
+                      <option value="">Choisir un ancien groupe</option>
+                      {pastEditions.map((edition) => <option key={edition.id} value={edition.id}>{edition.name} · {formatDate(edition.exchangeDate, { year: "numeric" })}</option>)}
+                    </Select>
+                    <Btn className="shrink-0" disabled={!sourceEditionId} loading={loadingEdition} onClick={reuseEdition}>Reprendre ce groupe</Btn>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          )}
+          {f.previousEditionId && (
+              <div className="flex items-center gap-2 rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">
+              <Check className="h-4 w-4 shrink-0" /> Liste, foyers et exclusions repris ; le tirage tentera de changer les attributions.
+            </div>
+          )}
           <Field label="Nom du groupe" hint="Obligatoire · par exemple : Noël chez Mamie">
             <Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="Notre Secret Santa" maxLength={120} />
           </Field>
@@ -242,12 +339,17 @@ function Nouveau() {
                 }
               }} className="h-5 w-5 accent-santa-red" aria-label="Je participe au tirage" />
             </label>
+            {f.organizerParticipates && (
+              <Field label="Ton foyer" hint="Même nom pour les personnes qui vivent ensemble ; elles ne se tireront pas entre elles.">
+                <Input value={f.organizerHousehold} onChange={(event) => set("organizerHousehold", event.target.value)} placeholder="Ex. Famille Martin" maxLength={60} />
+              </Field>
+            )}
             {people.map((p, i) => (
               <div key={i} className="glass-light flex items-center gap-3 rounded-2xl px-4 py-3">
                 <Avatar name={p.name} size={36} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{p.name}</p>
-                  <p className="truncate text-xs text-santa-ink/55">{p.email ? `Invitation par e-mail après création · ${p.email}` : "Tu pourras partager le lien après création"}</p>
+                  <p className="truncate text-xs text-santa-ink/55">{[p.email && `Invitation par e-mail · ${p.email}`, p.household && `Foyer ${p.household}`].filter(Boolean).join(" · ") || "Tu pourras partager le lien après création"}</p>
                 </div>
                 <button type="button" aria-label={`Retirer ${p.name}`} onClick={() => removePerson(i)} className="p-2 text-stone-400"><X className="h-4 w-4" /></button>
               </div>
@@ -264,6 +366,13 @@ function Nouveau() {
                 </Field>
               ) : (
                 <button type="button" onClick={() => setShowEmail(true)} className="text-left text-xs font-semibold text-santa-red">+ Ajouter son e-mail pour l'inviter directement</button>
+              )}
+              {showHousehold ? (
+                <Field label="Son foyer" hint="Les personnes d’un même foyer ne se tireront pas entre elles.">
+                  <Input placeholder="Ex. Famille Martin" value={draftHousehold} onChange={(e) => setDraftHousehold(e.target.value)} maxLength={60} />
+                </Field>
+              ) : (
+                <button type="button" onClick={() => setShowHousehold(true)} className="text-left text-xs font-semibold text-santa-red">+ Indiquer son foyer (couples, parents, enfants…)</button>
               )}
               {duplicatePerson && <p role="alert" className="text-sm font-semibold text-red-700">Cette personne est déjà dans la liste.</p>}
               <Btn type="submit" variant="green" block disabled={!draft.trim() || duplicatePerson}><Plus className="h-4 w-4" /> Ajouter cette personne</Btn>

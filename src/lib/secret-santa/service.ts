@@ -43,12 +43,20 @@ export async function runDraw(eventId: string, opts: { relax?: boolean } = {}) {
       where: { eventId: event.previousEditionId },
       include: { giver: true, receiver: true },
     });
-    const keyOf = (p: { userId: string | null; email: string | null }) => p.userId ?? p.email ?? "";
-    const byKey = new Map(pool.map((p) => [keyOf(p), p.id]));
+    const keyOf = (p: { userId: string | null; email: string | null; displayName: string }) => {
+      if (p.userId) return `user:${p.userId}`;
+      if (p.email) return `email:${p.email.toLowerCase()}`;
+      return `name:${p.displayName.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")}`;
+    };
+    const byKey = new Map<string, string | null>();
+    for (const p of pool) {
+      const key = keyOf(p);
+      byKey.set(key, byKey.has(key) ? null : p.id);
+    }
     for (const a of prev) {
       const g = byKey.get(keyOf(a.giver));
       const r = byKey.get(keyOf(a.receiver));
-      if (g && r) forbiddenDirected.push([g, r]);
+      if (g && r && g !== r) forbiddenDirected.push([g, r]);
     }
   }
 
@@ -58,9 +66,12 @@ export async function runDraw(eventId: string, opts: { relax?: boolean } = {}) {
     exclusions: event.exclusions.map((x) => [x.aId, x.bId] as [string, string]),
     forbiddenDirected,
   };
-  // La contrainte « année précédente » est un bonus : on la relâche en silence si elle bloque.
-  if (forbiddenDirected.length && !isFeasible(input)) input = { ...input, forbiddenDirected: [] };
   const relaxed: string[] = [];
+  // Changer les binômes est un bonus : si c'est incompatible avec les autres règles, on le signale et on continue.
+  if (forbiddenDirected.length && !isFeasible(input)) {
+    input = { ...input, forbiddenDirected: [] };
+    relaxed.push("previousEdition");
+  }
   if (!isFeasible(input)) {
     const d = diagnose(input, (id) => names.get(id) ?? "?");
     if (!opts.relax) throw new HttpError(400, `Tirage impossible. ${d.reasons.join(" ")}`);

@@ -46,6 +46,8 @@ function EventPage() {
   const [confirmDraw, setConfirmDraw] = useState(false);
   const [drawPhase, setDrawPhase] = useState<"drawing" | "done" | null>(null);
   const [add, setAdd] = useState({ name: "", email: "", household: "" });
+  const [householdParticipantId, setHouseholdParticipantId] = useState("");
+  const [householdName, setHouseholdName] = useState("");
   const [prefs, setPrefs] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [sendingAnnouncement, setSendingAnnouncement] = useState(false);
@@ -96,13 +98,15 @@ function EventPage() {
     setDrawing(true);
     setDrawPhase("drawing");
     const [r] = await Promise.all([
-      apiCall<{ count: number }>(`/api/v2/events/${e.id}/draw`, { method: "POST", body: { relax } }),
+      apiCall<{ count: number; relaxed?: string[] }>(`/api/v2/events/${e.id}/draw`, { method: "POST", body: { relax } }),
       new Promise((res) => setTimeout(res, reduceMotion ? 700 : 4200)),
     ]);
     setDrawing(false);
     setConfirmDraw(false);
     if (r) {
-      toast({ title: "🎉 Tirage effectué !", description: `${r.count} participants ont reçu leur Secret Santa.` });
+      const relaxedLabels: Record<string, string> = { households: "foyers", exclusions: "exclusions", previousEdition: "attributions de l’édition précédente" };
+      const relaxedText = r.relaxed?.length ? ` Règles adaptées : ${r.relaxed.map((rule) => relaxedLabels[rule] ?? rule).join(", ")}.` : "";
+      toast({ title: "🎉 Tirage effectué !", description: `${r.count} participants ont reçu leur Secret Santa.${relaxedText}` });
       await reload();
       setDrawPhase("done");
     } else setDrawPhase(null);
@@ -336,6 +340,28 @@ function EventPage() {
                 </button>
               </div>
             ))}
+            <div className="space-y-3 rounded-2xl bg-white/70 p-4">
+              <div>
+                <p className="text-sm font-bold">Qui vit sous le même toit ?</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-stone-500">Les personnes d’un foyer ne seront jamais tirées l’une pour l’autre. Applique le même nom à chaque membre.</p>
+              </div>
+              <Select aria-label="Personne à rattacher à un foyer" value={householdParticipantId} onChange={(event) => {
+                const participant = active.find((item) => item.id === event.target.value);
+                setHouseholdParticipantId(event.target.value);
+                setHouseholdName(participant?.household ?? "");
+              }}>
+                <option value="">Choisir une personne</option>
+                {active.map((participant) => <option key={participant.id} value={participant.id}>{participant.displayName}{participant.household ? ` · ${participant.household}` : ""}</option>)}
+              </Select>
+              <Input aria-label="Nom du foyer" value={householdName} onChange={(event) => setHouseholdName(event.target.value)} placeholder="Ex. Famille Martin" maxLength={60} />
+              <Btn block variant="secondary" disabled={!householdParticipantId} onClick={async () => {
+                if (await apiCall(`/api/v2/events/${e.id}/participants`, { method: "PATCH", body: { participantId: householdParticipantId, household: householdName } })) {
+                  setHouseholdParticipantId("");
+                  setHouseholdName("");
+                  refresh();
+                }
+              }}>{householdName.trim() ? "Enregistrer le foyer" : "Retirer cette personne de son foyer"}</Btn>
+            </div>
             {exclusions.map(([x, y]) => (
               <div key={`${x}-${y}`} className="flex items-center gap-2 rounded-xl bg-white/70 px-3 py-2 text-sm">
                 <span className="min-w-0 flex-1">{pName(x)} et {pName(y)} ne se tirent pas.</span>
@@ -471,6 +497,7 @@ function EventPage() {
           <p className="text-xs text-stone-500">Pratique pour ceux qui n'ont pas le lien. Pour toi, inutile : utilise le bouton en haut.</p>
           <Field label="Prénom"><Input value={add.name} onChange={(ev) => setAdd({ ...add, name: ev.target.value })} /></Field>
           <Input type="email" placeholder="E-mail (facultatif)" value={add.email} onChange={(ev) => setAdd({ ...add, email: ev.target.value })} />
+          <Field label="Foyer (facultatif)" hint="Même nom pour les personnes qui vivent ensemble."><Input value={add.household} onChange={(ev) => setAdd({ ...add, household: ev.target.value })} placeholder="Ex. Famille Martin" maxLength={60} /></Field>
           <Btn block variant="green" disabled={!add.name.trim()}
             onClick={async () => { if (await apiCall(`/api/v2/events/${e.id}/participants`, { method: "POST", body: add })) { setAdd({ name: "", email: "", household: "" }); reload(); } }}>
             <UserPlus className="h-5 w-5" />Ajouter

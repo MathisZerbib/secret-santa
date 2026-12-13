@@ -43,8 +43,17 @@ export default api({
     const b = req.body ?? {};
     const name = str(b.name, 120);
     const exchangeDate = date(b.exchangeDate);
+    const previousEditionId = str(b.previousEditionId, 40);
     if (!name) throw new HttpError(400, "Le nom de l'événement est obligatoire.");
     if (!exchangeDate) throw new HttpError(400, "La date de l'échange est obligatoire.");
+    if (previousEditionId) {
+      const previousEdition = await prisma.event.findFirst({
+        where: { id: previousEditionId, organizerId: user.id },
+        select: { exchangeDate: true },
+      });
+      if (!previousEdition) throw new HttpError(400, "Cette édition précédente est introuvable.");
+      if (previousEdition.exchangeDate >= exchangeDate) throw new HttpError(400, "L'édition précédente doit avoir eu lieu avant ce nouvel échange.");
+    }
     const budgetMin = int(b.budgetMin);
     const budgetMax = int(b.budgetMax);
     if (budgetMin != null && budgetMax != null && budgetMin > budgetMax)
@@ -84,7 +93,7 @@ export default api({
           isRemote: !!b.isRemote,
           rules: str(b.rules, 2000),
           avoidPreviousEdition: b.avoidPreviousEdition !== false,
-          previousEditionId: str(b.previousEditionId, 40),
+          previousEditionId,
           inviteCode: newInviteCode(),
           organizerId: user.id,
         },
