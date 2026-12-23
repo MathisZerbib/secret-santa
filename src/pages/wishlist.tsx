@@ -4,6 +4,7 @@ import AppShell from "@/components/pwa/AppShell";
 import { Btn, Confirm, Empty, Field, Input, LoadError, Select, Sheet, Spinner, TextArea, apiCall, useApi } from "@/components/pwa/ui";
 import { PhotoButton, PhotoPicker } from "@/components/pwa/PhotoPicker";
 import { QuickWishes, WishPhoto, WishItem, WishTag } from "@/components/pwa/Wishes";
+import { ShareList } from "@/components/pwa/ShareList";
 import { CATEGORIES } from "@/lib/secret-santa/format";
 
 const digits = (v: string) => v.replace(/\D/g, "");
@@ -46,6 +47,8 @@ export default function Wishlist() {
       {loading ? <Spinner /> : failed ? <LoadError onRetry={reload} /> : !data?.length ? (
         <Empty art="botte" title="Ta botte est vide" text="Trois idées suffisent pour sauver ton Secret Santa de la panne sèche." />
       ) : (
+        <>
+        <ShareList />
         <div className="settle mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {data.map((w) => (
             <WishTag key={w.id} item={w} onPhoto={() => setPhoto({ item: w, inForm: false })} footer={
@@ -56,6 +59,7 @@ export default function Wishlist() {
             } />
           ))}
         </div>
+        </>
       )}
 
       <Sheet open={!!edit} onClose={() => setEdit(null)} title="Modifier l'envie">

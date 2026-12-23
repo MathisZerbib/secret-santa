@@ -43,19 +43,22 @@ const PARTNERS: Partners = {
 /** Ajoute le code d'affiliation. Sans code pour cette boutique, le lien reste le même. */
 export function withPartner(url: string, p: Partners = PARTNERS): { url: string; paid: boolean } {
   const u = new URL(url);
-  const site = u.hostname.replace(/^www\./, "");
-  if (site === "amazon.fr") {
+  const host = site(url);
+  if (host === "amazon.fr") {
     if (!/^[\w-]+-\d{2}$/.test(p.amazon ?? "")) return { url, paid: false };
     u.searchParams.set("tag", p.amazon!);
     return { url: u.toString(), paid: true };
   }
-  const merchant = (p.awinShops ?? "").split(",").map((x) => x.trim().split(":")).find(([s]) => s === site)?.[1];
+  const merchant = (p.awinShops ?? "").split(",").map((x) => x.trim().split(":")).find(([s]) => s === host)?.[1];
   if (!/^\d+$/.test(p.awin ?? "") || !/^\d+$/.test(merchant ?? "")) return { url, paid: false };
   return { url: `https://www.awin1.com/cread.php?awinmid=${merchant}&awinaffid=${p.awin}&ued=${encodeURIComponent(url)}`, paid: true };
 }
 
-/** Les boutiques qui vendent ce genre d'idée, ouvertes sur la bonne recherche. */
-export function shopLinks(what: string, kind: string, p: Partners = PARTNERS): ShopLink[] {
+const site = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
+
+/** Les boutiques qui vendent ce genre d'idée, ouvertes sur la bonne recherche. `known` : adresses déjà montrées à côté, dont la boutique n'est pas répétée. */
+export function shopLinks(what: string, kind: string, p: Partners = PARTNERS, known: string[] = []): ShopLink[] {
   const q = encodeURIComponent(what.trim());
-  return (BY_CATEGORY[kind] ?? ["amazon", "fnac", "etsy"]).map((id) => ({ shop: SHOPS[id].name, ...withPartner(SHOPS[id].search(q), p) }));
+  const seen = known.map(site);
+  return (BY_CATEGORY[kind] ?? ["amazon", "fnac", "etsy"]).filter((id) => !seen.includes(site(SHOPS[id].search(q)))).map((id) => ({ shop: SHOPS[id].name, ...withPartner(SHOPS[id].search(q), p) }));
 }
