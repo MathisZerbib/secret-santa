@@ -1,14 +1,15 @@
-import { useEffect, useState } from "react";
-import { ExternalLink, Search } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Check, ExternalLink, Search } from "lucide-react";
 import { CATEGORIES, formatPrice } from "@/lib/secret-santa/format";
 import { canUseOnDeviceAI, refineWithAI } from "@/lib/secret-santa/wishAI";
-import { euros, type Offer } from "@/lib/secret-santa/products";
-import { closedWishes, parseWishes, type ParsedWish } from "@/lib/secret-santa/wishes";
+import { euros, offerRange, type Offer } from "@/lib/secret-santa/products";
+import { closedWishes, parseWishes, wishText, type ParsedWish } from "@/lib/secret-santa/wishes";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ProductSheet } from "./ProductSheet";
 import { TONE } from "./tones";
 import { Btn, TextArea, apiCall } from "./ui";
+import { useHunts, type Hunt } from "./useHunts";
 
 export interface WishItem {
   id: string;
@@ -70,12 +71,16 @@ export function WishTag({ item, footer }: { item: WishItem; footer?: React.React
 export function QuickWishes({ onSaved, autoFocus }: { onSaved: () => void; autoFocus?: boolean }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [hunt, setHunt] = useState<ParsedWish[] | null>(null);
+  // Les envies ouvertes dans la fiche, et celles qui restent dans le texte pendant ce temps.
+  const [open, setOpen] = useState<{ list: ParsedWish[]; rest: ParsedWish[] } | null>(null);
   const [refined, setRefined] = useState<ParsedWish[] | null>(null);
   const [aiStep, setAiStep] = useState<string | null>(null);
-  const wishes = refined ?? parseWishes(text);
+  const wishes = useMemo(() => refined ?? parseWishes(text), [refined, text]);
+  const hunts = useHunts(wishes);
+  const ready = wishes.length > 0 && wishes.every((w) => hunts.of(w)?.state === "found");
   const settled = useSettledWishes(text);
   const write = (v: string) => { setText(v); setRefined(null); };
+  const rewrite = (list: ParsedWish[]) => write(list.map(wishText).join(", "));
   // Option : un petit modèle tourne sur l'appareil. En cas d'échec, on garde le tri simple.
   const refine = async () => {
     setAiStep("Préparation…");
@@ -94,21 +99,31 @@ export function QuickWishes({ onSaved, autoFocus }: { onSaved: () => void; autoF
       if (!(await apiCall("/api/v2/wishlist", { method: "POST", body: wishes[i] }))) { failedFrom = i; break; }
     }
     // En cas d'échec, on ne garde que ce qui n'a pas été enregistré.
-    write(failedFrom < 0 ? "" : wishes.slice(failedFrom).map((w) => w.title).join(", "));
+    rewrite(failedFrom < 0 ? [] : wishes.slice(failedFrom));
     setBusy(false);
     if (failedFrom !== 0) onSaved();
   };
   return (
     <div>
       <TextArea autoFocus={autoFocus} aria-label="Tes envies, en vrac" value={text} disabled={!!aiStep} onChange={(e) => write(e.target.value)} placeholder="Un arbre à chat, une tomme de fromage, un polar à 10 €…" />
-      <ParsedWishes wishes={refined ?? settled} className="mt-3" />
+      {settled.length > 0 && (
+        <ul className="mt-3 grid gap-2 sm:grid-cols-[repeat(auto-fill,minmax(270px,1fr))]" aria-label="Tes cadeaux trouvés">
+          {(refined ?? settled).map((w, i) => (
+            <li key={i} className="min-w-0"><HuntChip wish={w} hunt={hunts.of(w)} disabled={busy || !!aiStep} onOpen={() => setOpen({ list: [w], rest: wishes.filter((_, n) => n !== i) })} /></li>
+          ))}
+        </ul>
+      )}
       <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-        <Btn disabled={!wishes.length || busy || !!aiStep} onClick={() => setHunt(wishes)}>
-          <Search className="h-5 w-5" aria-hidden />{wishes.length > 1 ? `Trouver ces ${wishes.length} cadeaux` : "Trouver ce cadeau"}
+        <Btn disabled={!wishes.length || busy || !!aiStep} onClick={() => setOpen({ list: wishes, rest: [] })}>
+          {ready ? <Check className="h-5 w-5" aria-hidden /> : <Search className="h-5 w-5" aria-hidden />}{ready ? "Valider" : "Trouver"} {wishes.length > 1 ? `ces ${wishes.length} cadeaux` : "ce cadeau"}
         </Btn>
         <Btn variant="ghost" loading={busy} disabled={!wishes.length || !!aiStep} onClick={save}>Ajouter sans chercher</Btn>
       </div>
-      {hunt && <ProductSheet wishes={hunt} onAdded={onSaved} onClose={(left) => { setHunt(null); write(left.map((w) => w.title).join(", ")); }} />}
+      {open && <ProductSheet wishes={open.list} hunts={hunts} onAdded={onSaved} onClose={(left) => {
+        setOpen(null);
+        const same = left.length === open.list.length && left.every((w, i) => w === open.list[i]);
+        if (!same) rewrite([...open.rest, ...left]);
+      }} />}
       {wishes.length > 0 && !refined && canUseOnDeviceAI() && (
         <div className="mt-3">
           <Btn size="sm" variant="ghost" loading={!!aiStep} onClick={refine}>{aiStep ?? "Trier avec l'IA de mon appareil"}</Btn>
@@ -116,6 +131,43 @@ export function QuickWishes({ onSaved, autoFocus }: { onSaved: () => void; autoF
         </div>
       )}
     </div>
+  );
+}
+
+/** Une envie pendant la frappe : reconnue, cherchée, puis trouvée. Même taille à chaque étape, rien ne saute. */
+function HuntChip({ wish, hunt, disabled, onOpen }: { wish: ParsedWish; hunt?: Hunt; disabled?: boolean; onOpen: () => void }) {
+  const [broken, setBroken] = useState<string[]>([]);
+  const options = hunt?.state === "found" ? hunt.result.options : [];
+  const searching = hunt?.state === "searching";
+  const image = options[0]?.images.find((u) => !broken.includes(u));
+  const category = options[0]?.category ?? wish.category;
+  const asked = formatPrice(wish.priceMin, wish.priceMax);
+  const range = offerRange(options.flatMap((o) => o.offers));
+  const price = range.min === null ? "Prix sur le site" : options.length > 1 ? `dès ${euros(range.min)}` : formatPrice(range.min, range.max);
+  const shops = options[0]?.offers ?? [];
+  const more = options.length > 1 ? `${options.length} modèles` : shops.length > 1 ? `${shops.length} boutiques` : shops[0]?.shop;
+  const note = !hunt ? asked || (CATEGORIES[category] ?? CATEGORIES.OTHER).label
+    : hunt.state === "none" ? "Pas trouvé. Précise la marque ?"
+    : hunt.state === "limit" ? "Recherche de retour demain"
+    : hunt.state === "error" ? "Touche pour réessayer" : null;
+  return (
+    <button type="button" disabled={disabled || !hunt} aria-busy={searching} onClick={onOpen}
+      className="pop flex h-[76px] w-full items-center gap-3 rounded-[24px] bg-white p-2 pr-4 text-left text-santa-ink outline-none transition-transform enabled:active:scale-[0.98] focus-visible:ring-4 focus-visible:ring-santa-gold">
+      <span aria-hidden className={cn("relative flex h-[60px] w-[60px] shrink-0 items-center justify-center overflow-hidden rounded-[18px] text-[28px] transition-colors duration-300", searching && "skeleton")} style={{ background: image ? "#fff" : TONE[category] ?? TONE.OTHER }}>
+        {image ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img key={image} src={image} alt="" referrerPolicy="no-referrer" onError={() => setBroken((b) => [...b, image])} className="pop h-full w-full object-contain" />
+        ) : (CATEGORIES[category] ?? CATEGORIES.OTHER).emoji}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[16px] font-bold leading-tight">{options.length === 1 ? options[0].name : wish.title}</span>
+        {searching ? (
+          <span className="mt-2 flex gap-2"><span className="sr-only">Recherche en cours</span><span aria-hidden className="skeleton h-3.5 w-14 rounded-full bg-santa-pink" /><span aria-hidden className="skeleton h-3.5 w-24 rounded-full bg-santa-blush" /></span>
+        ) : options.length ? (
+          <span className="rise mt-1 flex items-baseline gap-2 text-[14px]"><strong className="shrink-0 text-santa-red">{price}</strong>{more && <span className="truncate text-santa-ink/70">{more}</span>}</span>
+        ) : <span className="mt-1 block truncate text-[14px] text-santa-ink/70">{note}</span>}
+      </span>
+    </button>
   );
 }
 

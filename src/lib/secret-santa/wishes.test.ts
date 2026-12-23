@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { closedWishes, parseWishes } from "./wishes";
+import { closedWishes, parseWishes, searchKey, wishText } from "./wishes";
 
 const titles = (s: string) => parseWishes(s).map((w) => w.title);
 
@@ -36,4 +36,17 @@ test("pendant la frappe, aucune étiquette pour un mot inachevé", () => {
     wishes.slice(0, closed).forEach((w) => seen.add(w.title));
   }
   assert.deepEqual([...seen], ["Arbre à chat", "Tomme de fromage", "Masque FPV", "Polar"]);
+});
+test("réécrire une envie garde son prix et son lien", () => {
+  const text = "un polar à 10 €, un plaid entre 30 et 40 €, un roman à moins de 15 €, une lampe à plus de 20 €, une bougie https://exemple.fr/b";
+  const once = parseWishes(text);
+  assert.equal(once.length, 5);
+  assert.deepEqual(parseWishes(once.map(wishText).join(", ")), once);
+});
+test("une même recherche garde la même clé de cache", () => {
+  const key = (title: string, priceMax: number | null = null) => searchKey({ title, priceMax, url: null });
+  assert.equal(key("DJI O4 Pro"), key(" dji  o4 pro"));
+  assert.equal(key("Théière"), key("theiere"));
+  assert.notEqual(key("DJI O4"), key("DJI O4 Pro"));
+  assert.notEqual(key("Polar", 10), key("Polar"));
 });
