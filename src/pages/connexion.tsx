@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Head from "next/head";
+import { Seo } from "@/components/pwa/Seo";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { getProviders, signIn, useSession } from "next-auth/react";
@@ -75,6 +76,7 @@ export default function Connexion() {
   return (
     <div className="grid min-h-[100dvh] grid-cols-1 grid-rows-[auto_1fr] text-santa-ink lg:grid-cols-[1.1fr_1fr] lg:grid-rows-1">
       <Head><title>Connexion · Secret Santa</title></Head>
+      <Seo path="/connexion" title="Entre, il fait froid" description="Connecte-toi pour retrouver tes groupes, tes envies et ton paquet. Sans mot de passe." />
       <aside className="relative flex flex-col overflow-hidden bg-santa-pink px-5 pt-[calc(1rem+env(safe-area-inset-top))] lg:p-10">
         <Link href="/" className="relative z-10 inline-flex min-h-11 items-center self-start font-display text-[24px]">Secret Santa</Link>
         <div className="flex flex-1 items-center justify-center">
