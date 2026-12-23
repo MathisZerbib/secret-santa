@@ -1,4 +1,5 @@
 import { api, requireUser, prisma, HttpError, str, int, date, email, newInviteCode, displayName } from "@/lib/secret-santa/server";
+import { isUnveiled } from "@/lib/secret-santa/unveil";
 import { sendInvitation } from "@/lib/secret-santa/service";
 import { randomBytes } from "crypto";
 
@@ -16,7 +17,7 @@ export default api({
       include: {
         organizer: { select: { name: true, nickname: true } },
         _count: { select: { participants: { where: { status: { not: "DECLINED" } } } } },
-        participants: { where: { userId: user.id }, select: { id: true, status: true, giving: { select: { revealedAt: true } } } },
+        participants: { where: { userId: user.id }, select: { id: true, status: true, giving: { select: { revealedAt: true } }, receiving: { select: { unveiledAt: true } } } },
       },
     });
     return events.map((e) => ({
@@ -34,6 +35,9 @@ export default api({
       participantCount: e._count.participants,
       myStatus: e.participants[0]?.status ?? null,
       hasRevealed: !!e.participants[0]?.giving?.revealedAt,
+      unveiled: isUnveiled(e),
+      // Mon Secret Santa m'attend encore, une fois le secret levé.
+      santaWaiting: isUnveiled(e) && !!e.participants[0]?.receiving && !e.participants[0].receiving.unveiledAt,
     }));
   },
 

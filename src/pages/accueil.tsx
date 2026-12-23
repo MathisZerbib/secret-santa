@@ -10,6 +10,7 @@ import { PAPERS, paperFor } from "@/lib/secret-santa/papers";
 
 /** La seule chose à faire maintenant pour ce groupe. */
 function nextAction(e: EventSummary): { label: string; href: string } {
+  if (e.santaWaiting) return { label: "Découvrir mon Secret Santa", href: `/evenements/${e.id}/jour-j` };
   if (e.status === "DRAWN" && e.myStatus === "JOINED") return { label: e.hasRevealed ? "Revoir à qui j'offre" : "Ouvrir mon paquet", href: `/evenements/${e.id}/tirage` };
   if (e.isOrganizer && e.status === "OPEN") return { label: e.participantCount < 3 ? "Inviter du monde" : "Préparer le tirage", href: `/evenements/${e.id}` };
   return { label: "Voir le groupe", href: `/evenements/${e.id}` };
@@ -25,8 +26,8 @@ export default function Accueil() {
   if (events.failed) return <AppShell><LoadError onRetry={events.reload} /></AppShell>;
 
   const active = (events.data ?? []).filter((e) => !isPast(e));
-  // Un paquet jamais ouvert passe avant tout, puis l'échange le plus proche.
-  const main = active.find((e) => e.status === "DRAWN" && e.myStatus === "JOINED" && !e.hasRevealed) ?? active[0];
+  // Un secret levé passe avant tout, puis un paquet jamais ouvert, puis l'échange le plus proche.
+  const main = active.find((e) => e.santaWaiting) ?? active.find((e) => e.status === "DRAWN" && e.myStatus === "JOINED" && !e.hasRevealed) ?? active[0];
   const others = active.filter((e) => e !== main);
   const first = me.data?.displayName.split(" ")[0];
   const paper = main ? paperFor(main) : PAPERS[0];
@@ -39,10 +40,10 @@ export default function Accueil() {
         <div className="settle relative z-10 order-2 md:order-1">
           <p className="text-[17px] font-bold">{main ? main.name : `Bonjour${first ? ` ${first}` : ""}`}</p>
           <h1 className="mt-1 font-display text-[clamp(3.6rem,15vw,7.5rem)] leading-[0.88]">
-            {!main ? "Qui offre à qui ?" : days > 0 ? <>Plus que<br />{dodos(main.exchangeDate)}</> : dodos(main.exchangeDate)}
+            {!main ? "Qui offre à qui ?" : main.santaWaiting ? <>Qui t&apos;a<br />gâté ?</> : days > 0 ? <>Plus que<br />{dodos(main.exchangeDate)}</> : dodos(main.exchangeDate)}
           </h1>
           <p className="mt-4 text-[17px]">
-            {main ? <>Échange le {formatDate(main.exchangeDate, { weekday: "long", day: "numeric", month: "long" })}</> : "Réunis au moins trois personnes, l'app s'occupe du reste."}
+            {main?.santaWaiting ? "Le secret est levé. Fais ton pari, puis ouvre." : main ? <>Échange le {formatDate(main.exchangeDate, { weekday: "long", day: "numeric", month: "long" })}</> : "Réunis au moins trois personnes, l'app s'occupe du reste."}
           </p>
           <Link href={action.href} className={btnClass({ variant: paper.ink === "#3d0511" ? "primary" : "cream" }, "mt-6 w-full sm:w-auto")}>{action.label}</Link>
         </div>

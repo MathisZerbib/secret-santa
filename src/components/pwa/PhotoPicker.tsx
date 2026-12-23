@@ -10,7 +10,7 @@ const LONG_SIDE = 900;
 const NOTHING: ParsedWish[] = [];
 
 /** Réduit une image sur l'appareil avant l'envoi : une photo de téléphone passe de plusieurs Mo à moins de 200 Ko. */
-async function shrink(file: Blob): Promise<string> {
+export async function shrink(file: Blob): Promise<string> {
   const source = URL.createObjectURL(file);
   const image = new Image();
   image.src = source;

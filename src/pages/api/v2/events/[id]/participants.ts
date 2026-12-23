@@ -1,6 +1,7 @@
 import { randomBytes } from "crypto";
 import { api, requireUser, prisma, HttpError, loadEventFor, str, email } from "@/lib/secret-santa/server";
 import { sendInvitation } from "@/lib/secret-santa/service";
+import { withdraw } from "@/lib/secret-santa/withdraw";
 
 async function organizerOpenEvent(req: Parameters<Parameters<typeof api>[0][string] & {}>[0], res: Parameters<Parameters<typeof api>[0][string] & {}>[1]) {
   const user = await requireUser(req, res);
@@ -43,6 +44,15 @@ export default api({
       const sent = await Promise.all(pending.map((p) => sendInvitation(event.id, p.id)));
       return { sent: sent.filter(Boolean).length };
     }
+    // Quelqu'un d'autre prend la place, avec le même destinataire.
+    if (b.action === "replace") {
+      const name = str(b.name, 100);
+      if (!name) throw new HttpError(400, "Écris le prénom de la personne qui prend la place.");
+      const mail = email(b.email);
+      if (str(b.email) && !mail) throw new HttpError(400, "Cette adresse e-mail n'est pas valide.");
+      const { changed, newId } = await withdraw(event.id, String(b.participantId), { byOrganizer: true, replacement: { name, email: mail } });
+      return { changed, id: newId };
+    }
     if (event.status !== "OPEN") throw new HttpError(409, "Le tirage a déjà eu lieu.");
     if (b.action === "exclusion") {
       const [aId, bId] = [String(b.aId), String(b.bId)];
@@ -69,12 +79,10 @@ export default api({
     throw new HttpError(400, "Action inconnue.");
   },
 
-  // Retirer un participant (avant le tirage uniquement).
+  // Retirer un participant. Après le tirage, la chaîne se referme sans lui.
   DELETE: async (req, res) => {
     const { event } = await organizerOpenEvent(req, res);
-    if (event.status !== "OPEN")
-      throw new HttpError(409, "Après le tirage, contacte le support pour remplacer un participant.");
-    await prisma.participant.deleteMany({ where: { id: String(req.query.participantId), eventId: event.id } });
-    return { ok: true };
+    const { changed, relaxed } = await withdraw(event.id, String(req.query.participantId), { byOrganizer: true });
+    return { changed, relaxed };
   },
 });

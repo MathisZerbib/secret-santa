@@ -19,12 +19,19 @@ export interface EventSummary {
   participantCount: number;
   myStatus: string | null;
   hasRevealed: boolean;
+  /** Le secret est levé. */
+  unveiled: boolean;
+  /** Il me reste à découvrir qui m'a gâté. */
+  santaWaiting: boolean;
 }
 
-export function isPast(e: Pick<EventSummary, "status" | "exchangeDate">) {
+export function isPast(e: Pick<EventSummary, "status" | "exchangeDate" | "santaWaiting">) {
+  // Tant que je n'ai pas découvert mon Secret Santa, l'échange n'est pas fini pour moi.
+  if (e.santaWaiting) return false;
   return e.status === "DONE" || daysUntil(e.exchangeDate) < 0;
 }
 export function statusLine(e: EventSummary) {
+  if (e.santaWaiting) return "Qui t'a gâté ?";
   if (isPast(e)) return "Échange terminé";
   if (e.status === "OPEN") return e.participantCount < 3 ? "Il manque du monde" : "Tirage à lancer";
   if (e.myStatus !== "JOINED") return "Tirage fait";
@@ -43,7 +50,7 @@ export default function EventGift({ e }: { e: EventSummary }) {
         <p className="line-clamp-2 break-words font-display text-[24px] leading-[1.05]">{e.name}</p>
         <p className="mt-2 font-bold">{statusLine(e)}</p>
         <p className="mt-0.5 text-[14px] opacity-85">
-          {isPast(e) ? formatDate(e.exchangeDate) : `${countdownLabel(e.exchangeDate)}, ${e.participantCount} participant${e.participantCount > 1 ? "s" : ""}`}
+          {isPast(e) || e.santaWaiting ? formatDate(e.exchangeDate) : `${countdownLabel(e.exchangeDate)}, ${e.participantCount} participant${e.participantCount > 1 ? "s" : ""}`}
         </p>
       </div>
     </Link>

@@ -188,8 +188,23 @@ model Assignment {
   receiver   Participant @relation("Receiver", fields: [receiverId], references: [id], onDelete: Cascade)
   revealedAt DateTime?
   createdAt  DateTime    @default(now())
+  // Jour J, écrit par la personne qui a reçu le cadeau : son pari, sa découverte, son merci.
+  guessedId  String?
+  unveiledAt DateTime?
+  thanks     String?     @db.VarChar(400)
+  thankedAt  DateTime?
+  photo      GiftPhoto?
 
   @@index([eventId])
+}
+
+// Photo souvenir du cadeau reçu. À part, pour ne pas alourdir les listes.
+model GiftPhoto {
+  assignmentId String     @id
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  type         String     @db.VarChar(20)
+  data         Bytes
+  updatedAt    DateTime   @updatedAt
 }
 
 model WishlistItem {

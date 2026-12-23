@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import QRCode from "react-qr-code";
-import { CalendarPlus, Copy, Mail, MessageCircle, Pencil, Plus, QrCode, Send, Settings2, Share2, Trash2, X } from "lucide-react";
+import { CalendarPlus, Copy, LogOut, Mail, MessageCircle, Pencil, Plus, QrCode, Send, Settings2, Share2, Trash2, X } from "lucide-react";
 import AppShell, { BackLink } from "@/components/pwa/AppShell";
 import { DRAW_TIME, DrawCelebration } from "@/components/pwa/DrawCelebration";
+import { Leaving, PersonSheet, Unveil } from "@/components/pwa/GroupChanges";
 import { Gift3D } from "@/components/pwa/Gift3D";
 import { PaperPicker } from "@/components/pwa/PaperPicker";
 import { Avatar, Btn, Card, Confirm, Field, Input, LoadError, Select, Sheet, Spinner, TextArea, apiCall, btnClass, useApi } from "@/components/pwa/ui";
@@ -22,10 +23,11 @@ interface Detail {
     id: string; name: string; description: string | null; imageUrl: string | null; exchangeDate: string; signupDeadline: string | null;
     budgetMin: number | null; budgetMax: number | null; currency: string; location: string | null; isRemote: boolean;
     rules: string | null; status: "OPEN" | "DRAWN" | "DONE"; inviteCode: string; organizerName: string;
+    unveiled: boolean; canUnveil: boolean;
   };
   isOrganizer: boolean;
   emailRecipientCount?: number;
-  me: { id: string; status: string; giftPreferences: string | null } | null;
+  me: { id: string; status: string; giftPreferences: string | null; santaWaiting: boolean } | null;
   participants: Person[];
   exclusions: Array<[string, string]>;
 }
@@ -43,9 +45,8 @@ export default function EventPage() {
   const stamp = data ? `${data.participants.map((p) => `${p.id}${p.household ?? ""}${p.status}`).join()}${data.exclusions.join()}` : "";
   const check = useApi<DrawCheck>(canCheck ? `/api/v2/events/${id}/draw?v=${encodeURIComponent(stamp).slice(-900)}` : null);
 
-  const [sheet, setSheet] = useState<null | "invite" | "draw" | "rules" | "message" | "edit" | "delete">(null);
+  const [sheet, setSheet] = useState<null | "invite" | "draw" | "rules" | "message" | "edit" | "delete" | "unveil" | "leave">(null);
   const [person, setPerson] = useState<Person | null>(null);
-  const [removing, setRemoving] = useState<Person | null>(null);
   const [draw, setDraw] = useState<null | "drawing" | "done">(null);
   const [prefs, setPrefs] = useState<string | null>(null);
   const [names, setNames] = useState("");
@@ -68,7 +69,9 @@ export default function EventPage() {
   const light = paper.ink === "#3d0511";
   const onPaper = light ? "primary" as const : "cream" as const;
   const open = e.status === "OPEN";
-  const past = e.status === "DONE" || daysUntil(e.exchangeDate) < 0;
+  const missed = open && daysUntil(e.exchangeDate) < 0;
+  // Après le tirage, le groupe bouge encore jusqu'à ce que le secret soit levé.
+  const settled = e.unveiled;
   const active = participants.filter((p) => p.status !== "DECLINED");
   const waiting = active.filter((p) => p.status === "INVITED");
   const missing = Math.max(0, 3 - active.length);
@@ -129,7 +132,9 @@ export default function EventPage() {
   };
 
   // Une seule action principale, selon l'étape du groupe et le rôle.
-  const main = past ? { title: "C'était bien ?", text: "L'échange est passé. Tu pourras repartir de ce groupe l'an prochain.", cta: isOrganizer ? <Link href={`/evenements/nouveau?from=${e.id}`} className={btnClass({ variant: onPaper })}>Refaire un tour avec eux</Link> : null }
+  const main = settled ? { title: me?.santaWaiting ? "Qui t'a gâté ?" : "C'était bien ?", text: "Le secret est levé. Les mots et les photos de tout le groupe sont dans les souvenirs.", cta: <><Link href={`/evenements/${e.id}/jour-j`} className={btnClass({ variant: onPaper })}>{me?.santaWaiting ? "Mon Secret Santa" : "Voir les souvenirs"}</Link>{isOrganizer && <Link href={`/evenements/nouveau?from=${e.id}`} className={btnClass({ variant: light ? "secondary" : "ink" })}>Refaire un tour avec eux</Link>}</> }
+    : missed ? { title: "La date est passée", text: isOrganizer ? "Le tirage n'a pas eu lieu. Choisis une nouvelle date et c'est reparti." : `Le tirage n'a pas eu lieu. ${e.organizerName} peut choisir une nouvelle date.`, cta: isOrganizer ? <Btn variant={onPaper} onClick={() => setSheet("edit")}>Changer la date</Btn> : null }
+    : e.canUnveil ? { title: "C'est le jour J", text: isOrganizer ? "Une fois tous les cadeaux ouverts, lève le secret : chacun saura qui l'a gâté." : `Quand tous les cadeaux seront ouverts, ${e.organizerName} lèvera le secret.`, cta: <>{isOrganizer && <Btn variant={onPaper} onClick={() => setSheet("unveil")}>Lever le secret</Btn>}{me && <Link href={`/evenements/${e.id}/tirage`} className={btnClass({ variant: isOrganizer ? (light ? "secondary" : "ink") : onPaper })}>Voir à qui j&apos;offre</Link>}</> }
     : !open ? (me
       ? { title: dodos(e.exchangeDate), text: "Le tirage est fait. Ton paquet n'attend que toi.", cta: <Link href={`/evenements/${e.id}/tirage`} className={btnClass({ variant: onPaper })}>Voir à qui j&apos;offre</Link> }
       : { title: "C'est tiré", text: "Chacun a reçu son nom de son côté.", cta: null })
@@ -144,7 +149,7 @@ export default function EventPage() {
         <div className="flex items-center gap-3">
           <BackLink href="/evenements" />
           <h1 className="min-w-0 flex-1 truncate text-[18px] font-bold">{e.name}</h1>
-          {isOrganizer && <Btn size="sm" variant="secondary" aria-label="Modifier le groupe" className="px-3 sm:px-4" onClick={() => setSheet("edit")}><Pencil className="h-4 w-4" /><span className="hidden sm:inline">Modifier</span></Btn>}
+          {isOrganizer && !settled && <Btn size="sm" variant="secondary" aria-label="Modifier le groupe" className="px-3 sm:px-4" onClick={() => setSheet("edit")}><Pencil className="h-4 w-4" /><span className="hidden sm:inline">Modifier</span></Btn>}
         </div>
         <div className="grid items-center md:grid-cols-[1.25fr_1fr]">
           <div className="settle order-2 md:order-1">
@@ -191,10 +196,10 @@ export default function EventPage() {
                     <p className="truncate text-[17px] font-bold">{p.displayName}{p.isMe && <span className="font-normal text-santa-ink/65"> (toi)</span>}</p>
                     <p className={`text-[14px] ${p.status === "JOINED" ? "text-santa-green" : "text-santa-ink/65"}`}>{p.status === "JOINED" ? "A rejoint" : p.status === "DECLINED" ? "Ne participe pas" : "Pas encore rejoint"}</p>
                   </div>
-                  {isOrganizer && p.claimToken && (
+                  {isOrganizer && p.claimToken && p.status !== "DECLINED" && (
                     <Btn size="sm" variant="secondary" aria-label={`Envoyer son lien personnel à ${p.displayName}`} onClick={() => share(`${inviteUrl}?p=${encodeURIComponent(p.claimToken!)}`, `${p.displayName}, voici ta place dans le Secret Santa « ${e.name} »`)}>Son lien</Btn>
                   )}
-                  {isOrganizer && open && !p.isMe && <button type="button" aria-label={`Modifier ${p.displayName}`} onClick={() => setPerson(p)} className="flex h-11 w-9 items-center justify-center rounded-full text-santa-ink/60 hover:bg-santa-blush hover:text-santa-ink"><Settings2 className="h-5 w-5" /></button>}
+                  {isOrganizer && !settled && !p.isMe && p.status !== "DECLINED" && <button type="button" aria-label={`Modifier ${p.displayName}`} onClick={() => setPerson(p)} className="flex h-11 w-9 items-center justify-center rounded-full text-santa-ink/60 hover:bg-santa-blush hover:text-santa-ink"><Settings2 className="h-5 w-5" /></button>}
                 </li>
               ))}
             </ul>
@@ -238,14 +243,14 @@ export default function EventPage() {
               {e.signupDeadline && open && <div><dt className="text-[14px] text-santa-ink/70">Inscriptions jusqu&apos;au</dt><dd className="font-bold">{formatDate(e.signupDeadline)}</dd></div>}
             </dl>
             {(e.description || e.rules) && <p className="mt-4 whitespace-pre-wrap break-words border-t-2 border-dashed border-santa-ink/15 pt-4">{[e.description, e.rules].filter(Boolean).join("\n\n")}</p>}
-            {!past && <Btn size="sm" variant="secondary" className="mt-5" onClick={() => downloadCalendar(e, inviteUrl)}><CalendarPlus className="h-4 w-4" />Mettre dans mon agenda</Btn>}
+            {!settled && !missed && <Btn size="sm" variant="secondary" className="mt-5" onClick={() => downloadCalendar(e, inviteUrl)}><CalendarPlus className="h-4 w-4" />Mettre dans mon agenda</Btn>}
           </Card>
-          {isOrganizer && (
+          {(isOrganizer || (me && !settled)) && (
             <div className="flex flex-col items-start gap-1">
-              {open && <Btn variant="ghost" onClick={() => setSheet("rules")}><Settings2 className="h-5 w-5" />Qui ne doit pas se tirer</Btn>}
-              <Btn variant="ghost" onClick={() => setSheet("message")}><Mail className="h-5 w-5" />Écrire au groupe</Btn>
-              {e.status === "DRAWN" && <Btn variant="ghost" disabled={busy} onClick={() => run("PATCH", "", { status: "DONE" })}>Marquer l&apos;échange comme terminé</Btn>}
-              <Btn variant="ghost" onClick={() => setSheet("delete")}><Trash2 className="h-5 w-5" />Supprimer le groupe</Btn>
+              {isOrganizer && open && <Btn variant="ghost" onClick={() => setSheet("rules")}><Settings2 className="h-5 w-5" />Qui ne doit pas se tirer</Btn>}
+              {isOrganizer && <Btn variant="ghost" onClick={() => setSheet("message")}><Mail className="h-5 w-5" />Écrire au groupe</Btn>}
+              {me && !settled && <Btn variant="ghost" onClick={() => setSheet("leave")}><LogOut className="h-5 w-5" />{isOrganizer ? "Ne plus jouer" : "Quitter le groupe"}</Btn>}
+              {isOrganizer && <Btn variant="ghost" onClick={() => setSheet("delete")}><Trash2 className="h-5 w-5" />Supprimer le groupe</Btn>}
             </div>
           )}
         </div>
@@ -277,7 +282,7 @@ export default function EventPage() {
           </div>
         ) : (
           <>
-            <p className="text-[17px]">Après le tirage, plus personne ne peut rejoindre le groupe ni en sortir.</p>
+            <p className="text-[17px]">Après le tirage, plus personne ne peut s&apos;ajouter. Si quelqu&apos;un se désiste, tu pourras le retirer ou le remplacer sans tout refaire.</p>
             {waiting.length > 0 && <p className="mt-3 rounded-[20px] bg-santa-butter p-4">{waiting.map((p) => p.displayName).join(", ")} {waiting.length > 1 ? "n'ont" : "n'a"} pas encore rejoint, mais {waiting.length > 1 ? "seront tirés" : "sera tiré"} quand même. Pense à envoyer {waiting.length > 1 ? "à chacun son lien" : "son lien"} ensuite.</p>}
             <div className="mt-6 flex flex-col gap-2 sm:flex-row-reverse"><Btn onClick={launch}>Lancer le tirage</Btn><Btn variant="ghost" onClick={() => setSheet(null)}>Pas encore</Btn></div>
           </>
@@ -286,22 +291,13 @@ export default function EventPage() {
 
       {sheet === "rules" && <RulesSheet onClose={() => setSheet(null)} people={active} exclusions={data.exclusions} pName={pName} busy={busy} check={check.data} run={run} />}
       {sheet === "message" && <MessageSheet onClose={() => setSheet(null)} api={api} count={data.emailRecipientCount ?? 0} />}
-      {sheet === "edit" && <EditSheet onClose={() => setSheet(null)} event={e} canEdit={open} busy={busy} run={run} />}
+      {sheet === "edit" && <EditSheet onClose={() => setSheet(null)} event={e} drawn={!open} busy={busy} run={run} />}
       <Confirm open={sheet === "delete"} onClose={() => setSheet(null)} title="Supprimer le groupe ?" text="Le groupe, la liste des participants et le tirage seront effacés pour tout le monde." action="Supprimer"
         onConfirm={async () => { if (await apiCall(api, { method: "DELETE" })) await router.replace("/evenements"); }} />
 
-      <Sheet open={!!person} onClose={() => setPerson(null)} title={person?.displayName ?? ""}>
-        {person && (
-          <div className="space-y-4">
-            {person.email && <p className="break-words">{person.email}</p>}
-            <p className="text-[17px]">{person.hasAccount ? "Cette personne a rejoint le groupe avec son compte." : "Cette personne n'a pas encore relié son compte. Envoie-lui son lien personnel : il lui rend sa place et son paquet."}</p>
-            {person.claimToken && <Btn block variant="secondary" onClick={() => copy(`${inviteUrl}?p=${encodeURIComponent(person.claimToken!)}`)}><Copy className="h-5 w-5" />Copier son lien personnel</Btn>}
-            <Btn block variant="danger" onClick={() => { setRemoving(person); setPerson(null); }}><Trash2 className="h-5 w-5" />Retirer du groupe</Btn>
-          </div>
-        )}
-      </Sheet>
-      <Confirm open={!!removing} onClose={() => setRemoving(null)} title={`Retirer ${removing?.displayName} ?`} text="Cette personne ne fera plus partie du tirage." action="Retirer"
-        onConfirm={() => run("DELETE", `/participants?participantId=${removing?.id}`)} />
+      {person && <PersonSheet key={person.id} person={person} api={api} drawn={!open} link={person.claimToken ? `${inviteUrl}?p=${encodeURIComponent(person.claimToken)}` : null} onCopy={copy} onClose={() => setPerson(null)} onChanged={reload} />}
+      <Leaving open={sheet === "leave"} onClose={() => setSheet(null)} api={api} drawn={!open} organizer={isOrganizer} onLeft={async () => { if (isOrganizer) await reload(); else await router.replace("/evenements"); }} />
+      <Unveil open={sheet === "unveil"} onClose={() => setSheet(null)} api={api} onDone={async () => { if (me) await router.push(`/evenements/${e.id}/jour-j`); else await reload(); }} />
 
       {draw && <DrawCelebration paper={paper} people={active.map((p) => ({ name: p.displayName, me: p.id === me?.id }))} done={draw === "done"} continueLabel={me ? "Ouvrir mon paquet" : "Revenir au groupe"}
         onContinue={() => { if (me) void router.push(`/evenements/${e.id}/tirage`); else setDraw(null); }} />}
@@ -367,33 +363,34 @@ function MessageSheet({ onClose, api, count }: { onClose: () => void; api: strin
   );
 }
 
-function EditSheet({ onClose, event: e, canEdit, busy, run }: { onClose: () => void; event: Detail["event"]; canEdit: boolean; busy: boolean; run: Run }) {
-  const local = new Date(e.exchangeDate);
+function EditSheet({ onClose, event: e, drawn, busy, run }: { onClose: () => void; event: Detail["event"]; drawn: boolean; busy: boolean; run: Run }) {
+  const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  // Après le tirage, l'échange ne peut pas reculer dans le passé.
+  const earliest = [day(new Date()), day(new Date(e.exchangeDate))].sort()[0];
   const [f, setF] = useState({
-    name: e.name, paper: paperFor(e).id, exchangeDate: `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, "0")}-${String(local.getDate()).padStart(2, "0")}`,
+    name: e.name, paper: paperFor(e).id, exchangeDate: day(new Date(e.exchangeDate)),
     budgetMin: e.budgetMin?.toString() ?? "", budgetMax: e.budgetMax?.toString() ?? "", location: e.location ?? "", description: e.description ?? "",
   });
   const bad = !!f.budgetMin && !!f.budgetMax && +f.budgetMin > +f.budgetMax;
   return (
     <Sheet open onClose={onClose} title="Modifier le groupe">
-      {!canEdit ? <p className="text-[17px]">Le tirage est fait : les informations du groupe ne peuvent plus changer. Écris au groupe pour prévenir d&apos;un changement de lieu ou d&apos;heure.</p> : (
         <form className="space-y-5" onSubmit={async (ev) => {
           ev.preventDefault();
           const { paper, exchangeDate, ...rest } = f;
-          if (await run("PATCH", "", { ...rest, imageUrl: `paper:${paper}`, exchangeDate: new Date(`${exchangeDate}T18:00:00`).toISOString() })) onClose();
+          if (await run("PATCH", "", { ...rest, imageUrl: `paper:${paper}`, exchangeDate: exchangeDate === day(new Date(e.exchangeDate)) ? undefined : new Date(`${exchangeDate}T18:00:00`).toISOString() })) onClose();
         }}>
           <Field label="Nom"><Input required maxLength={120} value={f.name} onChange={(ev) => setF({ ...f, name: ev.target.value })} /></Field>
           <PaperPicker value={f.paper} onChange={(paper) => setF({ ...f, paper })} />
-          <Field label="Date de l'échange"><Input required type="date" value={f.exchangeDate} onChange={(ev) => setF({ ...f, exchangeDate: ev.target.value })} /></Field>
-          <div className="grid grid-cols-2 gap-3">
+          <Field label="Date de l'échange"><Input required type="date" min={drawn ? earliest : undefined} value={f.exchangeDate} onChange={(ev) => setF({ ...f, exchangeDate: ev.target.value })} /></Field>
+          {!drawn && <div className="grid grid-cols-2 gap-3">
             <Field label="Budget min"><Input inputMode="numeric" value={f.budgetMin} onChange={(ev) => setF({ ...f, budgetMin: digits(ev.target.value) })} /></Field>
             <Field label="Budget max" error={bad ? "Plus petit que le minimum." : null}><Input inputMode="numeric" value={f.budgetMax} onChange={(ev) => setF({ ...f, budgetMax: digits(ev.target.value) })} /></Field>
-          </div>
+          </div>}
           <Field label="Lieu"><Input maxLength={300} value={f.location} onChange={(ev) => setF({ ...f, location: ev.target.value })} placeholder="Chez Mamie, à 19 h" /></Field>
           <Field label="Un mot pour le groupe"><TextArea maxLength={2000} value={f.description} onChange={(ev) => setF({ ...f, description: ev.target.value })} /></Field>
+          {drawn && <p className="rounded-[20px] bg-santa-butter p-4">Le tirage ne bouge pas. Si tu changes la date ou le lieu, tout le groupe reçoit un e-mail. Le budget, lui, reste fixé : des cadeaux sont peut-être déjà achetés.</p>}
           <Btn type="submit" block loading={busy} disabled={bad || !f.name.trim() || !f.exchangeDate}>Enregistrer</Btn>
         </form>
-      )}
     </Sheet>
   );
 }
