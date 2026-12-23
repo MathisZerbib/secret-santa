@@ -5,6 +5,7 @@ import { useRouter } from "next/router";
 import { getProviders, signIn, useSession } from "next-auth/react";
 import { Gift3D } from "@/components/pwa/Gift3D";
 import { Btn, Field, Input, Spinner } from "@/components/pwa/ui";
+import { localPath } from "@/lib/secret-santa/format";
 import { PAPERS, paperById } from "@/lib/secret-santa/papers";
 
 const ERRORS: Record<string, string> = {
@@ -18,8 +19,7 @@ const ERRORS: Record<string, string> = {
 export default function Connexion() {
   const router = useRouter();
   const { status } = useSession();
-  const requestedCallback = typeof router.query.callbackUrl === "string" ? router.query.callbackUrl : "/accueil";
-  const callbackUrl = requestedCallback.startsWith("/") && !requestedCallback.startsWith("//") ? requestedCallback : "/accueil";
+  const callbackUrl = localPath(router.query.callbackUrl);
   const creating = callbackUrl.startsWith("/evenements/nouveau");
   const paper = paperById(new URLSearchParams(callbackUrl.split("?")[1]).get("paper") ?? "") ?? PAPERS[1];
   const accepted = router.query.accepted === "1";
@@ -64,10 +64,13 @@ export default function Connexion() {
 
   const go = async (provider: "google" | "apple" | "email") => {
     setBusy(provider);
-    const consentCallback = `/connexion?accepted=1&callbackUrl=${encodeURIComponent(callbackUrl)}`;
+    const consentCallback = `/api/v2/entree?to=${encodeURIComponent(callbackUrl)}`;
     await signIn(provider, provider === "email" ? { email, callbackUrl: consentCallback } : { callbackUrl: consentCallback });
     setBusy(null);
   };
+
+  // Reprise après un accord mal enregistré : un seul écran de chargement jusqu'à la page voulue.
+  if (accepted && status !== "unauthenticated" && !consentError) return <Spinner />;
 
   return (
     <div className="grid min-h-[100dvh] grid-cols-1 grid-rows-[auto_1fr] text-santa-ink lg:grid-cols-[1.1fr_1fr] lg:grid-rows-1">
@@ -82,7 +85,7 @@ export default function Connexion() {
 
       <main className="flex justify-center bg-santa-cream px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-9 lg:items-center">
         <div className="settle w-full max-w-md">
-          {status === "loading" || (status === "authenticated" && !consentError) ? <Spinner inline /> : verify ? (
+          {verify ? (
             <div className="rise">
               <h1 className="font-display text-[clamp(2.6rem,9vw,4rem)] leading-[0.95]">Regarde tes mails</h1>
               <p className="mt-4 text-[18px]">Le lien de connexion vient de partir. Il marche pendant 24 heures. Rien reçu ? Jette un œil aux indésirables.</p>

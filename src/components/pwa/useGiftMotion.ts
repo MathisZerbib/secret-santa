@@ -9,7 +9,7 @@ const CLOSED: GiftView = { x: 0.98, top: 1.2, bottom: 0.78 };
 const OPENED: GiftView = { x: 1.3, top: 2.35, bottom: 0.78 };
 const INTRO = 2.2;
 
-interface Options { paper: GiftPaper; size: number; angle: number; move: GiftMove; open?: boolean; shake?: boolean; turnable?: boolean }
+interface Options { paper: GiftPaper; size: number; angle: number; move: GiftMove; open?: boolean; shake?: boolean; turnable?: boolean; landed?: boolean }
 
 /** Arrivée : la boîte tombe et s'écrase un peu, le couvercle se pose, le nœud se gonfle. */
 function intro(t: number) {
@@ -39,7 +39,7 @@ export function useGiftMotion(options: Options) {
   const opts = useRef(options);
   const wake = useRef<() => void>(() => {});
   const s = useRef({ ry: options.angle, v: 0, y: 0, vy: 0, lid: options.open ? 1 : 0, vlid: 0, twist: 0, vtwist: 0, flex: 0, vflex: 0, drag: null as null | { id: number; x: number; at: number } });
-  const { paper, size, angle, move, open, shake, turnable } = options;
+  const { paper, size, angle, move, open, shake, turnable, landed } = options;
 
   useEffect(() => {
     // Changer de papier fait sauter et tournoyer le paquet.
@@ -60,6 +60,9 @@ export function useGiftMotion(options: Options) {
     let visible = false;
     let view: GiftView | null = null;
     let drawnSize = 0;
+    const placed = () => landed || "moved" in document.documentElement.dataset;
+    // L'angle suit l'horloge : si l'écran de chargement est remonté, le paquet continue de tourner sans saut.
+    if (landed) { s.current.ry = (performance.now() / 1000 * 30) % 360; s.current.v = 30; }
 
     const render = (pose: GiftPose) => {
       const gift = giftRenderer();
@@ -97,7 +100,7 @@ export function useGiftMotion(options: Options) {
         return;
       }
       // L'arrivée animée ne se joue que sur la première page ; ensuite le paquet est déjà posé.
-      if (!born) born = "moved" in document.documentElement.dataset ? now - INTRO * 1000 : now;
+      if (!born) born = placed() ? now - INTRO * 1000 : now;
       // Deux petits pas par image : les ressorts restent stables si le téléphone rame.
       const dt = Math.min(0.04, (now - (last || now)) / 1000) / 2;
       last = now;
@@ -142,11 +145,11 @@ export function useGiftMotion(options: Options) {
     wake.current = start;
     giftRenderer()?.onPaper.add(start);
     // Première image tout de suite, avant même que la page soit montrée.
-    if ("moved" in document.documentElement.dataset && el.offsetParent) tick(performance.now());
+    if (placed() && el.getClientRects().length) tick(performance.now());
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) start(); }, { threshold: 0.2 });
     io.observe(el);
     return () => { io.disconnect(); cancelAnimationFrame(raf); giftRenderer()?.onPaper.delete(start); wake.current = () => {}; };
-  }, []);
+  }, [landed]);
 
   const handlers = turnable ? {
     onPointerDown: (e: PointerEvent<HTMLDivElement>) => {

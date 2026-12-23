@@ -62,3 +62,6 @@ export function countdownLabel(d: string | Date) {
   if (n === 0) return "C'est aujourd'hui !";
   return "Passé";
 }
+
+/** Adresse interne où renvoyer après la connexion ; tout ce qui sort du site retombe sur l'accueil. */
+export const localPath = (v: unknown) => (typeof v === "string" && /^\/(?![/\\])/.test(v) && !/[\u0000-\u001f]/.test(v) ? v : "/accueil");

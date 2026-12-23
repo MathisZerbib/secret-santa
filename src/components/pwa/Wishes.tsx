@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { CATEGORIES, formatPrice } from "@/lib/secret-santa/format";
 import { canUseOnDeviceAI, refineWithAI } from "@/lib/secret-santa/wishAI";
-import { parseWishes, type ParsedWish } from "@/lib/secret-santa/wishes";
+import { closedWishes, parseWishes, type ParsedWish } from "@/lib/secret-santa/wishes";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Btn, TextArea, apiCall } from "./ui";
@@ -60,6 +60,7 @@ export function QuickWishes({ onSaved, autoFocus }: { onSaved: () => void; autoF
   const [refined, setRefined] = useState<ParsedWish[] | null>(null);
   const [aiStep, setAiStep] = useState<string | null>(null);
   const wishes = refined ?? parseWishes(text);
+  const settled = useSettledWishes(text);
   const write = (v: string) => { setText(v); setRefined(null); };
   // Option : un petit modèle tourne sur l'appareil. En cas d'échec, on garde le tri simple.
   const refine = async () => {
@@ -86,7 +87,7 @@ export function QuickWishes({ onSaved, autoFocus }: { onSaved: () => void; autoF
   return (
     <div>
       <TextArea autoFocus={autoFocus} aria-label="Tes envies, en vrac" value={text} disabled={!!aiStep} onChange={(e) => write(e.target.value)} placeholder="Un arbre à chat, une tomme de fromage, un polar à 10 €…" />
-      <ParsedWishes wishes={wishes} className="mt-3" />
+      <ParsedWishes wishes={refined ?? settled} className="mt-3" />
       <Btn className="mt-4 w-full sm:w-auto" loading={busy} disabled={!wishes.length} onClick={save}>
         {wishes.length > 1 ? `Ajouter ces ${wishes.length} envies` : "Ajouter à ma liste"}
       </Btn>
@@ -100,6 +101,18 @@ export function QuickWishes({ onSaved, autoFocus }: { onSaved: () => void; autoF
   );
 }
 
+/** Les envies à montrer : une envie apparaît une fois finie (virgule, « et », ou petite pause), jamais au milieu d'un mot. */
+export function useSettledWishes(text: string): ParsedWish[] {
+  const wishes = parseWishes(text);
+  const total = wishes.length;
+  const [paused, setPaused] = useState(0);
+  useEffect(() => {
+    const t = window.setTimeout(() => setPaused(total), 450);
+    return () => window.clearTimeout(t);
+  }, [text, total]);
+  return wishes.slice(0, Math.max(paused, closedWishes(text, total)));
+}
+
 export function ParsedWishes({ wishes, className }: { wishes: ParsedWish[]; className?: string }) {
   if (!wishes.length) return null;
   return (
@@ -107,7 +120,7 @@ export function ParsedWishes({ wishes, className }: { wishes: ParsedWish[]; clas
       {wishes.map((w, i) => {
         const price = formatPrice(w.priceMin, w.priceMax);
         return (
-          <li key={`${i}-${w.category}`} className="pop inline-flex max-w-full items-center gap-2 rounded-full py-2 pl-3 pr-4 text-[15px] font-bold text-santa-ink" style={{ background: TONE[w.category] }}>
+          <li key={i} className="pop transition-colors duration-300 inline-flex max-w-full items-center gap-2 rounded-full py-2 pl-3 pr-4 text-[15px] font-bold text-santa-ink" style={{ background: TONE[w.category] }}>
             <span aria-hidden>{CATEGORIES[w.category].emoji}</span>
             <span className="truncate">{w.title}</span>
             {price && <span className="shrink-0 font-normal">{price}</span>}

@@ -38,6 +38,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
   - `useGiftMotion.ts` : arrivée, inertie, balancement, souplesse du nœud. La boucle s'arrête hors écran, image fixe si l'appareil demande moins d'animations.
 - `pageTransitions.ts` : fondu entre les pages (View Transitions). Il enveloppe `router.change` de Next, à vérifier après une mise à jour de Next. L'ancienne page reste affichée jusqu'aux données de la suivante ; `useApi` garde les réponses en mémoire, vidées à chaque écriture.
 - `Spinner.tsx` : chargement plein écran avec le paquet 3D.
+- `api/v2/entree` : retour de Google ou du lien e-mail. Enregistre l'accord et redirige aussitôt, sans repasser par `/connexion`.
 - `vercel.json` : pas de prévisualisation pour les branches `claude/*`, pour garder le quota gratuit (100 déploiements par jour, tous projets confondus) à la production.
 - `motion.tsx` : `Rising` (titres mot à mot), `Stagger` (blocs en cascade), `useSeen`. Styles dans la partie « Mouvement » de `globals.css`. `Toy` (Velvet.tsx) anime les objets en velours.
 - Aplats francs, pas de verre dépoli ni de dégradé décoratif. Boutons « cousus » (`.stitch`), bords crantés (`.pinked`). Typo : Caprasimo (titres) + Figtree (texte). Tokens Tailwind `santa.*`.
