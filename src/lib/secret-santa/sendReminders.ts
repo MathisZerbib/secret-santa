@@ -4,8 +4,10 @@ import { sendPush } from "./push";
 import { personalPath } from "./service";
 import { dueReminders, reminderMessage, type Due } from "./reminders";
 
-/** Gmail accepte environ 500 e-mails par jour : il en reste pour les connexions et les invitations. */
-const MAX_EMAILS = 200;
+/** Par passage. Gmail accepte environ 500 e-mails par jour : il en reste pour les connexions et les invitations. */
+const MAX_EMAILS = 100;
+/** Vercel coupe à 60 s : on ne commence plus rien après ce délai, le passage suivant prend la suite. */
+const TIME_BUDGET_MS = 35_000;
 const PARALLEL = 5;
 
 async function loadPeople(now: Date) {
@@ -29,8 +31,9 @@ async function loadPeople(now: Date) {
 }
 type Person = Awaited<ReturnType<typeof loadPeople>>[number];
 
-/** Passage quotidien. Peut être relancé sans risque : chaque rappel est réservé en base avant de partir. */
+/** Un passage. Peut être relancé sans risque : chaque rappel est réservé en base avant de partir. */
 export async function sendReminders(now = new Date()) {
+  const deadline = Date.now() + TIME_BUDGET_MS;
   const people = await loadPeople(now);
   const result = { push: 0, email: 0, failed: 0, postponed: 0 };
   // La liste d'envies est commune à tous les groupes : un seul rappel, pour l'échange le plus proche.
@@ -53,7 +56,7 @@ export async function sendReminders(now = new Date()) {
   let emails = 0;
   const deliver = async ({ p, due }: (typeof jobs)[number]) => {
     const hasPush = !!p.user?._count.pushSubscriptions;
-    if (!hasPush && emails >= MAX_EMAILS) { result.postponed++; return; }
+    if (Date.now() > deadline || (!hasPush && emails >= MAX_EMAILS)) { result.postponed++; return; }
     const claimed = await prisma.reminder.createManyAndReturn({ data: due.map((d) => ({ participantId: p.id, key: d.key })), skipDuplicates: true });
     if (!claimed.length) return;
     const keys = claimed.map((c) => c.key);
