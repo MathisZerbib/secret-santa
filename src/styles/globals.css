@@ -117,7 +117,11 @@ input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 54p
 .gift { position: relative; user-select: none; -webkit-user-select: none; }
 .gift__canvas { position: absolute; max-width: none; pointer-events: none; opacity: 0; }
 .gift[data-in] .gift__canvas { opacity: 1; }
+/* Pas d'ombre sans paquet : elle attend la première image. */
+.gift__shadow { opacity: 0; }
+.gift[data-flat] .gift__shadow { opacity: 1; }
 html:not([data-moved]) .gift[data-in] .gift__canvas { transition: opacity 0.15s; }
+html:not([data-moved]) .gift[data-in] .gift__shadow { animation: page-in 0.15s; }
 
 /* Changement de page : un seul fondu, la barre d'onglets ne bouge pas, le paquet glisse vers sa place. */
 /* L'ancienne page reste pleine dessous : aucun creux de lumière au milieu du fondu. */
@@ -131,8 +135,6 @@ html:not([data-moved]) .gift[data-in] .gift__canvas { transition: opacity 0.15s;
 ::view-transition-old(onglets) { display: none; }
 ::view-transition-new(onglets) { animation: none; }
 /* Chargement : rien pendant le premier tiers de seconde, puis il apparaît en douceur. */
-.spinner { animation: spinner-in 0.3s 0.35s both; }
-@keyframes spinner-in { from { opacity: 0; } }
 .rays {
   position: absolute; left: 50%; top: 50%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax;
   background: repeating-conic-gradient(rgba(255, 247, 234, 0.42) 0 11.25deg, transparent 11.25deg 22.5deg);

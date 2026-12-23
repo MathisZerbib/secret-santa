@@ -9,9 +9,8 @@ import { Rising, Stagger, useSeen } from "@/components/pwa/motion";
 import { PaperPicker } from "@/components/pwa/PaperPicker";
 import { Btn, Input, TextArea, btnClass } from "@/components/pwa/ui";
 import { Toy } from "@/components/pwa/Velvet";
-import { ParsedWishes } from "@/components/pwa/Wishes";
+import { ParsedWishes, useSettledWishes } from "@/components/pwa/Wishes";
 import { daysUntil } from "@/lib/secret-santa/format";
-import { parseWishes } from "@/lib/secret-santa/wishes";
 import { PAPERS, paperById } from "@/lib/secret-santa/papers";
 
 const FAQ: Array<[string, string]> = [
@@ -210,7 +209,7 @@ function WishesDemo() {
         <div ref={card} className="rounded-[32px] bg-white p-5 sm:p-7">
           <label htmlFor="demo-envies" className="mb-2 block text-[17px] font-bold">Toi, tu voudrais quoi ?</label>
           <TextArea id="demo-envies" value={text} placeholder="Un pull, un polar, une plante increvable" onFocus={() => { mine.current = true; }} onChange={(e) => setText(e.target.value)} />
-          <div className="min-h-[190px] pt-4 sm:min-h-[120px]"><ParsedWishes wishes={parseWishes(text)} /></div>
+          <div className="min-h-[190px] pt-4 sm:min-h-[120px]"><ParsedWishes wishes={useSettledWishes(text)} /></div>
         </div>
       </div>
       <div aria-hidden className="pinked absolute inset-x-0 -bottom-px z-10 bg-santa-cream" />

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseWishes } from "./wishes";
+import { closedWishes, parseWishes } from "./wishes";
 
 const titles = (s: string) => parseWishes(s).map((w) => w.title);
 
@@ -23,3 +23,17 @@ test("garde les liens et retire les formules", () => {
   assert.equal(r.at(-1)?.title, "Le dernier Joël Dicker");
 });
 test("texte vide", () => assert.deepEqual(parseWishes("  , ; "), []));
+test("pendant la frappe, aucune étiquette pour un mot inachevé", () => {
+  assert.deepEqual(titles("un arbre à chat, une"), ["Arbre à chat"]);
+  assert.deepEqual(titles("un polar à"), ["Polar"]);
+  const text = "un arbre à chat, une tomme de fromage, un masque FPV et un polar à 10 €, ";
+  const seen = new Set<string>();
+  for (let n = 1, count = 0; n <= text.length; n++) {
+    const wishes = parseWishes(text.slice(0, n));
+    const closed = closedWishes(text.slice(0, n), wishes.length);
+    assert.ok(closed >= count, "une étiquette affichée ne disparaît pas");
+    count = closed;
+    wishes.slice(0, closed).forEach((w) => seen.add(w.title));
+  }
+  assert.deepEqual([...seen], ["Arbre à chat", "Tomme de fromage", "Masque FPV", "Polar"]);
+});

@@ -20,7 +20,8 @@ export default function Accueil() {
   const events = useApi<EventSummary[]>("/api/v2/events");
   const wishes = useApi<WishItem[]>("/api/v2/wishlist");
 
-  if (events.loading) return <AppShell><Spinner /></AppShell>;
+  // Tout arrive ensemble : pas de bloc qui surgit après coup.
+  if (events.loading || me.loading || wishes.loading) return <AppShell><Spinner /></AppShell>;
   if (events.failed) return <AppShell><LoadError onRetry={events.reload} /></AppShell>;
 
   const active = (events.data ?? []).filter((e) => !isPast(e));

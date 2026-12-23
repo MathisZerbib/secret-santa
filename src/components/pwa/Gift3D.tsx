@@ -14,6 +14,8 @@ interface Props {
   /** « spin » tourne sur lui-même, « sway » se balance autour de son angle. */
   move?: GiftMove;
   angle?: number;
+  /** Déjà posé et fermé : pas d'arrivée animée (chargement). */
+  landed?: boolean;
   /** Paquet principal de la page : il glisse vers sa place sur la page suivante. */
   hero?: boolean;
   /** Ce qui sort du paquet une fois ouvert. */
@@ -22,14 +24,14 @@ interface Props {
 }
 
 /** Paquet cadeau en volume, avec son nœud : papier au choix, mouvement dans useGiftMotion. */
-export function Gift3D({ paper, size: W, open, shake, turnable, move = "sway", angle = -34, hero, children, className }: Props) {
-  const { root, canvas, shadow, handlers } = useGiftMotion({ paper, size: W, angle, move, open, shake, turnable });
+export function Gift3D({ paper, size: W, open, shake, turnable, move = "sway", angle = -34, hero, landed, children, className }: Props) {
+  const { root, canvas, shadow, handlers } = useGiftMotion({ paper, size: W, angle, move, open, shake, turnable, landed });
   return (
     <div ref={root} {...handlers}
       className={cn("gift", shake && "gift--shake", turnable && "cursor-grab touch-pan-y active:cursor-grabbing", className)}
       style={{ width: W * 1.56, height: W * 1.74, viewTransitionName: hero ? "paquet" : undefined }}
     >
-      <div ref={shadow} aria-hidden style={{ position: "absolute", left: "8%", right: "8%", bottom: "4%", height: "20%", borderRadius: "50%", background: "radial-gradient(closest-side,rgba(61,5,17,.42),rgba(61,5,17,0))" }} />
+      <div ref={shadow} aria-hidden className="gift__shadow" style={{ position: "absolute", left: "8%", right: "8%", bottom: "4%", height: "20%", borderRadius: "50%", background: "radial-gradient(closest-side,rgba(61,5,17,.42),rgba(61,5,17,0))" }} />
       <canvas ref={canvas} aria-hidden width={1} height={1} className="gift__canvas" />
       {/* Appareil sans WebGL : l'image du paquet, sans mouvement. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
