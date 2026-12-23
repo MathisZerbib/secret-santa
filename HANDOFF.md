@@ -58,6 +58,12 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
   - `products.ts` (testé) : un prix n'est affiché que s'il est écrit sur la page de la boutique ; boutiques françaises d'abord ; codes d'affiliation des autres retirés.
   - `ProductSearch` : cache partagé entre tous (clé `searchKey`), frais 2 jours, puis en secours jusqu'à 14 jours si Keenable ne répond plus. 40 recherches complètes et 120 de pistes hors cache par jour et par personne, résultats vides compris. Les pistes sont dans la même table, clé préfixée `idees:2:` (changer le numéro si le classement change), fraîches 7 jours (`searchCache.ts`). `WishlistItem.offers` : boutiques montrées aussi au Secret Santa.
   - Photos : `PhotoPicker.tsx` (photos trouvées, la sienne, lien ou collage), ouvert en touchant la photo dans la fiche, la liste ou « Modifier ». Une photo importée est réduite sur l'appareil (200 Ko max, `photo.ts`) et gardée dans Neon (`WishPhoto`), servie par `/api/v2/wishlist/[id]/photo` à son propriétaire et à son Secret Santa seulement. `WishlistItem.photos` garde les photos trouvées.
+- Idées cadeaux (`GiftIdeas.tsx`, page du tirage) : quand la liste de la personne tirée est vide. Le catalogue est écrit à la main (`giftIdeas.ts`, testé) : affichage immédiat, sans IA ni réseau. Tri selon le budget du groupe, ce que la personne a écrit (goûts, mais aussi « je n'aime pas », « allergique à »), ce que tape le Secret Santa, et la date : à 3 jours ou moins, d'abord ce qui se trouve sans livraison (`fast`). Les fourchettes de prix sont des ordres de grandeur. Toucher une idée lance la recherche de pistes habituelle (`/api/v2/ideas`), dont le cache est partagé : les mêmes idées reviennent, donc peu d'appels.
+- Affiliation (`shops.ts`, testé) : les boutons « Voir sur … » ouvrent la recherche de la boutique. Rien n'est rémunéré tant que ces variables Vercel sont absentes (redéployer après les avoir ajoutées) :
+  - `NEXT_PUBLIC_AMAZON_TAG` : identifiant Partenaires Amazon (`monsite-21`), ajouté dans le lien.
+  - `NEXT_PUBLIC_AWIN_ID` et `NEXT_PUBLIC_AWIN_SHOPS` (`fnac.com:1234,cultura.com:5678`) : éditeur Awin et numéros des marchands qui ont accepté l'app.
+  - La mention obligatoire s'affiche seule à côté des liens rémunérés. Ne pas masquer un lien Amazon derrière une redirection, ni afficher un prix Amazon à côté d'un lien rémunéré (règles du programme).
+  - Les produits « Repérés sur le web » viennent de Keenable et ne sont volontairement **pas** affiliés : ses conditions parlent d'usage interne et soumettent la publicité à son accord. Même prudence avant d'affilier `WishlistItem.offers`.
 - Envies en langage naturel : `wishes.ts` (tri local, testé) et, en option, `wishAI.ts` (WebLLM sur l'appareil si WebGPU ; non testé sur un vrai GPU).
 
 ## Reste à faire (ordre conseillé pour Noël)
@@ -66,7 +72,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 3. Rappels automatiques (cron Vercel) : date limite d'inscription, J-7 et J-1 de l'échange.
 4. Supprimer les variables Vercel devenues inutiles (`STRIPE_*`, `SENDGRID_*`, `NEXT_PUBLIC_STRIPE_*`, `NEXT_PUBLIC_CLOUDFLARE_*`, `SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_URL`).
 5. Étape 3 : notifications push (web-push + abonnement), messagerie anonyme (écran 14), espace groupe (15), jour J (16), révélation finale (17), bilan + « nouvelle édition » qui pré-remplit `previousEditionId` (18).
-6. Étape 4 : inspiration cadeaux + liens d'affiliation (13), FAQ, politique de rétention, rate limiting sur `/api/v2/join`, tests de charge.
+6. Étape 4 : ouvrir les comptes d'affiliation (13, voir « Affiliation »), FAQ, politique de rétention, rate limiting sur `/api/v2/join`, tests de charge.
 
 ## Parcours simplifié (12/12)
 - Création en 3 étapes (`/evenements/nouveau`) : l'organisateur est déjà dans la liste (bouton « Je ne joue pas »), alerte « C'est toi ? » s'il tape son prénom, e-mail facultatif, foyers retirés du formulaire (les exclusions suffisent), vérification en direct que les exclusions laissent un tirage possible.
@@ -92,7 +98,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - `prisma migrate deploy` tourne au build : les previews migrent aussi cette base (une seule base pour tout).
 
 ## Variables d'environnement
-`DATABASE_URL` et `DATABASE_URL_UNPOOLED` (Neon), `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID/SECRET`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` (mot de passe d'application Google, production uniquement pour l'instant), `NEXT_PUBLIC_APP_URL`. Optionnel : `KEENABLE_API_KEY`, `MAIL_FROM_NAME`, `SMTP_URL`. Optionnel : `APPLE_ID`, `APPLE_SECRET` (connexion Apple activée seulement si présents).
+`DATABASE_URL` et `DATABASE_URL_UNPOOLED` (Neon), `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID/SECRET`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` (mot de passe d'application Google, production uniquement pour l'instant), `NEXT_PUBLIC_APP_URL`. Optionnel : `NEXT_PUBLIC_AMAZON_TAG`, `NEXT_PUBLIC_AWIN_ID`, `NEXT_PUBLIC_AWIN_SHOPS`, `KEENABLE_API_KEY`, `MAIL_FROM_NAME`, `SMTP_URL`. Optionnel : `APPLE_ID`, `APPLE_SECRET` (connexion Apple activée seulement si présents).
 
 ## Avancement
 - 2026-12-12 : étapes 1 et 2 (MVP) codées, base Supabase migrée, build Vercel vert. Landing `/` + page `/connexion` refaites, ancienne app supprimée, e-mails passés sur SMTP Gmail. PR #1 fusionnée sur main et déployée en prod. Ensuite : composants React Bits (landing, tirage, révélation, wishlist). Suivant : test sur téléphone (point 1).
