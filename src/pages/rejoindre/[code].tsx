@@ -1,3 +1,4 @@
+import { createHash } from "crypto";
 import { useState } from "react";
 import Head from "next/head";
 import Link from "next/link";
@@ -6,6 +7,7 @@ import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
 import AppShell from "@/components/pwa/AppShell";
 import { Gift3D } from "@/components/pwa/Gift3D";
+import { Seo } from "@/components/pwa/Seo";
 import { Btn, Field, LoadError, Spinner, TextArea, apiCall, btnClass, useApi } from "@/components/pwa/ui";
 import { formatBudget, formatDate } from "@/lib/secret-santa/format";
 import { paperFor } from "@/lib/secret-santa/papers";
@@ -17,12 +19,7 @@ interface Invite {
   status: string; joinedCount: number; invitedAs: string | null; alreadyJoined: boolean;
 }
 
-interface InviteMeta {
-  title: string;
-  description: string;
-  url: string;
-  image: string;
-}
+interface InviteMeta { title: string; description: string; path: string; image: string; imageAlt: string }
 
 interface PageProps {
   meta: InviteMeta;
@@ -34,7 +31,13 @@ export const getServerSideProps: GetServerSideProps<PageProps> = async ({ params
     ? await prisma.event.findUnique({
         where: { inviteCode: code },
         select: {
+          id: true,
           name: true,
+          imageUrl: true,
+          exchangeDate: true,
+          budgetMin: true,
+          budgetMax: true,
+          currency: true,
           organizer: { select: { name: true, nickname: true } },
           description: true,
         },
@@ -43,19 +46,20 @@ export const getServerSideProps: GetServerSideProps<PageProps> = async ({ params
 
   if (!event) return { notFound: true };
 
-  const baseUrl = (process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "https://secret-santa-wishlist.vercel.app").replace(/\/$/, "");
-  const organizerName = event.organizer.nickname || event.organizer.name || "Un proche";
-  const title = `${organizerName} t'invite à ${event.name} · Secret Santa`;
-  const description = event.description?.trim()
-    || "Rejoins le groupe pour participer à un tirage Secret Santa et découvrir ton cadeau à offrir.";
+  const host = event.organizer.nickname || event.organizer.name || "Un proche";
+  const day = formatDate(event.exchangeDate, { weekday: "long", day: "numeric", month: "long" });
+  const budget = event.budgetMin != null || event.budgetMax != null ? formatBudget(event.budgetMin, event.budgetMax, event.currency) : "";
+  // Les messageries gardent l'image en mémoire : son adresse change avec ce qu'elle montre.
+  const version = createHash("sha1").update([event.name, host, day, paperFor(event).id].join("|")).digest("hex").slice(0, 8);
 
   return {
     props: {
       meta: {
-        title,
-        description,
-        url: `${baseUrl}/rejoindre/${encodeURIComponent(code)}`,
-        image: `${baseUrl}/og.png`,
+        title: `${host} t'invite à ${event.name}`,
+        description: event.description?.trim().slice(0, 200) || `Échange le ${day}${budget ? `, budget ${budget}` : ""}. Dis oui, note tes envies, et découvre à qui tu offres.`,
+        path: `/rejoindre/${encodeURIComponent(code)}`,
+        image: `/api/og/${encodeURIComponent(code)}?v=${version}`,
+        imageAlt: `Un paquet cadeau et l'invitation : ${event.name}`,
       },
     },
   };
@@ -63,21 +67,13 @@ export const getServerSideProps: GetServerSideProps<PageProps> = async ({ params
 
 function InviteMetadata({ meta }: PageProps) {
   return (
-    <Head>
-      <title>{meta.title}</title>
-      <meta name="description" content={meta.description} />
-      <meta name="robots" content="noindex, nofollow" />
-      <meta property="og:type" content="website" />
-      <meta property="og:locale" content="fr_FR" />
-      <meta property="og:title" content={meta.title} />
-      <meta property="og:description" content={meta.description} />
-      <meta property="og:url" content={meta.url} />
-      <meta property="og:image" content={meta.image} />
-      <meta name="twitter:card" content="summary_large_image" />
-      <meta name="twitter:title" content={meta.title} />
-      <meta name="twitter:description" content={meta.description} />
-      <meta name="twitter:image" content={meta.image} />
-    </Head>
+    <>
+      <Head>
+        <title>{`${meta.title} · Secret Santa`}</title>
+        <meta name="robots" content="noindex, nofollow" />
+      </Head>
+      <Seo {...meta} />
+    </>
   );
 }
 
