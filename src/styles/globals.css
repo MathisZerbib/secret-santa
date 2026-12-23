@@ -304,3 +304,27 @@ dialog.sheet[open] { animation: sheet-in 0.32s cubic-bezier(0.2, 0.9, 0.2, 1); }
     details[open]::details-content { height: auto; }
   }
 }
+
+/* Lettre anonyme : la feuille dépasse de l'enveloppe, y descend, le rabat se ferme et la lettre s'envole. */
+.letter { container-type: inline-size; position: relative; width: 100%; max-width: 400px; margin-inline: auto; }
+.letter__in { position: relative; overflow: clip; overflow-clip-margin: 2px; padding-bottom: 27cqw; }
+.letter svg { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; display: block; }
+.letter .letter__flap { bottom: calc(55cqw - 1px); transform-origin: 50% 100%; z-index: 0; fill: #0a3d2a; }
+.letter__back { z-index: 0; }
+.letter__sheet { position: relative; z-index: 1; width: 86%; margin-inline: auto; padding: 20px 18px 31cqw; border-radius: 14px 14px 0 0; background: #fff7ea; }
+.letter__front { z-index: 2; pointer-events: none; }
+.letter__seal { position: absolute; z-index: 4; left: 50%; bottom: 14cqw; width: 58px; height: 58px; margin-left: -29px; border-radius: 50%; display: grid; place-items: center; background: #cf1129; color: #fff7ea; font-family: var(--font-display); font-size: 30px; opacity: 0; }
+.letter[data-state="sealing"] .letter__sheet, .letter[data-state="flying"] .letter__sheet { animation: sheet-down 0.6s cubic-bezier(0.6, 0, 0.3, 1) both; }
+.letter[data-state="sealing"] .letter__flap, .letter[data-state="flying"] .letter__flap { animation: flap-close 0.45s cubic-bezier(0.5, 0, 0.3, 1) 0.55s both; }
+.letter[data-state="sealing"] .letter__seal, .letter[data-state="flying"] .letter__seal { animation: seal-in 0.35s cubic-bezier(0.3, 1.8, 0.5, 1) 0.95s both; }
+.letter[data-state="flying"] { z-index: 30; }
+.letter[data-state="flying"] .letter__in { overflow: visible; animation: letter-fly 0.85s cubic-bezier(0.6, -0.3, 0.8, 0.6) both; }
+.letter[data-state="flying"] .letter__sheet { visibility: hidden; }
+@keyframes sheet-down { to { transform: translateY(calc(100% - 26cqw)); } }
+@keyframes flap-close { 0% { transform: none; z-index: 0; fill: #0a3d2a; } 49% { z-index: 0; fill: #0a3d2a; } 50% { z-index: 3; fill: #17704c; } 100% { transform: scaleY(-1); z-index: 3; fill: #17704c; } }
+@keyframes seal-in { from { opacity: 0; transform: scale(2.2) rotate(-25deg); } to { opacity: 1; transform: rotate(-8deg); } }
+@keyframes letter-fly { 25% { transform: translateY(14px) scale(0.96) rotate(-3deg); } 100% { transform: translate(70cqw, -110vh) scale(0.45) rotate(24deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  .letter--received .letter__sheet { animation: sheet-up 0.9s cubic-bezier(0.2, 1, 0.3, 1) 0.35s backwards; }
+}
+@keyframes sheet-up { from { transform: translateY(calc(100% - 26cqw)); } }

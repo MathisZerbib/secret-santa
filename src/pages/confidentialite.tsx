@@ -3,11 +3,11 @@ import { Seo } from "@/components/pwa/Seo";
 import Link from "next/link";
 
 const PARTS: Array<[string, string]> = [
-  ["Ce que l'app garde", "Ton adresse e-mail, ton prénom, ta photo si tu en mets une, tes envies avec leurs photos et les groupes auxquels tu participes. Quand quelqu'un t'ajoute à un groupe, l'app garde aussi le prénom et l'e-mail saisis pour t'inviter."],
-  ["Qui voit quoi", "Les membres d'un groupe voient ton prénom et ta photo. Seule la personne qui te tire voit tes envies. L'organisateur voit l'e-mail des participants, mais jamais qui offre à qui."],
+  ["Ce que l'app garde", "Ton adresse e-mail, ton prénom, ta photo si tu en mets une, tes envies avec leurs photos et les groupes auxquels tu participes, avec les questions anonymes et leurs réponses. Quand quelqu'un t'ajoute à un groupe, l'app garde aussi le prénom et l'e-mail saisis pour t'inviter."],
+  ["Qui voit quoi", "Les membres d'un groupe voient ton prénom et ta photo. Seule la personne qui te tire voit tes envies. L'organisateur voit l'e-mail des participants, mais jamais qui offre à qui. Une question anonyme et sa réponse ne sont lues que par les deux personnes concernées, et l'app ne dit jamais qui l'a posée."],
   ["À quoi ça sert", "Uniquement à faire fonctionner les groupes, le tirage et les e-mails d'invitation. Tes données ne sont ni vendues ni utilisées pour de la publicité."],
   ["Chez qui c'est stocké", "Le site est hébergé par Vercel et la base de données par Neon. Les e-mails partent par Gmail. Si tu choisis la connexion Google, Google sait que tu utilises l'app. Quand tu écris une envie et que tu fais une pause, le texte de cette envie est envoyé au moteur de recherche Keenable, sans ton nom ni ton e-mail."],
-  ["Tout effacer", "Depuis ton profil, « Supprimer mon compte » efface ton profil, tes envies et les groupes que tu organises. Dans les autres groupes, ton nom est remplacé pour ne pas casser le tirage."],
+  ["Tout effacer", "Depuis ton profil, « Supprimer mon compte » efface ton profil, tes envies, tes questions et réponses, et les groupes que tu organises. Dans les autres groupes, ton nom est remplacé pour ne pas casser le tirage."],
   ["Les règles du jeu", "L'app est gratuite et fournie telle quelle. N'ajoute que des personnes que tu connais, et n'écris rien d'illégal ou de blessant dans un groupe."],
 ];
 
