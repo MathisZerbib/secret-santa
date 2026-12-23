@@ -54,6 +54,10 @@ export function withPartner(url: string, p: Partners = PARTNERS): { url: string;
   return { url: `https://www.awin1.com/cread.php?awinmid=${merchant}&awinaffid=${p.awin}&ued=${encodeURIComponent(url)}`, paid: true };
 }
 
+/** Phrase imposée par Amazon, à recopier mot pour mot. Vide tant que l'app n'est pas partenaire. */
+export const amazonNotice = (p: Partners = PARTNERS) =>
+  withPartner(SHOPS.amazon.search(""), p).paid ? "En tant que Partenaire Amazon, je réalise un bénéfice sur les achats remplissant les conditions requises." : "";
+
 const site = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
 
 /** Les boutiques qui vendent ce genre d'idée, ouvertes sur la bonne recherche. `known` : adresses déjà montrées à côté, dont la boutique n'est pas répétée. */

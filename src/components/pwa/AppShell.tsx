@@ -7,6 +7,7 @@ import { ChevronLeft, Gift, Heart, Home, User } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Mood } from "@/lib/secret-santa/occasions";
 import { useSetMood } from "./mood";
+import { AmazonNote } from "./PaidNote";
 import { Spinner, prefetchApi } from "./ui";
 
 const TABS = [
@@ -81,6 +82,8 @@ export default function AppShell({ title, back, publicPage, hideTabs, narrow, ac
           </header>
         )}
         {ready ? children : <Spinner />}
+        {/* Pas dans la création de groupe : sa barre de boutons fixe la recouvrirait. */}
+        {ready && !hideTabs && <AmazonNote className="mx-auto mt-14 max-w-[56ch] text-center text-santa-ink/80" />}
       </main>
     </div>
   );
