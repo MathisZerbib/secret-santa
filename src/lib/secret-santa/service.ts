@@ -37,6 +37,7 @@ export async function runDraw(eventId: string, opts: { relax?: boolean } = {}) {
   });
   if (!event) throw new HttpError(404, "Événement introuvable.");
   if (event.status !== "OPEN") throw new HttpError(409, "Le tirage a déjà été effectué.");
+  if (event.exchangeDate.getTime() < Date.now() - 24 * 3_600_000) throw new HttpError(409, "La date de l'échange est passée. Change-la avant de lancer le tirage.");
 
   const pool = event.participants.filter((p) => p.status !== "DECLINED");
   if (pool.length < 3) throw new HttpError(400, "Il faut au moins 3 participants pour un tirage secret.");
@@ -104,6 +105,9 @@ export async function runDraw(eventId: string, opts: { relax?: boolean } = {}) {
       data: { status: "DRAWN", drawnAt: new Date() },
     });
     if (updated.count !== 1) throw new HttpError(409, "Le tirage a déjà été effectué.");
+    // Quelqu'un est arrivé ou parti pendant le calcul : on recommence avec la bonne liste.
+    const now = await tx.participant.findMany({ where: { eventId, status: { not: "DECLINED" } }, select: { id: true } });
+    if (now.length !== pool.length || now.some((p) => !result.has(p.id))) throw new HttpError(409, "Le groupe vient de changer. Relance le tirage.");
     await tx.assignment.createMany({
       data: Array.from(result).map(([giverId, receiverId]) => ({ eventId, giverId, receiverId })),
     });
@@ -127,6 +131,23 @@ export async function runDraw(eventId: string, opts: { relax?: boolean } = {}) {
       )
   );
   return { count: result.size, relaxed };
+}
+
+/** Écrit à tout le groupe, une personne à la fois, en respectant les préférences de chacun. */
+export async function mailGroup(eventId: string, mail: (p: { userId: string | null; inviteCode: string; claimToken: string | null }) => { subject: string; title: string; body: string; cta: { label: string; path: string } }, exceptUserId?: string) {
+  const people = await prisma.participant.findMany({
+    where: { eventId, status: { not: "DECLINED" }, email: { not: null } },
+    include: { user: { select: { notifyEmail: true } }, event: { select: { inviteCode: true } } },
+  });
+  const sent = await Promise.all(
+    people
+      .filter((p) => (!p.userId || p.user?.notifyEmail) && (!p.userId || p.userId !== exceptUserId))
+      .map((p) => {
+        const { cta, ...rest } = mail({ userId: p.userId, inviteCode: p.event.inviteCode, claimToken: p.claimToken });
+        return sendMail({ to: p.email!, ...rest, cta: { label: cta.label, href: appUrl(cta.path) } });
+      })
+  );
+  return sent.filter(Boolean).length;
 }
 
 /** Pour l'écran de l'organisateur : le tirage passera-t-il, et sinon pourquoi ? */

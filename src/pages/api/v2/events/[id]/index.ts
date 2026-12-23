@@ -1,4 +1,7 @@
 import { api, requireUser, prisma, HttpError, loadEventFor, str, int, date, displayName } from "@/lib/secret-santa/server";
+import { escapeHtml } from "@/lib/secret-santa/mail";
+import { mailGroup, personalPath } from "@/lib/secret-santa/service";
+import { canUnveil, isUnveiled } from "@/lib/secret-santa/unveil";
 
 export default api({
   GET: async (req, res) => {
@@ -9,6 +12,8 @@ export default api({
       orderBy: { invitedAt: "asc" },
       include: { user: { select: { avatar: true, image: true, notifyEmail: true } } },
     });
+    // Dit seulement s'il me reste à découvrir qui m'a gâté, jamais qui.
+    const santaWaiting = !!me && isUnveiled(event) && (await prisma.assignment.count({ where: { receiverId: me.id, unveiledAt: null } })) > 0;
     const exclusions = isOrganizer ? await prisma.exclusion.findMany({ where: { eventId: event.id } }) : [];
     return {
       event: {
@@ -29,12 +34,14 @@ export default api({
         drawnAt: event.drawnAt,
         inviteCode: event.inviteCode,
         organizerName: displayName(event.organizer),
+        unveiled: isUnveiled(event),
+        canUnveil: canUnveil(event),
       },
       isOrganizer,
       ...(isOrganizer ? {
         emailRecipientCount: participants.filter((p) => p.status !== "DECLINED" && p.email && (!p.userId || p.user?.notifyEmail)).length,
       } : {}),
-      me: me ? { id: me.id, status: me.status, household: me.household, giftPreferences: me.giftPreferences } : null,
+      me: me ? { id: me.id, status: me.status, household: me.household, giftPreferences: me.giftPreferences, santaWaiting } : null,
       // Jamais d'information sur le tirage ici.
       participants: participants.map((p) => ({
         id: p.id,
@@ -54,26 +61,50 @@ export default api({
     const { event, isOrganizer } = await loadEventFor(String(req.query.id), user.id);
     if (!isOrganizer) throw new HttpError(403, "Réservé à l'organisateur.");
     const b = req.body ?? {};
+    // Lever le secret : chacun peut enfin savoir qui l'a gâté.
     if (b.status === "DONE") {
-      await prisma.event.update({ where: { id: event.id }, data: { status: "DONE" } });
+      if (!canUnveil(event)) throw new HttpError(409, "Le secret se lève le jour de l'échange, pas avant.");
+      const { count } = await prisma.event.updateMany({ where: { id: event.id, status: "DRAWN" }, data: { status: "DONE" } });
+      if (count) await mailGroup(event.id, (p) => ({
+        subject: `🎅 Qui t'a gâté dans « ${event.name} » ?`,
+        title: "Le secret est levé",
+        body: `Tu peux enfin savoir qui était ton Secret Santa dans <b>${escapeHtml(event.name)}</b>. Fais ton pari avant d'ouvrir.`,
+        cta: { label: "Découvrir mon Secret Santa", path: p.userId ? `/evenements/${event.id}/jour-j` : personalPath(p.inviteCode, p.claimToken) },
+      }), user.id);
       return { ok: true };
     }
-    if (event.status !== "OPEN") throw new HttpError(409, "Impossible de modifier après le tirage.");
+    if (isUnveiled(event)) throw new HttpError(409, "L'échange est terminé, le groupe ne change plus.");
+    const drawn = event.status !== "OPEN";
+    const newDate = b.exchangeDate !== undefined ? date(b.exchangeDate) ?? event.exchangeDate : event.exchangeDate;
+    const moved = newDate.getTime() !== event.exchangeDate.getTime();
+    // Une date passée lèverait le secret sans prévenir.
+    if (drawn && moved && newDate.getTime() < Date.now() - 20 * 3_600_000) throw new HttpError(400, "Choisis une date à venir.");
     await prisma.event.update({
       where: { id: event.id },
       data: {
         ...(b.name !== undefined && { name: str(b.name, 120) ?? event.name }),
         ...(b.description !== undefined && { description: str(b.description, 2000) }),
-        ...(b.exchangeDate !== undefined && { exchangeDate: date(b.exchangeDate) ?? event.exchangeDate }),
+        ...(b.exchangeDate !== undefined && { exchangeDate: newDate }),
         ...(b.signupDeadline !== undefined && { signupDeadline: date(b.signupDeadline) }),
-        ...(b.budgetMin !== undefined && { budgetMin: int(b.budgetMin) }),
-        ...(b.budgetMax !== undefined && { budgetMax: int(b.budgetMax) }),
+        // Les cadeaux sont peut-être déjà achetés : le budget ne bouge plus après le tirage.
+        ...(!drawn && b.budgetMin !== undefined && { budgetMin: int(b.budgetMin) }),
+        ...(!drawn && b.budgetMax !== undefined && { budgetMax: int(b.budgetMax) }),
         ...(b.location !== undefined && { location: str(b.location, 300) }),
         ...(typeof b.imageUrl === "string" && { imageUrl: str(b.imageUrl, 500) }),
         ...(typeof b.isRemote === "boolean" && { isRemote: b.isRemote }),
         ...(b.rules !== undefined && { rules: str(b.rules, 2000) }),
       },
     });
+    const place = b.location !== undefined ? str(b.location, 300) : event.location;
+    if (drawn && (moved || place !== event.location)) {
+      const day = newDate.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" });
+      await mailGroup(event.id, (p) => ({
+        subject: `📅 Du changement pour « ${event.name} »`,
+        title: "Le rendez-vous a changé",
+        body: `L'échange de <b>${escapeHtml(event.name)}</b> a lieu le <b>${day}</b>${place ? `, <b>${escapeHtml(place)}</b>` : ""}. Ton tirage, lui, ne change pas.`,
+        cta: { label: "Voir le groupe", path: p.userId ? `/evenements/${event.id}` : personalPath(p.inviteCode, p.claimToken) },
+      }), user.id);
+    }
     return { ok: true };
   },
 

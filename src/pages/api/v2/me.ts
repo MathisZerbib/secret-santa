@@ -1,4 +1,6 @@
 import { api, requireUser, prisma, str, date, displayName, HttpError } from "@/lib/secret-santa/server";
+import { isUnveiled } from "@/lib/secret-santa/unveil";
+import { withdraw } from "@/lib/secret-santa/withdraw";
 
 export default api({
   GET: async (req, res) => {
@@ -44,7 +46,15 @@ export default api({
   // RGPD : suppression du compte et des données associées.
   DELETE: async (req, res) => {
     const u = await requireUser(req, res);
+    // Dans les échanges encore à venir, la place est rendue : personne ne reste avec un compte fantôme à gâter.
+    const mine = await prisma.participant.findMany({ where: { userId: u.id, status: { not: "DECLINED" }, event: { organizerId: { not: u.id } } }, include: { event: true } });
+    for (const p of mine) {
+      if (isUnveiled(p.event)) continue;
+      await withdraw(p.eventId, p.id).catch((e) => { if (!(e instanceof HttpError)) throw e; });
+    }
     await prisma.$transaction([
+      prisma.giftPhoto.deleteMany({ where: { assignment: { receiver: { userId: u.id } } } }),
+      prisma.assignment.updateMany({ where: { receiver: { userId: u.id } }, data: { thanks: null } }),
       // Avant de délier le compte : ses questions et ses réponses sont des textes personnels.
       prisma.question.deleteMany({ where: { OR: [{ asker: { userId: u.id } }, { target: { userId: u.id } }] } }),
       // Participations anonymisées (pour ne pas casser les tirages des autres).

@@ -69,7 +69,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 2. Relire la page `/confidentialite` (courte et factuelle, pas validée par un juriste).
 3. ~~Rappels automatiques~~ : fait, voir « Rappels automatiques ». Rien n'est envoyé si le tirage n'a pas été lancé à 2 jours de l'échange.
 4. Supprimer les variables Vercel devenues inutiles (`STRIPE_*`, `SENDGRID_*`, `NEXT_PUBLIC_STRIPE_*`, `NEXT_PUBLIC_CLOUDFLARE_*`, `SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_URL`).
-5. Étape 3 : notifications push au tirage et aux annonces (`sendPush` existe déjà), espace groupe (15), jour J (16), révélation finale (17), bilan + « nouvelle édition » qui pré-remplit `previousEditionId` (18).
+5. Étape 3 : notifications push au tirage, aux annonces, au paquet refait et au secret levé (`sendPush` existe déjà), espace groupe (15).
 6. Étape 4 : inspiration cadeaux + liens d'affiliation (13), FAQ, politique de rétention, rate limiting sur `/api/v2/join`, tests de charge.
 
 ## Rappels automatiques (23/12)
@@ -85,9 +85,15 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - Tirage impossible : `diagnose()` dans `draw.ts` explique pourquoi (ex. foyer > moitié du groupe) ; `GET /api/v2/events/[id]/draw` renvoie le diagnostic ; `POST` accepte `{ relax: true }` pour ignorer les foyers puis les exclusions si besoin. `draw.ts` utilise Web Crypto (fonctionne côté navigateur et serveur).
 - En-tête collant de l'app : fond crème flouté + ombre au scroll (ne passe plus sur le texte).
 
+## Désistement et jour J (23/12)
+- `withdraw.ts` : tout départ passe par là (quitter, retirer, remplacer, refuser l'invitation par son lien personnel, supprimer son compte), avant ou après le tirage. L'événement est verrouillé en base pendant l'opération. `repair.ts` (testé) referme la chaîne : une personne change de destinataire, deux au plus, de préférence avec un paquet pas encore ouvert. Une remplaçante prend exactement la place. L'organisateur sait combien de paquets ont changé, jamais lesquels.
+- Une attribution refaite est une nouvelle ligne `Assignment` (`revealedAt` vide). Tout ce qui s'y rattache disparaît avec l'ancienne.
+- Un départ laisse le participant en `DECLINED` ; `loadEventFor` ne lui donne plus accès au groupe.
+- Après le tirage, date, lieu, nom et papier restent modifiables (e-mail au groupe si date ou lieu changent), pas le budget.
+- `unveil.ts` : statut `DONE` = secret levé, par l'organisateur dès le jour de l'échange, ou tout seul 48 h après. `/evenements/[id]/jour-j` : pari, ouverture (scène `Unwrap`), merci et photo (`GiftPhoto`), puis `Ribbon` (qui a gâté qui). Les souvenirs ne sont envoyés qu'après avoir ouvert le sien.
+
 ## Points d'attention connus
 - Supprimer un compte supprime aussi les événements qu'il organise (cascade) ; à revoir si on veut transférer l'organisation.
-- Après le tirage, un participant ne peut plus être retiré (procédure de remplacement à concevoir).
 - Pas encore de tests d'API/E2E (seul l'algorithme est testé).
 
 ## Règles de confidentialité à respecter partout

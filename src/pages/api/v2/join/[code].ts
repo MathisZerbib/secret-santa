@@ -1,4 +1,5 @@
 import { api, requireUser, prisma, HttpError, str, displayName } from "@/lib/secret-santa/server";
+import { withdraw } from "@/lib/secret-santa/withdraw";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
 
@@ -56,14 +57,17 @@ export default api({
 
     const existing = await prisma.participant.findUnique({ where: { eventId_userId: { eventId: e.id, userId: user.id } } });
     if (existing) {
+      if (existing.status === "DECLINED" && e.status !== "OPEN") throw new HttpError(409, "Tu as quitté ce groupe et le tirage a été refait sans toi.");
       await prisma.participant.update({ where: { id: existing.id }, data: joinData });
       return { eventId: e.id };
     }
     // 1) lien personnel  2) même e-mail que l'invitation
     const claim = str(b.claimToken, 64);
+    // Après le tirage, une place refusée n'existe plus.
+    const still = e.status === "OPEN" ? {} : { status: { not: "DECLINED" as const } };
     const target =
-      (claim && (await prisma.participant.findFirst({ where: { eventId: e.id, claimToken: claim, userId: null } }))) ||
-      (user.email && (await prisma.participant.findFirst({ where: { eventId: e.id, email: user.email.toLowerCase(), userId: null } })));
+      (claim && (await prisma.participant.findFirst({ where: { eventId: e.id, claimToken: claim, userId: null, ...still } }))) ||
+      (user.email && (await prisma.participant.findFirst({ where: { eventId: e.id, email: user.email.toLowerCase(), userId: null, ...still } })));
     if (target) {
       await prisma.participant.update({ where: { id: target.id }, data: { ...joinData, claimToken: null } });
       return { eventId: e.id };
@@ -74,5 +78,15 @@ export default api({
       data: { eventId: e.id, displayName: displayName(user), email: user.email?.toLowerCase() ?? null, ...joinData },
     });
     return { eventId: e.id };
+  },
+
+  // Dire non, sans compte : le lien personnel suffit.
+  DELETE: async (req) => {
+    const e = await findEvent(String(req.query.code));
+    const claim = str(req.query.p, 64);
+    const target = claim && (await prisma.participant.findFirst({ where: { eventId: e.id, claimToken: claim, userId: null } }));
+    if (!target) throw new HttpError(404, "Cette invitation n'est plus valable.");
+    await withdraw(e.id, target.id);
+    return { ok: true };
   },
 });
