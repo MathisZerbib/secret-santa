@@ -1,5 +1,6 @@
 import { api, requireUser, prisma, HttpError, loadEventFor, displayName, str } from "@/lib/secret-santa/server";
 import { appUrl, escapeHtml, sendMail } from "@/lib/secret-santa/mail";
+import { memberPath } from "@/lib/secret-santa/service";
 import { readPhoto } from "@/lib/secret-santa/photo";
 import { souvenirs } from "@/lib/secret-santa/souvenirs";
 import { isUnveiled } from "@/lib/secret-santa/unveil";
@@ -63,13 +64,13 @@ export default api({
       // Un seul e-mail, même si le mot est corrigé ensuite.
       const first = await prisma.assignment.updateMany({ where: { id: mine.id, thankedAt: null }, data: { thankedAt: new Date() } });
       const { giver } = mine;
-      const to = giver.user ? (giver.user.notifyEmail ? giver.user.email : null) : giver.email;
+      const to = giver.user ? (giver.user.notifyEmail ? giver.user.email ?? giver.email : null) : giver.email;
       if (first.count && to) await sendMail({
         to,
         subject: `💌 ${me.displayName} te dit merci`,
         title: `${me.displayName} te dit merci`,
         body: `${thanks ? `« ${escapeHtml(thanks).replace(/\r\n|\r|\n/g, "<br/>")} »` : "Une photo de ton cadeau t'attend."}<br/><br/>${escapeHtml(event.name)}`,
-        cta: { label: "Voir les souvenirs du groupe", href: appUrl(`/evenements/${event.id}/jour-j`) },
+        cta: { label: "Voir les souvenirs du groupe", href: appUrl(memberPath(event.id, event.inviteCode, giver.claimToken, "/jour-j")) },
       });
       return { ok: true };
     }

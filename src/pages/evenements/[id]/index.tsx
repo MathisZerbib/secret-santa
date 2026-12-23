@@ -100,7 +100,7 @@ export default function EventPage() {
   };
 
   // Un prénom de la liste qui ressemble au mien, sans compte relié : sans doute moi.
-  const mine = !me && myself.data ? participants.find((p) => p.claimToken && fold(p.displayName).split(" ")[0] === fold(myself.data!.displayName).split(" ")[0]) : undefined;
+  const mine = !me && myself.data ? participants.find((p) => p.claimToken && p.status === "INVITED" && fold(p.displayName).split(" ")[0] === fold(myself.data!.displayName).split(" ")[0]) : undefined;
   const joinSelf = async (claimToken?: string | null) => {
     setBusy(true);
     if (await apiCall(`/api/v2/join/${e.inviteCode}`, { method: "POST", body: { claimToken: claimToken ?? undefined } })) { toast({ title: "Tu participes au tirage" }); await reload(); }
@@ -260,7 +260,7 @@ export default function EventPage() {
       </div>
 
       <Sheet open={sheet === "invite"} onClose={() => setSheet(null)} title="Fais passer le lien">
-        <p className="mb-5 text-[17px]">Chacun l&apos;ouvre, se connecte et rejoint la boîte. Tu le verras apparaître dans la liste.</p>
+        <p className="mb-5 text-[17px]">Chacun l&apos;ouvre, se connecte et rejoint la boîte. Pour quelqu&apos;un sans compte, ajoute son prénom à la liste et envoie-lui « Son lien ».</p>
         <div className="grid gap-3">
           <a href={whatsapp(`${inviteText} : ${inviteUrl}`)} target="_blank" rel="noopener noreferrer" className={btnClass({ variant: "green", block: true })}><MessageCircle className="h-5 w-5" />Envoyer sur WhatsApp</a>
           <div className="grid grid-cols-2 gap-3">

@@ -1,5 +1,5 @@
 import { api, requireUser, prisma, HttpError, loadEventFor, str } from "@/lib/secret-santa/server";
-import { personalPath } from "@/lib/secret-santa/service";
+import { memberPath } from "@/lib/secret-santa/service";
 import { appUrl, escapeHtml, sendMail } from "@/lib/secret-santa/mail";
 import { ANSWER_MAX, MAX_TOTAL, MAX_WAITING, QUESTION_MAX } from "@/lib/secret-santa/questions";
 
@@ -70,13 +70,14 @@ export default api({
     const question = await prisma.question.create({ data: { ...mine, targetId: receiverId, text }, include: { target: { select: mailbox } } });
 
     const to = addressOf(question.target);
+    const answerUrl = appUrl(memberPath(event.id, event.inviteCode, question.target.claimToken, "#question"));
     const notified = !!to && (await sendMail({
       to,
       subject: `Ton Secret Santa a une question · « ${event.name} »`,
       title: "Ton Secret Santa a une question",
       body: `<p style="font-size:20px;font-weight:bold">${escapeHtml(text).replace(/\r\n|\r|\n/g, "<br/>")}</p>Réponds-lui dans l'application. Tu ne sauras pas qui demande, c'est le jeu.`,
-      text: `${text}\n\nRéponds-lui ici : ${appUrl(question.target.userId ? `/evenements/${event.id}#question` : personalPath(event.inviteCode, question.target.claimToken))}`,
-      cta: { label: "Répondre", href: appUrl(question.target.userId ? `/evenements/${event.id}#question` : personalPath(event.inviteCode, question.target.claimToken)) },
+      text: `${text}\n\nRéponds-lui ici : ${answerUrl}`,
+      cta: { label: "Répondre", href: answerUrl },
     }));
     return { notified };
   },
@@ -105,7 +106,7 @@ export default api({
       subject: `Ta question a une réponse · « ${event.name} »`,
       title: "Ta question a une réponse",
       body: `Elle t'attend dans <b>${escapeHtml(event.name)}</b>. Ouvre ton paquet pour la lire, à l'abri des regards.`,
-      cta: { label: "Lire la réponse", href: appUrl(`/evenements/${event.id}/tirage`) },
+      cta: { label: "Lire la réponse", href: appUrl(memberPath(event.id, event.inviteCode, asker!.claimToken, "/tirage")) },
     });
     return { ok: true };
   },
