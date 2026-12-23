@@ -62,7 +62,7 @@ export function useGiftMotion(options: Options) {
     let drawnSize = 0;
     const placed = () => landed || "moved" in document.documentElement.dataset;
     // L'angle suit l'horloge : si l'écran de chargement est remonté, le paquet continue de tourner sans saut.
-    if (landed) { s.current.ry = (performance.now() / 1000 * 30) % 360; s.current.v = 30; }
+    if (landed && opts.current.move === "spin") { s.current.ry = (performance.now() / 1000 * 30) % 360; s.current.v = 30; }
 
     const render = (pose: GiftPose) => {
       const gift = giftRenderer();

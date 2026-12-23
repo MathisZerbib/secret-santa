@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ExternalLink, Pencil } from "lucide-react";
 import { CATEGORIES, formatDate, formatPrice } from "@/lib/secret-santa/format";
 import { paperById, PAPERS } from "@/lib/secret-santa/papers";
@@ -20,7 +20,7 @@ const middle = (prices: Array<number | null>) => {
   return known.length ? known[Math.floor(known.length / 2)] : null;
 };
 const paper = paperById("pois") ?? PAPERS[0];
-const STEPS = ["On fait les vitrines", "On ouvre les boutiques", "On compare les prix", "On choisit la bonne photo", "On vérifie tout"];
+const STEPS = ["On fait un tour en boutique", "On regarde les prix", "On choisit une jolie photo", "C'est presque prêt"];
 const MISS = {
   none: ["Pas trouvé", "Aucune boutique sûre pour cette recherche. Écris la marque ou le modèle juste au-dessus."],
   limit: ["Assez cherché pour aujourd'hui", "La recherche revient demain. Tu peux quand même ajouter l'envie telle quelle."],
@@ -103,7 +103,7 @@ export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wi
   const miss = hunt.state === "none" || hunt.state === "limit" || hunt.state === "error" ? MISS[hunt.state] : null;
 
   return (
-    <Sheet open onClose={leave} title={sheet ? (options.length > 1 ? "Lequel te plaît ?" : "C'est bien ça ?") : miss ? miss[0] : hunt.state === "ideas" ? "Tu penses à quoi ?" : "On te le trouve"}>
+    <Sheet open onClose={leave} title={sheet ? (options.length > 1 ? "Lequel te plaît ?" : "C'est bien ça ?") : miss ? miss[0] : hunt.state === "ideas" ? "Tu penses à quoi ?" : "On te cherche ça"}>
       <div ref={top}>
         {queue.length > 1 && <p className="-mt-3 mb-4 text-[15px] font-bold text-santa-ink/70">Cadeau {i + 1} sur {queue.length}</p>}
 
@@ -127,9 +127,9 @@ export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wi
         {hunt.state === "ideas" && <Ideas narrow key={wish.title} wish={wish} ideas={hunt.ideas} onPick={pick} />}
 
         {!miss && hunt.state !== "ideas" && (
-          <div className="relative overflow-hidden rounded-[28px] transition-colors duration-500" style={{ background: sheet && images.length ? "#fff" : TONE[category] ?? TONE.OTHER }}>
+          <div className="relative overflow-hidden rounded-[28px] transition-colors duration-500" style={{ background: !sheet ? "#ffe9ec" : images.length ? "#fff" : TONE[category] ?? TONE.OTHER }}>
             <div className="flex h-[min(300px,38dvh)] items-center justify-center">
-              {!sheet ? <Gift3D landed shake paper={paper} size={118} /> : images.length ? (
+              {!sheet ? <Snowfall /> : images.length ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img key={images[shown]} src={images[shown]} alt={sheet.name} referrerPolicy="no-referrer" onError={() => setBroken((b) => [...b, images[shown]])} className="pop h-full w-full object-contain p-5" />
               ) : <span aria-hidden className="pop text-[110px] leading-none">{cat.emoji}</span>}
@@ -212,16 +212,33 @@ export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wi
   );
 }
 
+/** L'attente dure une quinzaine de secondes : tout y respire lentement, rien ne presse. */
 function Searching({ title }: { title: string }) {
   const [step, setStep] = useState(0);
   useEffect(() => {
-    const t = window.setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 2600);
+    const t = window.setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 4600);
     return () => window.clearInterval(t);
   }, []);
   return (
-    <div className="mt-5 text-center">
-      <p className="break-words font-display text-[28px] leading-[1.05]">{title}</p>
-      <p key={step} className="rise mt-2 text-[17px] text-santa-ink/80">{STEPS[step]}<span aria-hidden className="dots"><i>.</i><i>.</i><i>.</i></span></p>
+    <div className="mt-6 text-center">
+      <p className="break-words text-balance font-display text-[24px] leading-[1.15]">{title}</p>
+      <p className="sr-only">Recherche en cours, une quinzaine de secondes.</p>
+      <p aria-hidden className="mt-2 grid text-[17px] text-santa-ink/75">
+        {STEPS.map((s, n) => <span key={s} className="hush" data-on={n === step || undefined}>{s}</span>)}
+      </p>
+    </div>
+  );
+}
+
+/** Le paquet flotte dans une neige de papier, devant un halo qui respire. */
+function Snowfall() {
+  return (
+    <div className="calm h-full w-full">
+      <span aria-hidden className="calm__halo" />
+      {Array.from({ length: 14 }, (_, n) => (
+        <i key={n} aria-hidden className="calm__flake" style={{ left: `${(n * 37 + 6) % 97}%`, width: 5 + ((n * 5) % 8), "--t": `${12 + ((n * 7) % 8)}s`, "--w": `${-((n * 5.3) % 18)}s`, "--x": `${((n * 13) % 44) - 22}px` } as CSSProperties} />
+      ))}
+      <div className="calm__gift"><Gift3D landed paper={paper} size={112} /></div>
     </div>
   );
 }
