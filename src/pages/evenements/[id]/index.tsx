@@ -7,6 +7,7 @@ import AppShell, { BackLink } from "@/components/pwa/AppShell";
 import { DRAW_TIME, DrawCelebration } from "@/components/pwa/DrawCelebration";
 import { Gift3D } from "@/components/pwa/Gift3D";
 import { PaperPicker } from "@/components/pwa/PaperPicker";
+import { QuestionBox, questionsUrl, type Questions } from "@/components/pwa/Questions";
 import { Avatar, Btn, Card, Confirm, Field, Input, LoadError, Select, Sheet, Spinner, TextArea, apiCall, btnClass, useApi } from "@/components/pwa/ui";
 import { toast } from "@/hooks/use-toast";
 import { downloadCalendar } from "@/lib/secret-santa/calendar";
@@ -38,6 +39,7 @@ export default function EventPage() {
   const router = useRouter();
   const id = router.query.id as string | undefined;
   const { data, loading, failed, denied, reload } = useApi<Detail>(id ? `/api/v2/events/${id}` : null);
+  const questions = useApi<Questions>(id ? questionsUrl(id) : null);
   const myself = useApi<{ displayName: string }>("/api/v2/me");
   const canCheck = !!data?.isOrganizer && data.event.status === "OPEN" && data.participants.filter((p) => p.status !== "DECLINED").length >= 3;
   const stamp = data ? `${data.participants.map((p) => `${p.id}${p.household ?? ""}${p.status}`).join()}${data.exclusions.join()}` : "";
@@ -60,7 +62,7 @@ export default function EventPage() {
     void router.replace(`/evenements/${id}`, undefined, { shallow: true });
   }, [justCreated, data, id, router]);
 
-  if (loading) return <AppShell back="/evenements"><Spinner /></AppShell>;
+  if (loading || questions.loading) return <AppShell back="/evenements"><Spinner /></AppShell>;
   if (failed || !data) return <AppShell back="/evenements"><LoadError onRetry={reload} denied={denied} /></AppShell>;
 
   const { event: e, isOrganizer, me, participants } = data;
@@ -168,6 +170,7 @@ export default function EventPage() {
     <AppShell title={e.name} top={hero}>
       <div className="mt-6 grid items-start gap-6 lg:mt-10 lg:grid-cols-[1.5fr_1fr] lg:gap-8">
         <div className="space-y-6">
+          {me && questions.data && <QuestionBox eventId={e.id} data={questions.data} reload={questions.reload} />}
           {isOrganizer && !me && open && (
             <Card className="!bg-santa-butter">
               <p className="text-[19px] font-bold">{mine ? `« ${mine.displayName} », c'est toi ?` : "Et toi, tu joues ?"}</p>

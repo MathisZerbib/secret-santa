@@ -58,6 +58,10 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
   - `products.ts` (testé) : un prix n'est affiché que s'il est écrit sur la page de la boutique ; boutiques françaises d'abord ; codes d'affiliation des autres retirés.
   - `ProductSearch` : cache partagé entre tous (clé `searchKey`), frais 2 jours, puis en secours jusqu'à 14 jours si Keenable ne répond plus. 40 recherches complètes et 120 de pistes hors cache par jour et par personne, résultats vides compris. Les pistes sont dans la même table, clé préfixée `idees:2:` (changer le numéro si le classement change), fraîches 7 jours (`searchCache.ts`). `WishlistItem.offers` : boutiques montrées aussi au Secret Santa.
   - Photos : `PhotoPicker.tsx` (photos trouvées, la sienne, lien ou collage), ouvert en touchant la photo dans la fiche, la liste ou « Modifier ». Une photo importée est réduite sur l'appareil (200 Ko max, `photo.ts`) et gardée dans Neon (`WishPhoto`), servie par `/api/v2/wishlist/[id]/photo` à son propriétaire et à son Secret Santa seulement. `WishlistItem.photos` garde les photos trouvées.
+- Question anonyme (écran 14, `Questions.tsx`, `questions.ts`, `api/v2/events/[id]/questions`) : depuis l'écran du tirage, le Secret Santa écrit à la personne tirée ; elle répond (ou passe) sur la page du groupe. Règles à garder :
+  - l'API ne renvoie jamais `askerId` ni la date à la personne interrogée ; l'e-mail à celui qui a demandé ne contient ni la réponse ni le prénom tiré ;
+  - tout passe par l'attribution actuelle : si elle change, l'ancien Secret Santa ne lit plus rien et sa question sans réponse disparaît ;
+  - 3 questions sans réponse à la fois, 20 par groupe ; l'app prévient si la question contient le prénom de celui qui la pose.
 - Envies en langage naturel : `wishes.ts` (tri local, testé) et, en option, `wishAI.ts` (WebLLM sur l'appareil si WebGPU ; non testé sur un vrai GPU).
 
 ## Reste à faire (ordre conseillé pour Noël)
@@ -65,7 +69,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 2. Relire la page `/confidentialite` (courte et factuelle, pas validée par un juriste).
 3. ~~Rappels automatiques~~ : fait, voir « Rappels automatiques ». Rien n'est envoyé si le tirage n'a pas été lancé à 2 jours de l'échange.
 4. Supprimer les variables Vercel devenues inutiles (`STRIPE_*`, `SENDGRID_*`, `NEXT_PUBLIC_STRIPE_*`, `NEXT_PUBLIC_CLOUDFLARE_*`, `SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_URL`).
-5. Étape 3 : notifications push au tirage et aux annonces (`sendPush` existe déjà), messagerie anonyme (écran 14), espace groupe (15), jour J (16), révélation finale (17), bilan + « nouvelle édition » qui pré-remplit `previousEditionId` (18).
+5. Étape 3 : notifications push au tirage et aux annonces (`sendPush` existe déjà), espace groupe (15), jour J (16), révélation finale (17), bilan + « nouvelle édition » qui pré-remplit `previousEditionId` (18).
 6. Étape 4 : inspiration cadeaux + liens d'affiliation (13), FAQ, politique de rétention, rate limiting sur `/api/v2/join`, tests de charge.
 
 ## Rappels automatiques (23/12)
