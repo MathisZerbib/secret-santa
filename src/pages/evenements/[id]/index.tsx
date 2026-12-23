@@ -1,557 +1,388 @@
 import { useEffect, useState } from "react";
-import { useRouter } from "next/router";
 import Link from "next/link";
-import { AnimatePresence, useReducedMotion } from "framer-motion";
+import { useRouter } from "next/router";
 import QRCode from "react-qr-code";
-import { Check, Plus, Share2, Copy, Link2, Trash2, Send, UserPlus, MessageCircle, QrCode, Calendar, CalendarPlus, MapPin, Wallet, Mail, ChevronDown } from "lucide-react";
-import AppShell from "@/components/pwa/AppShell";
-import { Avatar, Badge, Btn, Card, Field, Input, Select, Spinner, TextArea, apiCall, useApi } from "@/components/pwa/ui";
-import { toast } from "@/hooks/use-toast";
-import AnimatedList from "@/components/bits/AnimatedList";
-import ClickSpark from "@/components/bits/ClickSpark";
+import { CalendarPlus, Copy, Mail, MessageCircle, Pencil, Plus, QrCode, Send, Settings2, Share2, Trash2, X } from "lucide-react";
+import AppShell, { BackLink } from "@/components/pwa/AppShell";
 import { DrawCelebration } from "@/components/pwa/DrawCelebration";
-import { Velvet } from "@/components/pwa/Velvet";
-import { EVENT_STATUS, formatBudget, formatDate, countdownLabel } from "@/lib/secret-santa/format";
+import { Gift3D } from "@/components/pwa/Gift3D";
+import { PaperPicker } from "@/components/pwa/PaperPicker";
+import { Avatar, Btn, Card, Confirm, Field, Input, LoadError, Select, Sheet, Spinner, TextArea, apiCall, btnClass, useApi } from "@/components/pwa/ui";
+import { toast } from "@/hooks/use-toast";
+import { downloadCalendar } from "@/lib/secret-santa/calendar";
+import { daysUntil, dodos, formatBudget, formatDate } from "@/lib/secret-santa/format";
+import { paperFor } from "@/lib/secret-santa/papers";
 
+interface Person {
+  id: string; displayName: string; status: "INVITED" | "JOINED" | "DECLINED"; avatar: string | null; isMe: boolean; hasAccount: boolean;
+  email?: string | null; household?: string | null; claimToken?: string | null;
+}
 interface Detail {
   event: {
-    id: string; name: string; description: string | null; exchangeDate: string; signupDeadline: string | null;
+    id: string; name: string; description: string | null; imageUrl: string | null; exchangeDate: string; signupDeadline: string | null;
     budgetMin: number | null; budgetMax: number | null; currency: string; location: string | null; isRemote: boolean;
     rules: string | null; status: "OPEN" | "DRAWN" | "DONE"; inviteCode: string; organizerName: string;
   };
   isOrganizer: boolean;
   emailRecipientCount?: number;
   me: { id: string; status: string; giftPreferences: string | null } | null;
-  participants: Array<{
-    id: string; displayName: string; status: string; avatar: string | null; isMe: boolean; hasAccount: boolean;
-    email?: string | null; household?: string | null; claimToken?: string | null;
-  }>;
-  exclusions?: Array<[string, string]>;
+  participants: Person[];
+  exclusions: Array<[string, string]>;
 }
 interface DrawCheck { feasible: boolean; reasons: string[]; fix: "households" | "exclusions" | "both" | null }
 
-const P_STATUS: Record<string, { label: string; cls: string }> = {
-  JOINED: { label: "Inscrit", cls: "bg-emerald-100 text-emerald-800" },
-  INVITED: { label: "Pas encore inscrit", cls: "bg-amber-100 text-amber-800" },
-  DECLINED: { label: "A décliné", cls: "bg-stone-200 text-stone-600" },
-};
+const fold = (x: string) => x.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+const digits = (v: string) => v.replace(/\D/g, "");
 
-function EventPage() {
+export default function EventPage() {
   const router = useRouter();
-  const reduceMotion = useReducedMotion();
   const id = router.query.id as string | undefined;
-  const { data, loading, reload } = useApi<Detail>(id ? `/api/v2/events/${id}` : null);
-  const [showQr, setShowQr] = useState(false);
-  const [drawing, setDrawing] = useState(false);
-  const [confirmDraw, setConfirmDraw] = useState(false);
-  const [drawPhase, setDrawPhase] = useState<"drawing" | "done" | null>(null);
-  const [add, setAdd] = useState({ name: "", email: "", household: "" });
-  const [householdParticipantId, setHouseholdParticipantId] = useState("");
-  const [householdName, setHouseholdName] = useState("");
-  const [prefs, setPrefs] = useState<string | null>(null);
-  const [announcement, setAnnouncement] = useState("");
-  const [sendingAnnouncement, setSendingAnnouncement] = useState(false);
-  const [announcementCooling, setAnnouncementCooling] = useState(false);
+  const { data, loading, failed, denied, reload } = useApi<Detail>(id ? `/api/v2/events/${id}` : null);
   const myself = useApi<{ displayName: string }>("/api/v2/me");
   const canCheck = !!data?.isOrganizer && data.event.status === "OPEN" && data.participants.filter((p) => p.status !== "DECLINED").length >= 3;
-  const check = useApi<DrawCheck>(canCheck && id ? `/api/v2/events/${id}/draw?v=${data?.participants.length}-${data?.exclusions?.length}-${data?.participants.map((p) => p.household ?? "").join("|")}` : null);
-  const [exA, setExA] = useState("");
-  const [exB, setExB] = useState("");
+  const stamp = data ? `${data.participants.map((p) => `${p.id}${p.household ?? ""}${p.status}`).join()}${data.exclusions.join()}` : "";
+  const check = useApi<DrawCheck>(canCheck ? `/api/v2/events/${id}/draw?v=${encodeURIComponent(stamp).slice(-900)}` : null);
 
+  const [sheet, setSheet] = useState<null | "invite" | "draw" | "rules" | "message" | "edit" | "delete">(null);
+  const [person, setPerson] = useState<Person | null>(null);
+  const [removing, setRemoving] = useState<Person | null>(null);
+  const [draw, setDraw] = useState<null | "drawing" | "done">(null);
+  const [prefs, setPrefs] = useState<string | null>(null);
+  const [names, setNames] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  // Juste après la création, on ouvre directement l'invitation.
+  const justCreated = router.query.created === "1";
   useEffect(() => {
-    if (!announcementCooling) return;
-    const timer = window.setTimeout(() => setAnnouncementCooling(false), 60_000);
-    return () => window.clearTimeout(timer);
-  }, [announcementCooling]);
+    if (!justCreated || !data) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSheet("invite");
+    void router.replace(`/evenements/${id}`, undefined, { shallow: true });
+  }, [justCreated, data, id, router]);
 
-  if (loading || !data) return <AppShell title="" back="/evenements">{loading ? <Spinner /> : null}</AppShell>;
+  if (loading) return <AppShell back="/evenements"><Spinner /></AppShell>;
+  if (failed || !data) return <AppShell back="/evenements"><LoadError onRetry={reload} denied={denied} /></AppShell>;
+
   const { event: e, isOrganizer, me, participants } = data;
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const inviteUrl = `${origin}/rejoindre/${e.inviteCode}`;
-  const active = participants.filter((p) => p.status !== "DECLINED");
-  const pending = participants.filter((p) => p.status === "INVITED");
-  const st = EVENT_STATUS[e.status];
-
-  const copy = async (text: string, msg = "Lien copié !") => {
-    await navigator.clipboard.writeText(text);
-    toast({ title: msg });
-  };
-  const share = async () => {
-    const text = `🎁 Rejoins mon Secret Santa « ${e.name} » !`;
-    if (navigator.share) await navigator.share({ title: e.name, text, url: inviteUrl }).catch(() => {});
-    else copy(inviteUrl);
-  };
-  const whatsapp = () =>
-    window.open(`https://wa.me/?text=${encodeURIComponent(`🎁 Rejoins mon Secret Santa « ${e.name} » : ${inviteUrl}`)}`, "_blank");
-  const addToCalendar = () => {
-    const escape = (value: string) => value.replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
-    const day = (value: Date) => `${value.getFullYear()}${String(value.getMonth() + 1).padStart(2, "0")}${String(value.getDate()).padStart(2, "0")}`;
-    const start = new Date(e.exchangeDate);
-    const end = new Date(start);
-    end.setDate(end.getDate() + 1);
-    const description = [
-      e.description,
-      `Budget : ${formatBudget(e.budgetMin, e.budgetMax, e.currency)}`,
-      `Invitation : ${inviteUrl}`,
-    ].filter(Boolean).join("\\n");
-    const lines = [
-      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Secret Santa//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
-      "BEGIN:VEVENT", `UID:${e.id}@secret-santa`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z")}`,
-      `DTSTART;VALUE=DATE:${day(start)}`, `DTEND;VALUE=DATE:${day(end)}`, `SUMMARY:${escape(`Secret Santa · ${e.name}`)}`,
-      `DESCRIPTION:${escape(description)}`,
-      ...(e.location ? [`LOCATION:${escape(e.location)}`] : []), `URL:${escape(inviteUrl)}`,
-      "END:VEVENT", "END:VCALENDAR",
-    ];
-    const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${e.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "secret-santa"}.ics`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-
-  const firstName = (myself.data?.displayName ?? "").split(" ")[0];
-  const norm = (x: string) => x.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  const selfMatch = !me && firstName ? participants.find((p) => !p.hasAccount && p.claimToken && norm(p.displayName).split(" ")[0] === norm(firstName)) : undefined;
-  const joinSelf = async (claimToken?: string) => {
-    if (await apiCall(`/api/v2/join/${e.inviteCode}`, { method: "POST", body: { claimToken } })) {
-      toast({ title: "C'est fait, tu participes au tirage." });
-      reload();
-    }
-  };
-
-  const doDraw = async (relax = false) => {
-    setDrawing(true);
-    setDrawPhase("drawing");
-    const [r] = await Promise.all([
-      apiCall<{ count: number; relaxed?: string[] }>(`/api/v2/events/${e.id}/draw`, { method: "POST", body: { relax } }),
-      new Promise((res) => setTimeout(res, reduceMotion ? 700 : 4200)),
-    ]);
-    setDrawing(false);
-    setConfirmDraw(false);
-    if (r) {
-      const relaxedLabels: Record<string, string> = { households: "foyers", exclusions: "exclusions", previousEdition: "attributions de l’édition précédente" };
-      const relaxedText = r.relaxed?.length ? ` Règles adaptées : ${r.relaxed.map((rule) => relaxedLabels[rule] ?? rule).join(", ")}.` : "";
-      toast({ title: "🎉 Tirage effectué !", description: `${r.count} participants ont reçu leur Secret Santa.${relaxedText}` });
-      await reload();
-      setDrawPhase("done");
-    } else setDrawPhase(null);
-  };
-
-  const sendAnnouncement = async () => {
-    if (!id || !announcement.trim() || !data.emailRecipientCount) return;
-    setSendingAnnouncement(true);
-    const result = await apiCall<{ sent: number; failed: number; recipientCount: number; sentAt: string }>(
-      `/api/v2/events/${id}/announcements`,
-      { method: "POST", body: { message: announcement } },
-    );
-    setSendingAnnouncement(false);
-    if (!result) return;
-    setAnnouncement("");
-    if (result.sent > 0) setAnnouncementCooling(true);
-    toast({
-      title: result.sent ? `Message envoyé à ${result.sent} personne${result.sent > 1 ? "s" : ""}` : "Aucun message envoyé",
-      description: result.failed ? `${result.failed} e-mail(s) n'ont pas pu partir.` : undefined,
-      variant: result.sent ? "default" : "destructive",
-    });
-  };
-
-  const inviteBody = (
-    <div className="space-y-3">
-      <Btn block onClick={share}><Share2 className="h-5 w-5" />Envoyer le lien du groupe</Btn>
-      <div className="grid grid-cols-3 gap-2 text-xs font-semibold">
-        {[
-          { icon: MessageCircle, label: "WhatsApp", on: whatsapp },
-          { icon: Copy, label: "Copier le lien", on: () => copy(inviteUrl) },
-          { icon: QrCode, label: "QR code", on: () => setShowQr(!showQr) },
-        ].map((x) => (
-          <button key={x.label} onClick={x.on} className="flex flex-col items-center gap-1 rounded-2xl bg-white/70 py-3 shadow-[inset_0_1px_0_#fff]">
-            <x.icon className="h-5 w-5 text-santa-red" />{x.label}
-          </button>
-        ))}
-      </div>
-      {showQr && (
-        <div className="flex justify-center rounded-2xl bg-white p-4 ring-1 ring-stone-100">
-          <QRCode value={inviteUrl} size={180} />
-        </div>
-      )}
-      <p className="text-xs text-stone-500">Chacun ouvre le lien, se connecte et appuie sur « Je participe ». Tu le verras passer en « Inscrit » ci-dessous.</p>
-    </div>
-  );
-
-  const blocked = !!check.data && !check.data.feasible;
-  const refresh = () => { reload(); };
-  const pName = (pid: string) => participants.find((p) => p.id === pid)?.displayName ?? "?";
-  const households = Array.from(
-    participants.reduce((m, p) => (p.household ? m.set(p.household, [...(m.get(p.household) ?? []), p]) : m), new Map<string, typeof participants>())
-  );
-  const exclusions = data.exclusions ?? [];
-
-  const drawBody = (
-    <div className="space-y-3">
-      {blocked && check.data && (
-        <div className="space-y-2 rounded-2xl bg-rose-50 p-4 text-sm text-rose-950">
-          <p className="font-bold">Avec ces règles, le tirage est impossible.</p>
-          {check.data.reasons.map((t) => <p key={t}>{t}</p>)}
-          <p className="pt-1 font-semibold">
-            Deux solutions : {check.data.fix === "households" ? "retirer un foyer" : check.data.fix === "exclusions" ? "retirer une exclusion" : "retirer des foyers ou des exclusions"} dans « Règles du tirage » plus bas, ou laisser l&apos;app assouplir {check.data.fix === "households" ? "les foyers" : check.data.fix === "exclusions" ? "les exclusions" : "les règles"} juste pour ce tirage.
-          </p>
-        </div>
-      )}
-      {pending.length > 0 && (
-        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          {pending.length} personne{pending.length > 1 ? "s ne sont" : " n'est"} pas encore inscrite{pending.length > 1 ? "s" : ""}. Elles seront quand même dans le tirage et pourront voir leur nom en ouvrant leur lien personnel.
-        </p>
-      )}
-      {confirmDraw ? (
-        <>
-          <div className="velvet grain relative flex min-h-44 items-center gap-4 overflow-hidden rounded-[26px] p-5 text-white">
-            <Velvet name="enveloppe" width={84} shadow={false} className="relative z-10 shrink-0" />
-            <div className="relative z-10">
-              <p className="font-display text-2xl leading-tight">Les petits papiers sont prêts.</p>
-              <p className="mt-1 text-sm text-white/75">Une surprise privée attend chacune des {active.length} personnes.</p>
-            </div>
-            <div aria-hidden className="absolute -bottom-16 -right-10 h-40 w-40 rounded-full bg-santa-gold/20 blur-3xl" />
-          </div>
-          <p className="text-xs text-stone-500">Une fois lancé, plus personne ne peut rejoindre. L&apos;animation célèbre le tirage sans révéler les attributions.</p>
-          <div className="flex gap-2">
-            <Btn variant="secondary" disabled={drawing} onClick={() => setConfirmDraw(false)}>Annuler</Btn>
-            <ClickSpark className="flex-1" sparkColor={["#d9a441", "#ffe3a1", "#f7c5cf"]} shape="star" sparkCount={14} sparkRadius={50}>
-              <Btn block loading={drawing} onClick={() => doDraw(blocked)}>{blocked ? "Lancer en assouplissant les règles" : "Lancer le tirage au sort"}</Btn>
-            </ClickSpark>
-          </div>
-        </>
-      ) : (
-        <Btn block onClick={() => setConfirmDraw(true)}>{blocked ? "Lancer en assouplissant les règles" : "Lancer le tirage au sort"}</Btn>
-      )}
-    </div>
-  );
-
-  const prefsBody = me && (
-    <div className="space-y-2">
-      <TextArea
-        value={prefs ?? me.giftPreferences ?? ""}
-        onChange={(ev) => setPrefs(ev.target.value)}
-        placeholder="Décoration, livres, chocolat noir… pas de parfum !"
-      />
-      <div className="flex gap-2">
-        <Btn variant="secondary" disabled={prefs === null}
-          onClick={async () => { if (await apiCall(`/api/v2/events/${e.id}/me`, { method: "POST", body: { action: "preferences", giftPreferences: prefs } })) { toast({ title: "Envies enregistrées" }); setPrefs(null); reload(); } }}>
-          Enregistrer
-        </Btn>
-        <Link href="/wishlist" className="flex-1"><Btn block variant="ghost">Liste détaillée</Btn></Link>
-      </div>
-    </div>
-  );
-
-  const revealBody = (
-    <Link href={`/evenements/${e.id}/tirage`} className="block"><Btn block>Découvrir à qui j&apos;offre</Btn></Link>
-  );
-
-  type Step = { title: string; text?: string; state: "done" | "current" | "todo"; body?: React.ReactNode };
-  const joined = active.filter((p) => p.status === "JOINED").length;
+  const paper = paperFor(e);
+  const light = paper.ink === "#3d0511";
+  const onPaper = light ? "primary" as const : "cream" as const;
   const open = e.status === "OPEN";
-  const enough = active.length >= 3;
-  const steps: Step[] = isOrganizer
-    ? [
-        { title: "Créer le groupe", state: "done" },
-        {
-          title: "Inviter les participants",
-          text: `${joined} inscrit${joined > 1 ? "s" : ""}${pending.length ? `, ${pending.length} en attente` : ""}.${open && !enough ? ` Il en faut au moins 3.` : ""}`,
-          state: !open ? "done" : enough ? "done" : "current",
-          body: inviteBody,
-        },
-        {
-          title: "Lancer le tirage",
-          text: open ? (enough ? "Quand tout le monde est là, lance-le. Tu pourras toujours partager le lien avant." : undefined) : "Fait. Chacun a reçu son nom.",
-          state: !open ? "done" : enough ? "current" : "todo",
-          body: drawBody,
-        },
-        ...(me
-          ? [{ title: "Découvrir à qui tu offres", state: (open ? "todo" : "current") as Step["state"], text: "Ton nom n'apparaît que sur ton téléphone.", body: revealBody }]
-          : [{ title: "Chacun découvre son nom", state: (open ? "todo" : "done") as Step["state"], text: "Sur son propre téléphone." }]),
-      ]
-    : [
-        { title: "Rejoindre le groupe", state: "done" },
-        { title: "Noter tes envies", text: "Pour aider ton Secret Santa. Facultatif.", state: open ? (me?.giftPreferences ? "done" : "current") : "done", body: prefsBody },
-        { title: "Attendre le tirage", text: open ? `${e.organizerName} le lancera. Tu seras prévenu·e.` : "Fait !", state: open ? (me?.giftPreferences ? "current" : "todo") : "done" },
-        { title: "Découvrir à qui tu offres", state: open ? "todo" : "current", body: revealBody },
-      ];
-  if (isOrganizer && me && open) {
-    // L'organisateur qui joue peut aussi noter ses envies, sans en faire une étape bloquante.
-    steps.splice(2, 0, { title: "Noter tes envies", text: me.giftPreferences ? "C'est noté." : "Facultatif, mais ça aide ton Secret Santa.", state: me.giftPreferences ? "done" : enough ? "todo" : "current", body: prefsBody });
-  }
+  const past = e.status === "DONE" || daysUntil(e.exchangeDate) < 0;
+  const active = participants.filter((p) => p.status !== "DECLINED");
+  const waiting = active.filter((p) => p.status === "INVITED");
+  const missing = Math.max(0, 3 - active.length);
+  const inviteUrl = `${typeof window === "undefined" ? "" : window.location.origin}/rejoindre/${e.inviteCode}`;
+  const inviteText = `Rejoins mon Secret Santa « ${e.name} »`;
+  const api = `/api/v2/events/${e.id}`;
+  const blocked = !!check.data && !check.data.feasible;
+
+  const copy = async (text: string, title = "Lien copié") => {
+    try { await navigator.clipboard.writeText(text); toast({ title }); }
+    catch { toast({ title: "Copie impossible", description: text, variant: "destructive" }); }
+  };
+  const share = async (url: string, text: string) => {
+    if (navigator.share) await navigator.share({ title: e.name, text, url }).catch(() => {});
+    else await copy(url);
+  };
+  const run = async (method: string, path: string, body?: unknown) => {
+    setBusy(true);
+    const r = await apiCall(`${api}${path}`, { method, body });
+    if (r) await reload();
+    setBusy(false);
+    return !!r;
+  };
+
+  // Un prénom de la liste qui ressemble au mien, sans compte relié : sans doute moi.
+  const mine = !me && myself.data ? participants.find((p) => p.claimToken && fold(p.displayName).split(" ")[0] === fold(myself.data!.displayName).split(" ")[0]) : undefined;
+  const joinSelf = async (claimToken?: string | null) => {
+    setBusy(true);
+    if (await apiCall(`/api/v2/join/${e.inviteCode}`, { method: "POST", body: { claimToken: claimToken ?? undefined } })) { toast({ title: "Tu participes au tirage" }); await reload(); }
+    setBusy(false);
+  };
+
+  const launch = async () => {
+    setSheet(null);
+    setDraw("drawing");
+    const [r] = await Promise.all([
+      apiCall<{ count: number; relaxed?: string[] }>(`${api}/draw`, { method: "POST", body: { relax: blocked } }),
+      new Promise((res) => setTimeout(res, 5200)),
+    ]);
+    if (!r) return setDraw(null);
+    await reload();
+    setDraw("done");
+    if (r.relaxed?.length) toast({ title: "Une règle a été assouplie", description: "Sans ça, le tirage était impossible avec ce groupe." });
+  };
+
+  const addNames = async () => {
+    const list = names.split(/[,;\n]+/).map((n) => n.trim()).filter(Boolean);
+    setBusy(true);
+    const left = [...list];
+    for (const name of list) {
+      if (!(await apiCall(`${api}/participants`, { method: "POST", body: { name } }))) break;
+      left.shift();
+    }
+    setNames(left.join(", "));
+    await reload();
+    setBusy(false);
+  };
+
+  // Une seule action principale, selon l'étape du groupe et le rôle.
+  const main = past ? { title: "C'était bien ?", text: "L'échange est passé. Tu pourras repartir de ce groupe l'an prochain.", cta: isOrganizer ? <Link href={`/evenements/nouveau?from=${e.id}`} className={btnClass({ variant: onPaper })}>Refaire un tour avec eux</Link> : null }
+    : !open ? (me
+      ? { title: dodos(e.exchangeDate), text: "Le tirage est fait. Ton paquet n'attend que toi.", cta: <Link href={`/evenements/${e.id}/tirage`} className={btnClass({ variant: onPaper })}>Voir à qui j&apos;offre</Link> }
+      : { title: "C'est tiré", text: "Chacun a reçu son nom de son côté.", cta: null })
+    : isOrganizer ? (missing > 0
+      ? { title: `Encore ${missing} pour jouer`, text: "Il faut au moins trois personnes pour lancer le tirage.", cta: <Btn variant={onPaper} onClick={() => setSheet("invite")}><Share2 className="h-5 w-5" />Inviter</Btn> }
+      : { title: "Prêt à tirer", text: waiting.length ? `${active.length} dans la boîte, dont ${waiting.length} sans réponse.` : `${active.length} dans la boîte, tout le monde a rejoint.`, cta: <><Btn variant={onPaper} onClick={() => setSheet("draw")}>Lancer le tirage</Btn><Btn variant={light ? "secondary" : "ink"} onClick={() => setSheet("invite")}><Share2 className="h-5 w-5" />Inviter</Btn></> })
+    : { title: "Tu es dans la boîte", text: `${e.organizerName} lancera le tirage. En attendant, aide ton Secret Santa.`, cta: <Link href="/wishlist" className={btnClass({ variant: onPaper })}>Noter mes envies</Link> };
+
+  const hero = (
+    <section className="overflow-hidden" style={{ background: paper.ground, color: paper.ink }}>
+      <div className="mx-auto max-w-6xl px-5 pb-8 pt-[calc(1rem+env(safe-area-inset-top))] sm:px-6 md:px-8 md:pb-12 md:pt-6">
+        <div className="flex items-center gap-3">
+          <BackLink href="/evenements" />
+          <h1 className="min-w-0 flex-1 truncate text-[18px] font-bold">{e.name}</h1>
+          {isOrganizer && <Btn size="sm" variant="secondary" aria-label="Modifier le groupe" className="px-3 sm:px-4" onClick={() => setSheet("edit")}><Pencil className="h-4 w-4" /><span className="hidden sm:inline">Modifier</span></Btn>}
+        </div>
+        <div className="grid items-center md:grid-cols-[1.25fr_1fr]">
+          <div className="order-2 md:order-1">
+            <p className="font-display text-[clamp(3rem,13vw,6.5rem)] leading-[0.9] [text-wrap:balance]">{main.title}</p>
+            <p className="mt-4 max-w-[40ch] text-[18px]">{main.text}</p>
+            {main.cta && <div className="mt-6 flex flex-wrap gap-3">{main.cta}</div>}
+          </div>
+          <div className="order-1 -mt-5 flex justify-center md:order-2 md:m-0">
+            <Gift3D paper={paper} size={150} className="md:hidden" />
+            <Gift3D paper={paper} size={230} turnable className="hidden md:block" />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+
+  const pName = (pid: string) => participants.find((p) => p.id === pid)?.displayName ?? "?";
 
   return (
-    <AppShell title={e.name} back="/evenements">
-      <Card className="space-y-2">
-        <div className="flex items-center justify-between">
-          <Badge className={st.cls}>{st.label}</Badge>
-          <span className="font-display text-4xl text-santa-red">{e.status !== "DONE" ? countdownLabel(e.exchangeDate) : "🎁"}</span>
-        </div>
-        <p className="text-sm text-stone-500">Organisé par {isOrganizer ? "toi" : e.organizerName}</p>
-        {e.description && <p className="text-sm">{e.description}</p>}
-        <div className="space-y-1.5 pt-2 text-sm">
-          <p className="flex items-center gap-2"><Calendar className="h-4 w-4 text-stone-400" />{formatDate(e.exchangeDate, { weekday: "long", day: "numeric", month: "long" })}</p>
-          <p className="flex items-center gap-2"><Wallet className="h-4 w-4 text-stone-400" />{formatBudget(e.budgetMin, e.budgetMax, e.currency)}</p>
-          <p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-stone-400" />{e.isRemote ? "Échange à distance" : e.location || "Lieu à préciser"}</p>
-          {e.signupDeadline && <p className="text-xs text-stone-500">Inscriptions jusqu'au {formatDate(e.signupDeadline)}</p>}
-        </div>
-        {e.rules && <p className="rounded-2xl bg-santa-cream p-3 text-sm">📜 {e.rules}</p>}
-        <Btn variant="secondary" block onClick={addToCalendar}><CalendarPlus className="h-4 w-4" />Ajouter à mon agenda</Btn>
-      </Card>
-
-      {/* Pas encore dans le tirage alors qu'on organise : on le dit clairement et on règle ça en 1 clic */}
-      {isOrganizer && !me && e.status === "OPEN" && (
-        <Card className="mt-4 space-y-3 !bg-amber-50/90">
-          {selfMatch ? (
-            <>
-              <p className="font-bold">« {selfMatch.displayName} » dans la liste, c&apos;est toi ?</p>
-              <p className="text-sm text-stone-600">Pour l&apos;instant ce nom n&apos;est relié à aucun compte, donc tu ne pourrais pas voir ton tirage.</p>
-              <Btn block onClick={() => joinSelf(selfMatch.claimToken ?? undefined)}>Oui, c&apos;est moi</Btn>
-            </>
-          ) : (
-            <>
-              <p className="font-bold">Tu ne participes pas au tirage</p>
-              <p className="text-sm text-stone-600">Tu organises seulement. Si tu veux aussi offrir et recevoir un cadeau, rejoins le tirage.</p>
-              <Btn block onClick={() => joinSelf()}>Je participe aussi</Btn>
-            </>
+    <AppShell title={e.name} top={hero}>
+      <div className="mt-6 grid items-start gap-6 lg:mt-10 lg:grid-cols-[1.5fr_1fr] lg:gap-8">
+        <div className="space-y-6">
+          {isOrganizer && !me && open && (
+            <Card className="!bg-santa-butter">
+              <p className="text-[19px] font-bold">{mine ? `« ${mine.displayName} », c'est toi ?` : "Et toi, tu joues ?"}</p>
+              <p className="mt-1">{mine ? "Relie ce prénom à ton compte pour pouvoir ouvrir ton paquet." : "Pour l'instant tu organises sans offrir ni recevoir de cadeau."}</p>
+              <Btn className="mt-4" loading={busy} onClick={() => joinSelf(mine?.claimToken)}>{mine ? "Oui, c'est moi" : "Je joue aussi"}</Btn>
+            </Card>
           )}
-        </Card>
-      )}
 
-      {/* Le guide : une seule chose à faire à la fois */}
-      <section className="mt-6">
-        <h2 className="font-display text-[30px] leading-none">{router.query.created && e.status === "OPEN" ? "C'est créé ! La suite :" : "Où on en est"}</h2>
-        <ol className="mt-4 space-y-3">
-          {steps.map((st, i) => (
-            <li key={st.title} className={`rounded-[24px] p-4 ${st.state === "current" ? "glass-light ring-2 ring-santa-red/70" : "bg-white/40"}`}>
-              <div className="flex items-start gap-3">
-                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${st.state === "done" ? "bg-santa-green text-white" : st.state === "current" ? "bg-santa-red text-white" : "bg-white text-stone-400"}`}>
-                  {st.state === "done" ? <Check className="h-4 w-4" /> : i + 1}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className={`font-semibold ${st.state === "todo" ? "text-stone-400" : ""}`}>{st.title}</p>
-                  {st.text && st.state !== "todo" && <p className="mt-0.5 text-sm text-stone-600">{st.text}</p>}
-                </div>
-              </div>
-              {st.state === "current" && st.body && <div className="mt-4">{st.body}</div>}
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      {/* Règles du tirage : visibles et modifiables, pour ne jamais rester bloqué */}
-      {isOrganizer && e.status === "OPEN" && (
-        <details className="glass-light group mt-6 rounded-[28px] p-5">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-left [&::-webkit-details-marker]:hidden">
-            <span className="min-w-0">
-              <span className="block font-bold">Règles du tirage</span>
-              <span className="mt-0.5 block text-xs text-stone-500">
-                Facultatif · {households.length} foyer{households.length > 1 ? "s" : ""}, {exclusions.length} exclusion{exclusions.length > 1 ? "s" : ""}
-              </span>
-            </span>
-            <ChevronDown className="h-5 w-5 shrink-0 text-santa-red transition-transform group-open:rotate-180" />
-          </summary>
-          <div className="mt-4 space-y-3 border-t border-santa-ink/10 pt-4">
-            <p className="text-sm text-stone-600">Tout le monde offre et reçoit un cadeau. Ajoute ici les exceptions, comme les couples.</p>
-            {households.map(([h, members]) => (
-              <div key={h} className="flex items-center gap-2 rounded-xl bg-white/70 px-3 py-2 text-sm">
-                <span className="min-w-0 flex-1">
-                  <b>Foyer {h}</b> : {members.map((m) => m.displayName).join(", ")} ne se tirent pas entre eux.
-                  {members.length * 2 > active.length && <span className="block text-rose-700">Ce foyer est trop grand pour le groupe.</span>}
-                </span>
-                <button className="shrink-0 text-xs font-semibold text-santa-red"
-                  onClick={async () => { for (const m of members) await apiCall(`/api/v2/events/${e.id}/participants`, { method: "PATCH", body: { participantId: m.id, household: "" } }); refresh(); }}>
-                  Retirer
-                </button>
-              </div>
-            ))}
-            <div className="space-y-3 rounded-2xl bg-white/70 p-4">
-              <div>
-                <p className="text-sm font-bold">Qui vit sous le même toit ?</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-stone-500">Les personnes d’un foyer ne seront jamais tirées l’une pour l’autre. Applique le même nom à chaque membre.</p>
-              </div>
-              <Select aria-label="Personne à rattacher à un foyer" value={householdParticipantId} onChange={(event) => {
-                const participant = active.find((item) => item.id === event.target.value);
-                setHouseholdParticipantId(event.target.value);
-                setHouseholdName(participant?.household ?? "");
-              }}>
-                <option value="">Choisir une personne</option>
-                {active.map((participant) => <option key={participant.id} value={participant.id}>{participant.displayName}{participant.household ? ` · ${participant.household}` : ""}</option>)}
-              </Select>
-              <Input aria-label="Nom du foyer" value={householdName} onChange={(event) => setHouseholdName(event.target.value)} placeholder="Ex. Famille Martin" maxLength={60} />
-              <Btn block variant="secondary" disabled={!householdParticipantId} onClick={async () => {
-                if (await apiCall(`/api/v2/events/${e.id}/participants`, { method: "PATCH", body: { participantId: householdParticipantId, household: householdName } })) {
-                  setHouseholdParticipantId("");
-                  setHouseholdName("");
-                  refresh();
-                }
-              }}>{householdName.trim() ? "Enregistrer le foyer" : "Retirer cette personne de son foyer"}</Btn>
+          <Card>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="font-display text-[28px] leading-none">{active.length} participant{active.length > 1 ? "s" : ""}</h2>
+              {isOrganizer && open && waiting.some((p) => p.email) && (
+                <Btn size="sm" variant="ghost" disabled={busy} onClick={async () => { const r = await apiCall<{ sent: number }>(`${api}/participants`, { method: "PATCH", body: { action: "remind" } }); if (r) toast(r.sent ? { title: `${r.sent} relance${r.sent > 1 ? "s" : ""} envoyée${r.sent > 1 ? "s" : ""}` } : { title: "Aucun e-mail n'est parti", description: "Partage plutôt le lien du groupe.", variant: "destructive" }); }}><Send className="h-4 w-4" />Relancer</Btn>
+              )}
             </div>
-            {exclusions.map(([x, y]) => (
-              <div key={`${x}-${y}`} className="flex items-center gap-2 rounded-xl bg-white/70 px-3 py-2 text-sm">
-                <span className="min-w-0 flex-1">{pName(x)} et {pName(y)} ne se tirent pas.</span>
-                <button className="shrink-0 text-xs font-semibold text-santa-red"
-                  onClick={async () => { if (await apiCall(`/api/v2/events/${e.id}/participants`, { method: "PATCH", body: { action: "exclusion", aId: x, bId: y, remove: true } })) refresh(); }}>
-                  Retirer
-                </button>
-              </div>
-            ))}
-            <div className="flex items-center gap-2">
-              {[exA, exB].map((v, k) => (
-                <Select key={k} aria-label={k ? "Deuxième personne" : "Première personne"} value={v} onChange={(ev) => (k ? setExB : setExA)(ev.target.value)}>
-                  <option value="">{k ? "et…" : "Empêcher…"}</option>
-                  {active.map((p) => <option key={p.id} value={p.id}>{p.displayName}</option>)}
-                </Select>
-              ))}
-              <Btn variant="secondary" className="shrink-0 px-4" disabled={!exA || !exB || exA === exB} aria-label="Ajouter cette exclusion"
-                onClick={async () => { if (await apiCall(`/api/v2/events/${e.id}/participants`, { method: "PATCH", body: { action: "exclusion", aId: exA, bId: exB } })) { setExA(""); setExB(""); refresh(); } }}>
-                <Plus className="h-5 w-5" />
-              </Btn>
-            </div>
-          </div>
-        </details>
-      )}
-
-      {/* Participants */}
-      <div className="mt-6 flex items-center justify-between">
-        <h2 className="font-display text-[30px] leading-none">Participants <span className="text-santa-red">{active.length}</span></h2>
-        {isOrganizer && pending.some((p) => p.email) && e.status === "OPEN" && (
-          <button className="inline-flex items-center gap-1 text-sm font-semibold text-santa-red"
-            onClick={async () => { const r = await apiCall<{ sent: number }>(`/api/v2/events/${e.id}/participants`, { method: "PATCH", body: { action: "remind" } }); if (r) toast({ title: `${r.sent} relance(s) envoyée(s)` }); }}>
-            <Send className="h-4 w-4" />Relancer
-          </button>
-        )}
-      </div>
-      {isOrganizer && (
-        <details className="glass-light group mt-4 rounded-[24px] p-4">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-left [&::-webkit-details-marker]:hidden">
-            <span className="flex min-w-0 items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-santa-red/10 text-santa-red"><Mail className="h-5 w-5" /></span>
-              <span className="min-w-0">
-                <span className="block font-bold">Informer le groupe</span>
-                <span className="block text-xs text-stone-500">
-                  {data.emailRecipientCount
-                    ? `${data.emailRecipientCount} personne${data.emailRecipientCount > 1 ? "s" : ""} par e-mail`
-                    : "Ajoute un e-mail à un participant pour lui écrire"}
-                </span>
-              </span>
-            </span>
-            <ChevronDown className="h-5 w-5 shrink-0 text-santa-red transition-transform group-open:rotate-180" />
-          </summary>
-          <div className="mt-4 border-t border-santa-ink/10 pt-4">
-            {data.emailRecipientCount ? (
-              <div className="space-y-3">
-                <Field label="Ton message">
-                  <TextArea
-                    value={announcement}
-                    onChange={(event) => setAnnouncement(event.target.value)}
-                    maxLength={1200}
-                    placeholder="Petit rappel : on se retrouve à 18 h chez Mamie. Apportez vos cadeaux !"
-                    aria-label="Message à envoyer aux participants par e-mail"
-                  />
-                </Field>
-                <div className="flex items-center justify-between gap-3 text-xs text-stone-500">
-                  <span>Chacun le reçoit séparément, sans voir les adresses des autres.</span>
-                  <span className="shrink-0 tabular-nums">{announcement.length}/1200</span>
-                </div>
-                <Btn
-                  block
-                  variant="green"
-                  loading={sendingAnnouncement}
-                  disabled={!announcement.trim() || sendingAnnouncement || announcementCooling}
-                  onClick={sendAnnouncement}
-                >
-                  <Send className="h-4 w-4" />
-                  {announcementCooling ? "Message envoyé · attends une minute" : `Envoyer à ${data.emailRecipientCount} personne${data.emailRecipientCount > 1 ? "s" : ""}`}
-                </Btn>
-              </div>
-            ) : (
-              <p className="text-sm text-stone-600">Ajoute l’adresse e-mail des participants dans la liste ci-dessous. Les personnes qui ont coupé les e-mails ne recevront pas le message.</p>
-            )}
-          </div>
-        </details>
-      )}
-      <AnimatedList
-        className="mt-3"
-        items={participants.map((p) => ({ id: p.id, title: p.displayName }))}
-        theme="light"
-        frame={false}
-        width="100%"
-        maxHeight="none"
-        animateOnce
-        selectOnHover={false}
-        enableArrowNavigation={false}
-        showGradients={false}
-        displayScrollbar={false}
-        style={{ "--al-tile": "rgba(255,255,255,0.62)", "--al-tile-shadow": "0 10px 30px -18px rgba(120,20,30,0.35)" } as React.CSSProperties}
-        renderItem={(_item, i) => {
-          const p = participants[i];
-          return (
-              <div className="flex w-full items-center gap-3" onClick={(ev) => ev.stopPropagation()}>
-                <Avatar name={p.displayName} src={p.avatar} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{p.displayName}{p.isMe ? " (moi)" : ""}</p>
-                  {isOrganizer && (p.email || p.household) && (
-                    <p className="truncate text-xs text-stone-500">{[p.email, p.household && `Foyer ${p.household}`].filter(Boolean).join(" · ")}</p>
+            <ul className="mt-4 divide-y-2 divide-dashed divide-santa-ink/10">
+              {participants.map((p) => (
+                <li key={p.id} className="flex items-center gap-3 py-3">
+                  <Avatar name={p.displayName} src={p.avatar} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[17px] font-bold">{p.displayName}{p.isMe && <span className="font-normal text-santa-ink/65"> (toi)</span>}</p>
+                    <p className={`text-[14px] ${p.status === "JOINED" ? "text-santa-green" : "text-santa-ink/65"}`}>{p.status === "JOINED" ? "A rejoint" : p.status === "DECLINED" ? "Ne participe pas" : "Pas encore rejoint"}</p>
+                  </div>
+                  {isOrganizer && p.claimToken && (
+                    <Btn size="sm" variant="secondary" aria-label={`Envoyer son lien personnel à ${p.displayName}`} onClick={() => share(`${inviteUrl}?p=${encodeURIComponent(p.claimToken!)}`, `${p.displayName}, voici ta place dans le Secret Santa « ${e.name} »`)}>Son lien</Btn>
                   )}
-                </div>
-                <Badge className={P_STATUS[p.status]?.cls}>{P_STATUS[p.status]?.label}</Badge>
-                {isOrganizer && p.claimToken && (
-                  <button aria-label={`Copier le lien personnel de ${p.displayName}`} className="flex items-center gap-1 rounded-full bg-white/80 px-2.5 py-1 text-xs font-semibold text-santa-red"
-                    onClick={() => copy(`${inviteUrl}?p=${p.claimToken}`, `Lien de ${p.displayName} copié, envoie-le-lui`)}>
-                    <Link2 className="h-3.5 w-3.5" />Son lien
-                  </button>
-                )}
-                {isOrganizer && e.status === "OPEN" && !p.isMe && (
-                  <button aria-label="Retirer" className="p-1 text-stone-400"
-                    onClick={async () => { if (confirm(`Retirer ${p.displayName} ?`) && (await apiCall(`/api/v2/events/${e.id}/participants?participantId=${p.id}`, { method: "DELETE" }))) reload(); }}>
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                )}
+                  {isOrganizer && open && !p.isMe && <button type="button" aria-label={`Modifier ${p.displayName}`} onClick={() => setPerson(p)} className="flex h-11 w-9 items-center justify-center rounded-full text-santa-ink/60 hover:bg-santa-blush hover:text-santa-ink"><Settings2 className="h-5 w-5" /></button>}
+                </li>
+              ))}
+            </ul>
+            {isOrganizer && open && (
+              <form className="mt-3 flex gap-2" onSubmit={(ev) => { ev.preventDefault(); void addNames(); }}>
+                <Input aria-label="Ajouter des prénoms" placeholder="Camille, Hugo…" value={names} onChange={(ev) => setNames(ev.target.value)} autoComplete="off" />
+                <Btn type="submit" variant="green" className="px-5" aria-label="Ajouter" loading={busy && !!names} disabled={!names.trim()}><Plus className="h-5 w-5" /></Btn>
+              </form>
+            )}
+          </Card>
+
+          {me && open && (
+            <Card>
+              <h2 className="font-display text-[26px] leading-tight">Un mot pour ton Secret Santa</h2>
+              <p className="mb-4 mt-1 text-santa-ink/75">Seule la personne qui te tire le lira.</p>
+              <TextArea aria-label="Un mot pour ton Secret Santa" maxLength={1000} value={prefs ?? me.giftPreferences ?? ""} onChange={(ev) => setPrefs(ev.target.value)} placeholder="Chocolat noir oui, parfum non. Je fais du 42." />
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Btn size="sm" disabled={prefs === null} loading={busy && prefs !== null} onClick={async () => { if (await run("POST", "/me", { action: "preferences", giftPreferences: prefs })) { setPrefs(null); toast({ title: "C'est noté" }); } }}>Enregistrer</Btn>
+                <Link href="/wishlist" className={btnClass({ variant: "ghost", size: "sm" })}>Remplir ma liste d&apos;envies</Link>
               </div>
-          );
-        }}
-      />
-      {isOrganizer && participants.some((p) => p.claimToken) && (
-        <p className="mt-2 text-xs text-stone-500">Les personnes « pas encore inscrites » ont été ajoutées par leur prénom. Envoie à chacune son lien (bouton « Son lien ») : en l&apos;ouvrant, elle récupère sa place et son tirage.</p>
-      )}
-
-      {isOrganizer && e.status === "OPEN" && (
-        <Card className="mt-4 space-y-3">
-          <p className="font-bold">Ajouter quelqu'un par son prénom</p>
-          <p className="text-xs text-stone-500">Pratique pour ceux qui n'ont pas le lien. Pour toi, inutile : utilise le bouton en haut.</p>
-          <Field label="Prénom"><Input value={add.name} onChange={(ev) => setAdd({ ...add, name: ev.target.value })} /></Field>
-          <Input type="email" placeholder="E-mail (facultatif)" value={add.email} onChange={(ev) => setAdd({ ...add, email: ev.target.value })} />
-          <Field label="Foyer (facultatif)" hint="Même nom pour les personnes qui vivent ensemble."><Input value={add.household} onChange={(ev) => setAdd({ ...add, household: ev.target.value })} placeholder="Ex. Famille Martin" maxLength={60} /></Field>
-          <Btn block variant="green" disabled={!add.name.trim()}
-            onClick={async () => { if (await apiCall(`/api/v2/events/${e.id}/participants`, { method: "POST", body: add })) { setAdd({ name: "", email: "", household: "" }); reload(); } }}>
-            <UserPlus className="h-5 w-5" />Ajouter
-          </Btn>
-        </Card>
-      )}
-
-      {isOrganizer && (
-        <div className="mt-8 space-y-2">
-          {e.status === "DRAWN" && (
-            <Btn block variant="secondary" onClick={async () => { if (await apiCall(`/api/v2/events/${e.id}`, { method: "PATCH", body: { status: "DONE" } })) reload(); }}>
-              Marquer l'échange comme terminé
-            </Btn>
+            </Card>
           )}
-          <Btn block variant="danger"
-            onClick={async () => { if (confirm("Supprimer définitivement ce Secret Santa ?") && (await apiCall(`/api/v2/events/${e.id}`, { method: "DELETE" }))) router.replace("/evenements"); }}>
-            Supprimer l'événement
-          </Btn>
         </div>
-      )}
-      <AnimatePresence>
-        {drawPhase && <DrawCelebration eventName={e.name} participantCount={active.length} done={drawPhase === "done"} onContinue={() => setDrawPhase(null)} />}
-      </AnimatePresence>
+
+        <div className="space-y-6">
+          <Card className="!bg-santa-cream">
+            <dl className="space-y-4 text-[17px]">
+              <div><dt className="text-[14px] text-santa-ink/70">Échange</dt><dd className="font-bold first-letter:uppercase">{formatDate(e.exchangeDate, { weekday: "long", day: "numeric", month: "long" })}</dd></div>
+              <div><dt className="text-[14px] text-santa-ink/70">Budget</dt><dd className="font-bold">{formatBudget(e.budgetMin, e.budgetMax, e.currency)}</dd></div>
+              <div><dt className="text-[14px] text-santa-ink/70">Lieu</dt><dd className="break-words font-bold">{e.isRemote ? "À distance" : e.location || "À décider"}</dd></div>
+              <div><dt className="text-[14px] text-santa-ink/70">Organise</dt><dd className="font-bold">{isOrganizer ? "Toi" : e.organizerName}</dd></div>
+              {e.signupDeadline && open && <div><dt className="text-[14px] text-santa-ink/70">Inscriptions jusqu&apos;au</dt><dd className="font-bold">{formatDate(e.signupDeadline)}</dd></div>}
+            </dl>
+            {(e.description || e.rules) && <p className="mt-4 whitespace-pre-wrap break-words border-t-2 border-dashed border-santa-ink/15 pt-4">{[e.description, e.rules].filter(Boolean).join("\n\n")}</p>}
+            {!past && <Btn size="sm" variant="secondary" className="mt-5" onClick={() => downloadCalendar(e, inviteUrl)}><CalendarPlus className="h-4 w-4" />Mettre dans mon agenda</Btn>}
+          </Card>
+          {isOrganizer && (
+            <div className="flex flex-col items-start gap-1">
+              {open && <Btn variant="ghost" onClick={() => setSheet("rules")}><Settings2 className="h-5 w-5" />Qui ne doit pas se tirer</Btn>}
+              <Btn variant="ghost" onClick={() => setSheet("message")}><Mail className="h-5 w-5" />Écrire au groupe</Btn>
+              {e.status === "DRAWN" && <Btn variant="ghost" disabled={busy} onClick={() => run("PATCH", "", { status: "DONE" })}>Marquer l&apos;échange comme terminé</Btn>}
+              <Btn variant="ghost" onClick={() => setSheet("delete")}><Trash2 className="h-5 w-5" />Supprimer le groupe</Btn>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <Sheet open={sheet === "invite"} onClose={() => setSheet(null)} title="Fais passer le lien">
+        <p className="mb-5 text-[17px]">Chacun l&apos;ouvre, se connecte et rejoint la boîte. Tu le verras apparaître dans la liste.</p>
+        <div className="grid gap-3">
+          <a href={`https://wa.me/?text=${encodeURIComponent(`${inviteText} : ${inviteUrl}`)}`} target="_blank" rel="noopener noreferrer" className={btnClass({ variant: "green", block: true })}><MessageCircle className="h-5 w-5" />Envoyer sur WhatsApp</a>
+          <div className="grid grid-cols-2 gap-3">
+            <Btn variant="secondary" className="px-3" onClick={() => copy(inviteUrl)}><Copy className="h-5 w-5" />Copier</Btn>
+            <Btn variant="secondary" className="px-3" onClick={() => share(inviteUrl, inviteText)}><Share2 className="h-5 w-5" />Partager</Btn>
+          </div>
+        </div>
+        <details className="mt-5">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-bold"><QrCode className="h-5 w-5" />Afficher le QR code</summary>
+          <div className="mt-3 flex justify-center rounded-[24px] bg-white p-6"><QRCode value={inviteUrl} size={200} fgColor="#3d0511" /></div>
+        </details>
+      </Sheet>
+
+      <Sheet open={sheet === "draw"} onClose={() => setSheet(null)} title={blocked ? "Ça coince" : "On tire ?"}>
+        {blocked && check.data ? (
+          <div className="space-y-3 text-[17px]">
+            {check.data.reasons.map((r) => <p key={r}>{r}</p>)}
+            <div className="flex flex-col gap-2 pt-3">
+              <Btn onClick={() => setSheet("rules")}>Revoir les règles</Btn>
+              <Btn variant="secondary" onClick={launch}>Tirer en assouplissant les règles</Btn>
+            </div>
+          </div>
+        ) : (
+          <>
+            <p className="text-[17px]">Après le tirage, plus personne ne peut rejoindre le groupe ni en sortir.</p>
+            {waiting.length > 0 && <p className="mt-3 rounded-[20px] bg-santa-butter p-4">{waiting.map((p) => p.displayName).join(", ")} {waiting.length > 1 ? "n'ont" : "n'a"} pas encore rejoint, mais {waiting.length > 1 ? "seront tirés" : "sera tiré"} quand même. Pense à envoyer {waiting.length > 1 ? "à chacun son lien" : "son lien"} ensuite.</p>}
+            <div className="mt-6 flex flex-col gap-2 sm:flex-row-reverse"><Btn onClick={launch}>Lancer le tirage</Btn><Btn variant="ghost" onClick={() => setSheet(null)}>Pas encore</Btn></div>
+          </>
+        )}
+      </Sheet>
+
+      {sheet === "rules" && <RulesSheet onClose={() => setSheet(null)} people={active} exclusions={data.exclusions} pName={pName} busy={busy} check={check.data} run={run} />}
+      {sheet === "message" && <MessageSheet onClose={() => setSheet(null)} api={api} count={data.emailRecipientCount ?? 0} />}
+      {sheet === "edit" && <EditSheet onClose={() => setSheet(null)} event={e} canEdit={open} busy={busy} run={run} />}
+      <Confirm open={sheet === "delete"} onClose={() => setSheet(null)} title="Supprimer le groupe ?" text="Le groupe, la liste des participants et le tirage seront effacés pour tout le monde." action="Supprimer"
+        onConfirm={async () => { if (await apiCall(api, { method: "DELETE" })) await router.replace("/evenements"); }} />
+
+      <Sheet open={!!person} onClose={() => setPerson(null)} title={person?.displayName ?? ""}>
+        {person && (
+          <div className="space-y-4">
+            {person.email && <p className="break-words">{person.email}</p>}
+            <p className="text-[17px]">{person.hasAccount ? "Cette personne a rejoint le groupe avec son compte." : "Cette personne n'a pas encore relié son compte. Envoie-lui son lien personnel : il lui rend sa place et son paquet."}</p>
+            {person.claimToken && <Btn block variant="secondary" onClick={() => copy(`${inviteUrl}?p=${encodeURIComponent(person.claimToken!)}`)}><Copy className="h-5 w-5" />Copier son lien personnel</Btn>}
+            <Btn block variant="danger" onClick={() => { setRemoving(person); setPerson(null); }}><Trash2 className="h-5 w-5" />Retirer du groupe</Btn>
+          </div>
+        )}
+      </Sheet>
+      <Confirm open={!!removing} onClose={() => setRemoving(null)} title={`Retirer ${removing?.displayName} ?`} text="Cette personne ne fera plus partie du tirage." action="Retirer"
+        onConfirm={() => run("DELETE", `/participants?participantId=${removing?.id}`)} />
+
+      {draw && <DrawCelebration paper={paper} names={active.map((p) => p.displayName)} done={draw === "done"} continueLabel={me ? "Ouvrir mon paquet" : "Revenir au groupe"}
+        onContinue={() => { setDraw(null); if (me) void router.push(`/evenements/${e.id}/tirage`); }} />}
     </AppShell>
   );
 }
-export default EventPage;
+
+type Run = (method: string, path: string, body?: unknown) => Promise<boolean>;
+
+function RulesSheet({ onClose, people, exclusions, pName, busy, check, run }: { onClose: () => void; people: Person[]; exclusions: Array<[string, string]>; pName: (id: string) => string; busy: boolean; check: DrawCheck | null; run: Run }) {
+  const [a, setA] = useState("");
+  const [b, setB] = useState("");
+  const homes = Array.from(people.reduce((m, p) => (p.household ? m.set(p.household, [...(m.get(p.household) ?? []), p]) : m), new Map<string, Person[]>()));
+  const row = "flex items-center gap-3 rounded-[20px] bg-white py-2 pl-4 pr-2";
+  const del = "flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-santa-blush";
+  return (
+    <Sheet open onClose={onClose} title="Qui ne doit pas se tirer">
+      <p className="mb-5 text-[17px]">Pratique pour les couples, ou pour deux personnes qui s&apos;offrent déjà quelque chose.</p>
+      <div className="grid grid-cols-2 gap-2">
+        {([[a, setA, "Première personne", b], [b, setB, "Deuxième personne", a]] as const).map(([v, set, label, other]) => (
+          <Select key={label} aria-label={label} value={v} onChange={(ev) => set(ev.target.value)}>
+            <option value="">Choisir…</option>
+            {people.filter((p) => p.id !== other).map((p) => <option key={p.id} value={p.id}>{p.displayName}</option>)}
+          </Select>
+        ))}
+      </div>
+      <Btn block className="mt-3" disabled={!a || !b} loading={busy} onClick={async () => { if (await run("PATCH", "/participants", { action: "exclusion", aId: a, bId: b })) { setA(""); setB(""); } }}>Les séparer</Btn>
+      <div className="mt-5 space-y-2">
+        {exclusions.map(([x, y]) => (
+          <div key={`${x}-${y}`} className={row}><span className="min-w-0 flex-1 break-words"><b>{pName(x)}</b> et <b>{pName(y)}</b></span>
+            <button type="button" className={del} disabled={busy} aria-label={`Ne plus séparer ${pName(x)} et ${pName(y)}`} onClick={() => run("PATCH", "/participants", { action: "exclusion", aId: x, bId: y, remove: true })}><X className="h-5 w-5" /></button></div>
+        ))}
+        {homes.map(([h, members]) => (
+          <div key={h} className={row}><span className="min-w-0 flex-1 break-words"><b>Foyer {h}</b> : {members.map((m) => m.displayName).join(", ")}</span>
+            <button type="button" className={del} disabled={busy} aria-label={`Retirer le foyer ${h}`} onClick={async () => { for (const m of members) if (!(await run("PATCH", "/participants", { participantId: m.id, household: "" }))) break; }}><X className="h-5 w-5" /></button></div>
+        ))}
+      </div>
+      {check && !check.feasible && <div role="alert" className="mt-5 space-y-1 rounded-[20px] bg-santa-butter p-4"><p className="font-bold">Avec ces règles, aucun tirage n&apos;est possible.</p>{check.reasons.map((r) => <p key={r}>{r}</p>)}</div>}
+    </Sheet>
+  );
+}
+
+function MessageSheet({ onClose, api, count }: { onClose: () => void; api: string; count: number }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    setBusy(true);
+    const r = await apiCall<{ sent: number; failed: number }>(`${api}/announcements`, { method: "POST", body: { message: text } });
+    setBusy(false);
+    if (!r) return;
+    toast(r.sent ? { title: `Envoyé à ${r.sent} personne${r.sent > 1 ? "s" : ""}`, description: r.failed ? `${r.failed} e-mail${r.failed > 1 ? "s" : ""} en échec.` : undefined } : { title: "Aucun e-mail n'est parti", variant: "destructive" });
+    if (r.sent) onClose();
+  };
+  return (
+    <Sheet open onClose={onClose} title="Écrire au groupe">
+      {count ? (
+        <>
+          <Field label="Ton message" hint={`Part par e-mail à ${count} personne${count > 1 ? "s" : ""}, chacune séparément.`}><TextArea rows={5} maxLength={1200} value={text} onChange={(e) => setText(e.target.value)} placeholder="On se retrouve à 18 h chez Mamie. N'oubliez pas vos cadeaux !" /></Field>
+          <Btn block className="mt-5" loading={busy} disabled={!text.trim()} onClick={send}><Send className="h-5 w-5" />Envoyer</Btn>
+        </>
+      ) : <p className="text-[17px]">Personne n&apos;a encore d&apos;adresse e-mail dans ce groupe. Les adresses arrivent quand les participants rejoignent avec leur compte.</p>}
+    </Sheet>
+  );
+}
+
+function EditSheet({ onClose, event: e, canEdit, busy, run }: { onClose: () => void; event: Detail["event"]; canEdit: boolean; busy: boolean; run: Run }) {
+  const local = new Date(e.exchangeDate);
+  const [f, setF] = useState({
+    name: e.name, paper: paperFor(e).id, exchangeDate: `${local.getFullYear()}-${String(local.getMonth() + 1).padStart(2, "0")}-${String(local.getDate()).padStart(2, "0")}`,
+    budgetMin: e.budgetMin?.toString() ?? "", budgetMax: e.budgetMax?.toString() ?? "", location: e.location ?? "", description: e.description ?? "",
+  });
+  const bad = !!f.budgetMin && !!f.budgetMax && +f.budgetMin > +f.budgetMax;
+  return (
+    <Sheet open onClose={onClose} title="Modifier le groupe">
+      {!canEdit ? <p className="text-[17px]">Le tirage est fait : les informations du groupe ne peuvent plus changer. Écris au groupe pour prévenir d&apos;un changement de lieu ou d&apos;heure.</p> : (
+        <form className="space-y-5" onSubmit={async (ev) => {
+          ev.preventDefault();
+          const { paper, exchangeDate, ...rest } = f;
+          if (await run("PATCH", "", { ...rest, imageUrl: `paper:${paper}`, exchangeDate: new Date(`${exchangeDate}T18:00:00`).toISOString() })) onClose();
+        }}>
+          <Field label="Nom"><Input required maxLength={120} value={f.name} onChange={(ev) => setF({ ...f, name: ev.target.value })} /></Field>
+          <PaperPicker value={f.paper} onChange={(paper) => setF({ ...f, paper })} />
+          <Field label="Date de l'échange"><Input required type="date" value={f.exchangeDate} onChange={(ev) => setF({ ...f, exchangeDate: ev.target.value })} /></Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Budget min"><Input inputMode="numeric" value={f.budgetMin} onChange={(ev) => setF({ ...f, budgetMin: digits(ev.target.value) })} /></Field>
+            <Field label="Budget max" error={bad ? "Plus petit que le minimum." : null}><Input inputMode="numeric" value={f.budgetMax} onChange={(ev) => setF({ ...f, budgetMax: digits(ev.target.value) })} /></Field>
+          </div>
+          <Field label="Lieu"><Input maxLength={300} value={f.location} onChange={(ev) => setF({ ...f, location: ev.target.value })} placeholder="Chez Mamie, à 19 h" /></Field>
+          <Field label="Un mot pour le groupe"><TextArea maxLength={2000} value={f.description} onChange={(ev) => setF({ ...f, description: ev.target.value })} /></Field>
+          <Btn type="submit" block loading={busy} disabled={bad || !f.name.trim() || !f.exchangeDate}>Enregistrer</Btn>
+        </form>
+      )}
+    </Sheet>
+  );
+}

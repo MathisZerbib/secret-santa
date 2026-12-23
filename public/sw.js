@@ -1,5 +1,5 @@
 /* Service worker Secret Santa : app shell en cache, réseau d'abord pour les pages. */
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC_CACHE = `ss-static-${VERSION}`;
 const PAGE_CACHE = `ss-pages-${VERSION}`;
 const OFFLINE_URL = "/offline.html";
