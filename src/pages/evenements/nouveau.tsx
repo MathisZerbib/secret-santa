@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/router";
 import { Mail, Plus, X } from "lucide-react";
 import AppShell, { BackLink } from "@/components/pwa/AppShell";
 import type { EventSummary } from "@/components/pwa/EventGift";
 import { Gift3D } from "@/components/pwa/Gift3D";
 import { PaperPicker } from "@/components/pwa/PaperPicker";
-import { Avatar, Btn, Field, Input, Select, TextArea, Toggle, apiCall, useApi } from "@/components/pwa/ui";
+import { Avatar, Btn, Empty, Field, Input, Select, TextArea, Toggle, apiCall, btnClass, useApi } from "@/components/pwa/ui";
 import { diagnose } from "@/lib/secret-santa/draw";
 import { daysUntil, formatBudget, formatDate } from "@/lib/secret-santa/format";
 import { PAPERS, paperById, paperFor } from "@/lib/secret-santa/papers";
@@ -31,7 +32,7 @@ const TITLES = ["Ton groupe", "Qui joue ?", "On emballe"];
 
 export default function Nouveau() {
   const router = useRouter();
-  const me = useApi<{ displayName: string }>("/api/v2/me");
+  const me = useApi<{ displayName: string; guest: boolean; personalLink: string | null }>("/api/v2/me");
   const events = useApi<EventSummary[]>("/api/v2/events");
   const myName = me.data?.displayName || "Moi";
   const past = (events.data ?? []).filter((e) => e.isOrganizer && daysUntil(e.exchangeDate) < 0);
@@ -154,6 +155,12 @@ export default function Nouveau() {
     </section>
   );
 
+  // Sans compte, on joue mais on n'organise pas : il faut pouvoir retrouver son groupe.
+  if (me.data?.guest) return (
+    <AppShell back="/accueil"><Empty art="moufle" title="Il te faut un compte pour organiser" text="Il se crée avec Google ou ton e-mail. Ton paquet et tes envies te suivent."
+      action={me.data.personalLink && <Link href={`/connexion?callbackUrl=${encodeURIComponent(`${me.data.personalLink}&compte=1`)}`} className={btnClass({})}>Créer mon compte</Link>} /></AppShell>
+  );
+
   return (
     <AppShell title="Nouveau groupe" hideTabs top={top}>
       <form className="mx-auto max-w-xl pb-28 pt-8 lg:absolute lg:left-[42vw] lg:right-0 lg:top-0 lg:mx-auto lg:px-8 lg:pt-14" onSubmit={(e) => { e.preventDefault(); if (ok) next(); }}>
@@ -182,7 +189,7 @@ export default function Nouveau() {
             <details className="rounded-[24px] bg-white p-5">
               <summary className="cursor-pointer font-bold">Lieu, message, date limite</summary>
               <div className="mt-5 space-y-5">
-                <Toggle label="Échange à distance" hint="Les cadeaux partent par la poste." checked={f.isRemote} onChange={(v) => set("isRemote", v)} />
+                <Toggle label="Échange à distance" hint="Les cadeaux partent par la poste. Chacun donne son adresse, lue par son Secret Santa seulement." checked={f.isRemote} onChange={(v) => set("isRemote", v)} />
                 {!f.isRemote && <Field label="Lieu"><Input maxLength={300} value={f.location} onChange={(e) => set("location", e.target.value)} placeholder="Chez Mamie, à 19 h" /></Field>}
                 <Field label="Un mot pour le groupe"><TextArea maxLength={2000} value={f.description} onChange={(e) => set("description", e.target.value)} /></Field>
                 <Field label="Dernier jour pour rejoindre" error={badDeadline}><Input type="date" min={today} max={f.exchangeDate} value={f.signupDeadline} onChange={(e) => set("signupDeadline", e.target.value)} /></Field>

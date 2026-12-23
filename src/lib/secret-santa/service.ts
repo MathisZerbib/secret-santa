@@ -1,10 +1,18 @@
 import { prisma, HttpError, displayName } from "./server";
 import { drawAssignments, DrawImpossibleError, diagnose, isFeasible, type DrawInput } from "./draw";
 import { appUrl, escapeHtml, sendMail } from "./mail";
+import { notifyGroup } from "./notify";
 
 /** Lien personnel : la personne retrouve sa place même si elle se connecte avec une autre adresse. */
 export function personalPath(inviteCode: string, claimToken: string | null) {
   return `/rejoindre/${inviteCode}${claimToken ? `?p=${encodeURIComponent(claimToken)}` : ""}`;
+}
+
+/** Écran du groupe où arriver. Sans compte (`claimToken` présent), on passe par le lien personnel, qui rouvre la session. */
+export type MemberScreen = "" | "/tirage" | "/jour-j" | "#question" | "#adresse" | "/wishlist";
+export function memberPath(eventId: string, inviteCode: string, claimToken: string | null, screen: MemberScreen = "") {
+  if (claimToken) return `${personalPath(inviteCode, claimToken)}${screen ? `&vers=${screen.slice(1)}` : ""}`;
+  return screen === "/wishlist" ? screen : `/evenements/${eventId}${screen}`;
 }
 
 export async function sendInvitation(eventId: string, participantId: string) {
@@ -33,7 +41,7 @@ export async function sendInvitation(eventId: string, participantId: string) {
 export async function runDraw(eventId: string, opts: { relax?: boolean } = {}) {
   const event = await prisma.event.findUnique({
     where: { id: eventId },
-    include: { participants: { include: { user: { select: { notifyEmail: true } } } }, exclusions: true },
+    include: { participants: true, exclusions: true },
   });
   if (!event) throw new HttpError(404, "Événement introuvable.");
   if (event.status !== "OPEN") throw new HttpError(409, "Le tirage a déjà été effectué.");
@@ -113,41 +121,20 @@ export async function runDraw(eventId: string, opts: { relax?: boolean } = {}) {
     });
   });
 
-  // Notification : on n'indique JAMAIS le nom tiré dans l'e-mail.
-  await Promise.all(
-    pool
-      .filter((p) => p.email && (!p.userId || p.user?.notifyEmail))
-      .map((p) =>
-        sendMail({
-          to: p.email!,
-          subject: `🎅 Le tirage de « ${event.name} » est disponible !`,
-          title: "Ton Secret Santa t'attend",
-          body: `Le tirage au sort de <b>${escapeHtml(event.name)}</b> vient d'être effectué. Ouvre l'application pour découvrir à qui tu vas offrir un cadeau.`,
-          cta: {
-            label: "Découvrir mon tirage",
-            href: appUrl(p.userId ? `/evenements/${event.id}/tirage` : personalPath(event.inviteCode, p.claimToken)),
-          },
-        })
-      )
-  );
+  // On n'indique JAMAIS le nom tiré, ni dans l'e-mail ni dans la notification.
+  await notifyGroup(eventId, (p) => ({
+    path: memberPath(event.id, p.inviteCode, p.claimToken, "/tirage"),
+    push: { title: "Le tirage est fait", body: `Ton paquet t'attend dans « ${event.name} ». Ouvre-le pour savoir à qui tu offres.` },
+    mail: {
+      subject: `🎅 Le tirage de « ${event.name} » est disponible !`,
+      title: "Ton Secret Santa t'attend",
+      body: `Le tirage au sort de <b>${escapeHtml(event.name)}</b> vient d'être effectué. Ouvre l'application pour découvrir à qui tu vas offrir un cadeau.`,
+      cta: "Découvrir mon tirage",
+    },
+    // L'organisateur est devant l'écran du tirage.
+    skipPush: p.userId === event.organizerId,
+  }));
   return { count: result.size, relaxed };
-}
-
-/** Écrit à tout le groupe, une personne à la fois, en respectant les préférences de chacun. */
-export async function mailGroup(eventId: string, mail: (p: { userId: string | null; inviteCode: string; claimToken: string | null }) => { subject: string; title: string; body: string; cta: { label: string; path: string } }, exceptUserId?: string) {
-  const people = await prisma.participant.findMany({
-    where: { eventId, status: { not: "DECLINED" }, email: { not: null } },
-    include: { user: { select: { notifyEmail: true } }, event: { select: { inviteCode: true } } },
-  });
-  const sent = await Promise.all(
-    people
-      .filter((p) => (!p.userId || p.user?.notifyEmail) && (!p.userId || p.userId !== exceptUserId))
-      .map((p) => {
-        const { cta, ...rest } = mail({ userId: p.userId, inviteCode: p.event.inviteCode, claimToken: p.claimToken });
-        return sendMail({ to: p.email!, ...rest, cta: { label: cta.label, href: appUrl(cta.path) } });
-      })
-  );
-  return sent.filter(Boolean).length;
 }
 
 /** Pour l'écran de l'organisateur : le tirage passera-t-il, et sinon pourquoi ? */

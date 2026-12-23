@@ -45,6 +45,7 @@ export const authOptions: NextAuthOptions = {
 	callbacks: {
 		async session({ session, user }) {
 			session!.user!.id = user.id;
+			session!.user!.guest = !!(user as { guest?: boolean }).guest;
 			return session;
 		},
 	},

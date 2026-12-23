@@ -1,4 +1,5 @@
 import { api, requireUser, prisma, HttpError, str, displayName } from "@/lib/secret-santa/server";
+import { mergeGuest, openAsGuest, unclaimed } from "@/lib/secret-santa/guest";
 import { withdraw } from "@/lib/secret-santa/withdraw";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
@@ -22,7 +23,7 @@ export default api({
     const session = await getServerSession(req, res, authOptions);
     const claim = typeof req.query.p === "string" ? req.query.p : null;
     const claimed = claim
-      ? await prisma.participant.findFirst({ where: { eventId: e.id, claimToken: claim, userId: null }, select: { displayName: true } })
+      ? await prisma.participant.findFirst({ where: { eventId: e.id, claimToken: claim, ...unclaimed }, select: { displayName: true, userId: true } })
       : null;
     const already = session?.user?.id
       ? await prisma.participant.findUnique({ where: { eventId_userId: { eventId: e.id, userId: session.user.id } } })
@@ -43,16 +44,28 @@ export default api({
       status: e.status,
       joinedCount: e._count.participants,
       invitedAs: claimed?.displayName ?? null,
+      // Ce lien a déjà ouvert cette place sur cet appareil.
+      isMyLink: !!claimed?.userId && claimed.userId === session?.user?.id,
+      // Déjà ouverte sans compte : elle se quitte depuis le groupe, pas depuis l'invitation.
+      taken: !!claimed?.userId,
       alreadyJoined: already?.status === "JOINED",
     };
   },
 
   // Rejoindre (écran 08).
   POST: async (req, res) => {
-    const user = await requireUser(req, res);
     const e = await findEvent(String(req.query.code));
     const b = req.body ?? {};
     const prefs = str(b.giftPreferences, 1000);
+    const claim = str(b.claimToken, 64);
+    // Sans compte : le lien personnel suffit.
+    if (b.guest === true) {
+      if (!claim) throw new HttpError(400, "Il faut ton lien personnel pour jouer sans compte.");
+      await openAsGuest(req, res, e.id, claim, prefs);
+      return { eventId: e.id };
+    }
+    const user = await requireUser(req, res);
+    if (user.guest) throw new HttpError(403, "Il te faut un compte pour rejoindre un autre groupe.");
     const joinData = { userId: user.id, status: "JOINED" as const, joinedAt: new Date(), ...(prefs ? { giftPreferences: prefs } : {}) };
 
     const existing = await prisma.participant.findUnique({ where: { eventId_userId: { eventId: e.id, userId: user.id } } });
@@ -62,14 +75,19 @@ export default api({
       return { eventId: e.id };
     }
     // 1) lien personnel  2) même e-mail que l'invitation
-    const claim = str(b.claimToken, 64);
     // Après le tirage, une place refusée n'existe plus.
     const still = e.status === "OPEN" ? {} : { status: { not: "DECLINED" as const } };
     const target =
-      (claim && (await prisma.participant.findFirst({ where: { eventId: e.id, claimToken: claim, userId: null, ...still } }))) ||
-      (user.email && (await prisma.participant.findFirst({ where: { eventId: e.id, email: user.email.toLowerCase(), userId: null, ...still } })));
+      (claim && (await prisma.participant.findFirst({ where: { eventId: e.id, claimToken: claim, ...unclaimed, ...still } }))) ||
+      (user.email && (await prisma.participant.findFirst({ where: { eventId: e.id, email: user.email.toLowerCase(), ...unclaimed, ...still } })));
     if (target) {
-      await prisma.participant.update({ where: { id: target.id }, data: { ...joinData, claimToken: null } });
+      await prisma.$transaction(async (tx) => {
+        if (target.userId) await mergeGuest(tx, target.userId, user.id);
+        // Ajoutée par son seul prénom, la personne n'aurait reçu aucun e-mail du groupe.
+        const mail = user.email?.toLowerCase();
+        const free = !target.email && mail && !(await tx.participant.findUnique({ where: { eventId_email: { eventId: e.id, email: mail } } }));
+        await tx.participant.update({ where: { id: target.id }, data: { ...joinData, joinedAt: target.joinedAt ?? joinData.joinedAt, claimToken: null, ...(free && { email: mail }) } });
+      });
       return { eventId: e.id };
     }
     if (e.status !== "OPEN") throw new HttpError(409, "Le tirage a déjà eu lieu, les inscriptions sont fermées.");

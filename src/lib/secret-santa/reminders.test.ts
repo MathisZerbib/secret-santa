@@ -4,7 +4,7 @@ import { daysBetween, dueReminders, reminderMessage, type ReminderState } from "
 
 const at = (s: string) => new Date(s);
 const christmas = at("2026-12-25T17:00:00Z");
-const base: ReminderState = { drawn: true, exchangeDate: christmas, assignment: { id: "a1", createdAt: at("2026-12-10T12:00:00Z"), revealedAt: at("2026-12-11T12:00:00Z") }, emptyWishesSince: null };
+const base: ReminderState = { drawn: true, exchangeDate: christmas, assignment: { id: "a1", createdAt: at("2026-12-10T12:00:00Z"), revealedAt: at("2026-12-11T12:00:00Z") }, emptyWishesSince: null, noAddressSince: null };
 const kinds = (s: Partial<ReminderState>, now: string) => dueReminders({ ...base, ...s }, at(now)).map((d) => d.kind);
 const closed = { ...base.assignment!, revealedAt: null };
 
@@ -34,6 +34,16 @@ test("liste vide : dans les 14 derniers jours, pas le jour de l'arrivée", () =>
   assert.deepEqual(kinds(s, "2026-12-10T09:00:00Z"), []);
   assert.deepEqual(kinds(s, "2026-12-11T09:00:00Z"), ["envies"]);
   assert.deepEqual(kinds({ emptyWishesSince: at("2026-12-15T07:00:00Z") }, "2026-12-15T09:00:00Z"), []);
+});
+
+test("adresse manquante : dès 21 jours avant, pour avoir le temps de poster", () => {
+  const s = { noAddressSince: at("2026-11-20T12:00:00Z") };
+  assert.deepEqual(kinds(s, "2026-12-03T09:00:00Z"), []);
+  assert.deepEqual(kinds(s, "2026-12-04T09:00:00Z"), ["adresse"]);
+  assert.deepEqual(kinds(s, "2026-12-25T09:00:00Z"), []);
+  const m = reminderMessage(["adresse", "envies"], { name: "Famille", exchangeDate: christmas, location: null }, true, at("2026-12-12T09:00:00Z"));
+  assert.equal(m.target, "adresse");
+  assert.equal(m.lines.length, 2);
 });
 
 test("un nouveau tirage ou une nouvelle date redonne droit au rappel", () => {

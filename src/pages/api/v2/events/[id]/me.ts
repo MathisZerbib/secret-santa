@@ -1,5 +1,7 @@
 import { isUnveiled } from "@/lib/secret-santa/unveil";
 import { withdraw } from "@/lib/secret-santa/withdraw";
+import { cleanAddress } from "@/lib/secret-santa/address";
+import { saveAddress } from "@/lib/secret-santa/postal";
 import { api, requireUser, prisma, HttpError, loadEventFor, str } from "@/lib/secret-santa/server";
 
 async function myAssignment(eventId: string, participantId: string) {
@@ -15,7 +17,7 @@ export default api({
     const user = await requireUser(req, res);
     const { event, me } = await loadEventFor(String(req.query.id), user.id);
     if (!me) throw new HttpError(403, "Tu ne participes pas à ce tirage.");
-    const summary = { id: event.id, name: event.name, imageUrl: event.imageUrl, exchangeDate: event.exchangeDate };
+    const summary = { id: event.id, name: event.name, imageUrl: event.imageUrl, exchangeDate: event.exchangeDate, isRemote: event.isRemote };
     if (event.status === "OPEN") return { drawn: false, event: summary };
     const a = await myAssignment(event.id, me.id);
     if (!a) return { drawn: true, event: summary, assignment: null };
@@ -25,6 +27,7 @@ export default api({
     return {
       drawn: true,
       event: summary,
+      myAddress: event.isRemote ? me.postalAddress : null,
       assignment: {
         revealedAt: a.revealedAt,
         ready: !!a.readyAt,
@@ -36,6 +39,8 @@ export default api({
           avatar: a.receiver.user?.avatar ?? a.receiver.user?.image ?? null,
           giftPreferences: a.receiver.giftPreferences,
           hasAccount: !!a.receiver.user,
+          // Suit l'attribution : si le tirage est refait, l'ancien Secret Santa ne la lit plus.
+          postalAddress: event.isRemote ? a.receiver.postalAddress : null,
         },
         wishlist: items.map((i) => ({
           id: i.id,
@@ -48,14 +53,17 @@ export default api({
           priceMax: i.priceMax,
           offers: i.offers,
           reservedByMe: i.reservedById === me.id,
-          reservedByOther: !!i.reservedById && i.reservedById !== me.id,
+          // Un autre Secret Santa, ou un proche depuis la liste partagée.
+          reservedByOther: i.reservedById ? i.reservedById !== me.id : !!i.takenKey,
+          // Je l'ai réservée, mais un proche l'a prise aussi : lui ne peut pas le savoir.
+          alsoTaken: i.reservedById === me.id && !!i.takenKey,
         })),
       },
       budget: { min: event.budgetMin, max: event.budgetMax, currency: event.currency },
     };
   },
 
-  // reveal | ready | reserve | preferences
+  // reveal | ready | reserve | preferences | address
   POST: async (req, res) => {
     const user = await requireUser(req, res);
     const { event, me } = await loadEventFor(String(req.query.id), user.id);
@@ -63,6 +71,14 @@ export default api({
     const b = req.body ?? {};
     if (b.action === "preferences") {
       await prisma.participant.update({ where: { id: me.id }, data: { giftPreferences: str(b.giftPreferences, 1000) } });
+      return { ok: true };
+    }
+    if (b.action === "address") {
+      if (!event.isRemote) throw new HttpError(409, "Ce groupe ne s'envoie rien par la poste.");
+      const wanted = str(b.address, 2000);
+      const address = cleanAddress(wanted);
+      if (wanted && !address) throw new HttpError(400, "Écris l'adresse complète, sur plusieurs lignes : nom, rue, code postal et ville.");
+      await saveAddress(event, me, address);
       return { ok: true };
     }
     const a = await myAssignment(event.id, me.id);
@@ -83,7 +99,7 @@ export default api({
       const item = await prisma.wishlistItem.findUnique({ where: { id: String(b.itemId) } });
       if (!item || !a.receiver.user || item.userId !== a.receiver.user.id) throw new HttpError(404, "Idée introuvable.");
       if (b.reserve) {
-        const r = await prisma.wishlistItem.updateMany({ where: { id: item.id, reservedById: null }, data: { reservedById: me.id } });
+        const r = await prisma.wishlistItem.updateMany({ where: { id: item.id, reservedById: null, takenKey: null }, data: { reservedById: me.id } });
         if (r.count === 0 && item.reservedById !== me.id) throw new HttpError(409, "Cette idée est déjà réservée.");
       } else {
         await prisma.wishlistItem.updateMany({ where: { id: item.id, reservedById: me.id }, data: { reservedById: null } });

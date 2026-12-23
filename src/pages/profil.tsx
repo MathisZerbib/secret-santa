@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
-import { Camera, LogOut } from "lucide-react";
+import { Camera, Copy, LogOut } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
 import { Avatar, Btn, Card, Confirm, Field, Input, LoadError, Spinner, Toggle, apiCall, btnClass, useApi } from "@/components/pwa/ui";
 import { PushToggle } from "@/components/pwa/Reminders";
 import { disablePush } from "@/components/pwa/usePush";
 import { toast } from "@/hooks/use-toast";
 
-interface Me { name: string | null; email: string | null; nickname: string | null; displayName: string; avatar: string | null; notifyEmail: boolean }
+interface Me { name: string | null; email: string | null; nickname: string | null; displayName: string; guest: boolean; personalLink: string | null; avatar: string | null; notifyEmail: boolean }
 const AVATARS = ["🎅", "🤶", "🦌", "⛄", "🧝", "🎄", "🐧", "🍪"];
 
 export default function Profil() {
@@ -26,6 +26,11 @@ export default function Profil() {
     setSavingProfile(true);
     if (await apiCall("/api/v2/me", { method: "PATCH", body: f })) { toast({ title: "Profil enregistré" }); reload(); }
     setSavingProfile(false);
+  };
+  const copyLink = async () => {
+    const link = `${window.location.origin}${data.personalLink}`;
+    try { await navigator.clipboard.writeText(link); toast({ title: "Lien copié", description: "Garde-le pour toi : il ouvre ton paquet." }); }
+    catch { toast({ title: "Copie impossible", description: link, variant: "destructive" }); }
   };
   const choosePhoto = async (file?: File) => {
     if (!file) return;
@@ -82,7 +87,7 @@ export default function Profil() {
             ))}
           </div>
           <Field label="Prénom affiché dans les groupes"><Input value={f.nickname ?? ""} maxLength={60} onChange={(e) => setF({ ...f, nickname: e.target.value })} placeholder={data.name ?? "Ton prénom"} /></Field>
-          <Toggle checked={!!f.notifyEmail} onChange={(v) => setF({ ...f, notifyEmail: v })} label="Me prévenir par e-mail" hint="Quand le tirage est fait, que l'organisateur écrit au groupe, ou pour un rappel avant l'échange." />
+          {!data.guest && <Toggle checked={!!f.notifyEmail} onChange={(v) => setF({ ...f, notifyEmail: v })} label="Me prévenir par e-mail" hint="Tirage, messages du groupe, questions et rappels, quand aucun appareil n'est notifié." />}
           <Btn type="submit" block loading={savingProfile} disabled={compressingPhoto}>Enregistrer</Btn>
         </Card>
       </form>
@@ -90,15 +95,24 @@ export default function Profil() {
 
       <section className="mt-10">
         <h2 className="font-display text-[28px]">Ton compte</h2>
-        <p className="mt-1 break-words text-santa-ink/75">{data.email}</p>
+        {data.guest ? (
+          <div className="mt-3 rounded-[28px] bg-santa-butter p-5">
+            <p className="text-[19px] font-bold">Tu joues sans compte</p>
+            <p className="mt-1">Pour revenir depuis un autre téléphone, rouvre ton lien personnel. Avec un compte, tu retrouves tout avec ton e-mail, et ton paquet et tes envies te suivent.</p>
+            {data.personalLink && <div className="mt-4 flex flex-wrap gap-2">
+              <Link href={`/connexion?callbackUrl=${encodeURIComponent(`${data.personalLink}&compte=1`)}`} className={btnClass({ size: "sm" })}>Créer mon compte</Link>
+              <Btn size="sm" variant="secondary" onClick={copyLink}><Copy className="h-4 w-4" />Copier mon lien</Btn>
+            </div>}
+          </div>
+        ) : <p className="mt-1 break-words text-santa-ink/75">{data.email}</p>}
         <div className="mt-5 flex flex-col items-start gap-2 sm:flex-row">
           <Btn variant="secondary" onClick={async () => { await disablePush(); await signOut({ callbackUrl: "/" }); }}><LogOut className="h-4 w-4" />Se déconnecter</Btn>
-          <Btn variant="ghost" onClick={() => setConfirmDelete(true)}>Supprimer mon compte</Btn>
+          <Btn variant="ghost" onClick={() => setConfirmDelete(true)}>{data.guest ? "Effacer mes données" : "Supprimer mon compte"}</Btn>
         </div>
         <Link href="/confidentialite" className="mt-5 inline-flex min-h-11 items-center underline underline-offset-4">Ce que l&apos;app garde sur toi</Link>
       </section>
-      <Confirm open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Supprimer ton compte ?" action="Tout supprimer"
-        text="Ton profil, tes envies et les groupes que tu organises seront effacés pour tout le monde, sans retour possible. Dans les autres groupes, ton nom sera remplacé par « Compte supprimé »."
+      <Confirm open={confirmDelete} onClose={() => setConfirmDelete(false)} title={data.guest ? "Effacer tes données ?" : "Supprimer ton compte ?"} action="Tout supprimer"
+        text={data.guest ? "Ton prénom et tes envies seront effacés, et tu quitteras le groupe si l'échange n'a pas encore eu lieu." : "Ton profil, tes envies et les groupes que tu organises seront effacés pour tout le monde, sans retour possible. Dans les autres groupes, ton nom sera remplacé par « Compte supprimé »."}
         onConfirm={async () => { if (await apiCall("/api/v2/me", { method: "DELETE" })) await signOut({ callbackUrl: "/" }); }} />
     </AppShell>
   );

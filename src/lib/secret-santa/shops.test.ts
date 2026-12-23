@@ -22,3 +22,8 @@ test("un code mal recopié est ignoré plutôt que de casser le lien", () => {
   assert.equal(withPartner("https://www.amazon.fr/s?k=a", { amazon: "mon site" }).paid, false);
   assert.equal(withPartner("https://www.fnac.com/", { awin: "12", awinShops: "fnac.com:abc" }).paid, false);
 });
+
+test("une boutique déjà montrée à côté n'est pas proposée une deuxième fois", () => {
+  const shops = shopLinks("Polar", "CULTURE", { amazon: "monsite-21" }, ["https://www.amazon.fr/dp/123", "pas une adresse"]);
+  assert.deepEqual(shops.map((s) => s.shop), ["Fnac"]);
+});

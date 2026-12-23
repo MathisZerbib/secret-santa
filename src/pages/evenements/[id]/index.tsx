@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import QRCode from "react-qr-code";
-import { CalendarPlus, Copy, LogOut, Mail, MessageCircle, Pencil, Plus, QrCode, Send, Settings2, Share2, Trash2, X } from "lucide-react";
+import { CalendarPlus, Copy, LogOut, Mail, MessageCircle, Pencil, Plus, Send, Settings2, Share2, Trash2, X } from "lucide-react";
 import AppShell, { BackLink } from "@/components/pwa/AppShell";
 import { DRAW_TIME, DrawCelebration } from "@/components/pwa/DrawCelebration";
 import { Leaving, PersonSheet, Unveil } from "@/components/pwa/GroupChanges";
 import { Gift3D } from "@/components/pwa/Gift3D";
 import { PaperPicker } from "@/components/pwa/PaperPicker";
+import { MyAddress } from "@/components/pwa/PostalAddress";
+import { ReminderCard } from "@/components/pwa/Reminders";
 import { QuestionBox, questionsUrl, type Questions } from "@/components/pwa/Questions";
 import { GiftsReady, MyGiftReady } from "@/components/pwa/GiftReady";
-import { Avatar, Btn, Card, Confirm, Field, Input, LoadError, Select, Sheet, Spinner, TextArea, apiCall, btnClass, useApi } from "@/components/pwa/ui";
+import { ShareLink } from "@/components/pwa/ShareLink";
+import { Avatar, Btn, Card, Confirm, Field, Input, LoadError, Select, Sheet, Spinner, TextArea, Toggle, apiCall, btnClass, useApi } from "@/components/pwa/ui";
 import { toast } from "@/hooks/use-toast";
 import { downloadCalendar } from "@/lib/secret-santa/calendar";
 import { daysUntil, dodos, formatBudget, formatDate } from "@/lib/secret-santa/format";
@@ -18,7 +20,7 @@ import { paperFor } from "@/lib/secret-santa/papers";
 
 interface Person {
   id: string; displayName: string; status: "INVITED" | "JOINED" | "DECLINED"; avatar: string | null; isMe: boolean; hasAccount: boolean;
-  email?: string | null; household?: string | null; claimToken?: string | null;
+  email?: string | null; household?: string | null; claimToken?: string | null; addressMissing?: boolean;
 }
 interface Detail {
   event: {
@@ -28,10 +30,10 @@ interface Detail {
     unveiled: boolean; canUnveil: boolean;
   };
   isOrganizer: boolean;
-  emailRecipientCount?: number;
   /** Pour l'organisateur, après le tirage. */
   gifts?: { ready: number; total: number } | null;
-  me: { id: string; status: string; giftPreferences: string | null; santaWaiting: boolean; giftReady: boolean | null } | null;
+  recipientCount?: number;
+  me: { id: string; status: string; giftPreferences: string | null; postalAddress: string | null; santaWaiting: boolean; giftReady: boolean | null } | null;
   participants: Person[];
   exclusions: Array<[string, string]>;
 }
@@ -103,7 +105,7 @@ export default function EventPage() {
   };
 
   // Un prénom de la liste qui ressemble au mien, sans compte relié : sans doute moi.
-  const mine = !me && myself.data ? participants.find((p) => p.claimToken && fold(p.displayName).split(" ")[0] === fold(myself.data!.displayName).split(" ")[0]) : undefined;
+  const mine = !me && myself.data ? participants.find((p) => p.claimToken && p.status === "INVITED" && fold(p.displayName).split(" ")[0] === fold(myself.data!.displayName).split(" ")[0]) : undefined;
   const joinSelf = async (claimToken?: string | null) => {
     setBusy(true);
     if (await apiCall(`/api/v2/join/${e.inviteCode}`, { method: "POST", body: { claimToken: claimToken ?? undefined } })) { toast({ title: "Tu participes au tirage" }); await reload(); }
@@ -181,6 +183,8 @@ export default function EventPage() {
           {me && questions.data && <QuestionBox eventId={e.id} data={questions.data} reload={questions.reload} />}
           {me && me.giftReady !== null && !settled && <MyGiftReady eventId={e.id} ready={me.giftReady} reload={reload} />}
           {data.gifts && data.gifts.total > 0 && !settled && <GiftsReady {...data.gifts} />}
+          {me && e.isRemote && (me.postalAddress || !settled) && <MyAddress eventId={e.id} address={me.postalAddress} reload={reload} />}
+          {me && !settled && <ReminderCard />}
           {isOrganizer && !me && open && (
             <Card className="!bg-santa-butter">
               <p className="text-[19px] font-bold">{mine ? `« ${mine.displayName} », c'est toi ?` : "Et toi, tu joues ?"}</p>
@@ -202,7 +206,7 @@ export default function EventPage() {
                   <Avatar name={p.displayName} src={p.avatar} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[17px] font-bold">{p.displayName}{p.isMe && <span className="font-normal text-santa-ink/65"> (toi)</span>}</p>
-                    <p className={`text-[14px] ${p.status === "JOINED" ? "text-santa-green" : "text-santa-ink/65"}`}>{p.status === "JOINED" ? "A rejoint" : p.status === "DECLINED" ? "Ne participe pas" : "Pas encore rejoint"}</p>
+                    <p className={`text-[14px] ${p.status === "JOINED" ? "text-santa-green" : "text-santa-ink/65"}`}>{p.status === "JOINED" ? `A rejoint${p.addressMissing && !settled ? ", adresse à donner" : ""}` : p.status === "DECLINED" ? "Ne participe pas" : "Pas encore rejoint"}</p>
                   </div>
                   {isOrganizer && p.claimToken && p.status !== "DECLINED" && (
                     <Btn size="sm" variant="secondary" aria-label={`Envoyer son lien personnel à ${p.displayName}`} onClick={() => share(`${inviteUrl}?p=${encodeURIComponent(p.claimToken!)}`, `${p.displayName}, voici ta place dans le Secret Santa « ${e.name} »`)}>Son lien</Btn>
@@ -246,7 +250,7 @@ export default function EventPage() {
             <dl className="space-y-4 text-[17px]">
               <div><dt className="text-[14px] text-santa-ink/70">Échange</dt><dd className="font-bold first-letter:uppercase">{formatDate(e.exchangeDate, { weekday: "long", day: "numeric", month: "long" })}</dd></div>
               <div><dt className="text-[14px] text-santa-ink/70">Budget</dt><dd className="font-bold">{formatBudget(e.budgetMin, e.budgetMax, e.currency)}</dd></div>
-              <div><dt className="text-[14px] text-santa-ink/70">Lieu</dt><dd className="break-words font-bold">{e.isRemote ? "À distance" : e.location || "À décider"}</dd></div>
+              <div><dt className="text-[14px] text-santa-ink/70">Lieu</dt><dd className="break-words font-bold">{e.isRemote ? "À distance, par la poste" : e.location || "À décider"}</dd></div>
               <div><dt className="text-[14px] text-santa-ink/70">Organise</dt><dd className="font-bold">{isOrganizer ? "Toi" : e.organizerName}</dd></div>
               {e.signupDeadline && open && <div><dt className="text-[14px] text-santa-ink/70">Inscriptions jusqu&apos;au</dt><dd className="font-bold">{formatDate(e.signupDeadline)}</dd></div>}
             </dl>
@@ -265,18 +269,8 @@ export default function EventPage() {
       </div>
 
       <Sheet open={sheet === "invite"} onClose={() => setSheet(null)} title="Fais passer le lien">
-        <p className="mb-5 text-[17px]">Chacun l&apos;ouvre, se connecte et rejoint la boîte. Tu le verras apparaître dans la liste.</p>
-        <div className="grid gap-3">
-          <a href={whatsapp(`${inviteText} : ${inviteUrl}`)} target="_blank" rel="noopener noreferrer" className={btnClass({ variant: "green", block: true })}><MessageCircle className="h-5 w-5" />Envoyer sur WhatsApp</a>
-          <div className="grid grid-cols-2 gap-3">
-            <Btn variant="secondary" className="px-3" onClick={() => copy(inviteUrl)}><Copy className="h-5 w-5" />Copier</Btn>
-            <Btn variant="secondary" className="px-3" onClick={() => share(inviteUrl, inviteText)}><Share2 className="h-5 w-5" />Partager</Btn>
-          </div>
-        </div>
-        <details className="mt-5">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-bold"><QrCode className="h-5 w-5" />Afficher le QR code</summary>
-          <div className="mt-3 flex justify-center rounded-[24px] bg-white p-6"><QRCode value={inviteUrl} size={200} fgColor="#3d0511" /></div>
-        </details>
+        <p className="mb-5 text-[17px]">Chacun l&apos;ouvre, se connecte et rejoint la boîte. Pour quelqu&apos;un sans compte, ajoute son prénom à la liste et envoie-lui « Son lien ».</p>
+        <ShareLink url={inviteUrl} title={e.name} text={inviteText} />
       </Sheet>
 
       <Sheet open={sheet === "draw"} onClose={() => setSheet(null)} title={blocked ? "Ça coince" : "On tire ?"}>
@@ -298,7 +292,7 @@ export default function EventPage() {
       </Sheet>
 
       {sheet === "rules" && <RulesSheet onClose={() => setSheet(null)} people={active} exclusions={data.exclusions} pName={pName} busy={busy} check={check.data} run={run} />}
-      {sheet === "message" && <MessageSheet onClose={() => setSheet(null)} api={api} count={data.emailRecipientCount ?? 0} />}
+      {sheet === "message" && <MessageSheet onClose={() => setSheet(null)} api={api} count={data.recipientCount ?? 0} />}
       {sheet === "edit" && <EditSheet onClose={() => setSheet(null)} event={e} drawn={!open} busy={busy} run={run} />}
       <Confirm open={sheet === "delete"} onClose={() => setSheet(null)} title="Supprimer le groupe ?" text="Le groupe, la liste des participants et le tirage seront effacés pour tout le monde." action="Supprimer"
         onConfirm={async () => { if (await apiCall(api, { method: "DELETE" })) await router.replace("/evenements"); }} />
@@ -356,14 +350,14 @@ function MessageSheet({ onClose, api, count }: { onClose: () => void; api: strin
     const r = await apiCall<{ sent: number; failed: number }>(`${api}/announcements`, { method: "POST", body: { message: text } });
     setBusy(false);
     if (!r) return;
-    toast(r.sent ? { title: `Envoyé à ${r.sent} personne${r.sent > 1 ? "s" : ""}`, description: r.failed ? `${r.failed} e-mail${r.failed > 1 ? "s" : ""} en échec.` : undefined } : { title: "Aucun e-mail n'est parti", variant: "destructive" });
+    toast(r.sent ? { title: `Envoyé à ${r.sent} personne${r.sent > 1 ? "s" : ""}`, description: r.failed ? `${r.failed} envoi${r.failed > 1 ? "s" : ""} en échec.` : undefined } : { title: "Le message n'est pas parti", variant: "destructive" });
     if (r.sent) onClose();
   };
   return (
     <Sheet open onClose={onClose} title="Écrire au groupe">
       {count ? (
         <>
-          <Field label="Ton message" hint={`Part par e-mail à ${count} personne${count > 1 ? "s" : ""}, chacune séparément.`}><TextArea rows={5} maxLength={1200} value={text} onChange={(e) => setText(e.target.value)} placeholder="On se retrouve à 18 h chez Mamie. N'oubliez pas vos cadeaux !" /></Field>
+          <Field label="Ton message" hint={`Part à ${count} personne${count > 1 ? "s" : ""}, par e-mail et en notification sur les téléphones qui l'acceptent.`}><TextArea rows={5} maxLength={1200} value={text} onChange={(e) => setText(e.target.value)} placeholder="On se retrouve à 18 h chez Mamie. N'oubliez pas vos cadeaux !" /></Field>
           <Btn block className="mt-5" loading={busy} disabled={!text.trim()} onClick={send}><Send className="h-5 w-5" />Envoyer</Btn>
         </>
       ) : <p className="text-[17px]">Personne n&apos;a encore d&apos;adresse e-mail dans ce groupe. Les adresses arrivent quand les participants rejoignent avec leur compte.</p>}
@@ -377,7 +371,7 @@ function EditSheet({ onClose, event: e, drawn, busy, run }: { onClose: () => voi
   const earliest = [day(new Date()), day(new Date(e.exchangeDate))].sort()[0];
   const [f, setF] = useState({
     name: e.name, paper: paperFor(e).id, exchangeDate: day(new Date(e.exchangeDate)),
-    budgetMin: e.budgetMin?.toString() ?? "", budgetMax: e.budgetMax?.toString() ?? "", location: e.location ?? "", description: e.description ?? "",
+    budgetMin: e.budgetMin?.toString() ?? "", budgetMax: e.budgetMax?.toString() ?? "", location: e.location ?? "", isRemote: e.isRemote, description: e.description ?? "",
   });
   const bad = !!f.budgetMin && !!f.budgetMax && +f.budgetMin > +f.budgetMax;
   return (
@@ -394,9 +388,10 @@ function EditSheet({ onClose, event: e, drawn, busy, run }: { onClose: () => voi
             <Field label="Budget min"><Input inputMode="numeric" value={f.budgetMin} onChange={(ev) => setF({ ...f, budgetMin: digits(ev.target.value) })} /></Field>
             <Field label="Budget max" error={bad ? "Plus petit que le minimum." : null}><Input inputMode="numeric" value={f.budgetMax} onChange={(ev) => setF({ ...f, budgetMax: digits(ev.target.value) })} /></Field>
           </div>}
-          <Field label="Lieu"><Input maxLength={300} value={f.location} onChange={(ev) => setF({ ...f, location: ev.target.value })} placeholder="Chez Mamie, à 19 h" /></Field>
+          <Toggle label="Échange à distance" hint="Les cadeaux partent par la poste. Chacun donne son adresse, lue par son Secret Santa seulement." checked={f.isRemote} onChange={(isRemote) => setF({ ...f, isRemote })} />
+          {!f.isRemote && <Field label="Lieu"><Input maxLength={300} value={f.location} onChange={(ev) => setF({ ...f, location: ev.target.value })} placeholder="Chez Mamie, à 19 h" /></Field>}
           <Field label="Un mot pour le groupe"><TextArea maxLength={2000} value={f.description} onChange={(ev) => setF({ ...f, description: ev.target.value })} /></Field>
-          {drawn && <p className="rounded-[20px] bg-santa-butter p-4">Le tirage ne bouge pas. Si tu changes la date ou le lieu, tout le groupe reçoit un e-mail. Le budget, lui, reste fixé : des cadeaux sont peut-être déjà achetés.</p>}
+          {drawn && <p className="rounded-[20px] bg-santa-butter p-4">Le tirage ne bouge pas. Si tu changes la date ou le lieu, tout le groupe est prévenu. Le budget, lui, reste fixé : des cadeaux sont peut-être déjà achetés.</p>}
           <Btn type="submit" block loading={busy} disabled={bad || !f.name.trim() || !f.exchangeDate}>Enregistrer</Btn>
         </form>
     </Sheet>
