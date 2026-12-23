@@ -1,6 +1,7 @@
 import { giftIntro } from "@/components/pwa/useGiftMotion";
 import { GiftRenderer, giftRenderer, type GiftPose } from "./giftRenderer";
 import { CREAM, festive, NIGHT, type GiftPaper } from "./papers";
+import { soundKit } from "./sounds";
 import { clamp, easeOut, graphemes, mix, PaperStorm, smooth } from "./stage";
 
 /**
@@ -37,14 +38,21 @@ const CLOSED = { x: W / 2, y: 346, size: 172 };
 const OPENED = { x: W / 2, y: 362, size: 128 };
 const LINKS = 15;
 const SHOUT = "Chut !";
+/** Écart entre deux lettres, et durée du saut de chacune. */
+const LETTER = 0.1;
+const FLIGHT = 0.78;
 
 /** Rebond amorti qui part de 0 et se pose sur 1. */
 const spring = (t: number, speed = 11, damp = 6) => (t <= 0 ? 0 : 1 - Math.exp(-damp * t) * Math.cos(speed * t));
-const beat = (t: number) => [0.24, 0.62].reduce((s, at) => s + (t > at ? Math.exp(-11 * (t - at)) : 0), 0);
+const BEATS = [0.24, 0.62];
+const beat = (t: number) => BEATS.reduce((s, at) => s + (t > at ? Math.exp(-11 * (t - at)) : 0), 0);
+
+/** Part du ruban déjà tirée. */
+const pulled = (t: number) => smooth((t - PULL) / (SNAP - PULL));
 
 /** Position du paquet à l'instant t. */
 function poseAt(t: number): GiftPose {
-  const u = smooth((t - PULL) / (SNAP - PULL));
+  const u = pulled(t);
   const hush = t - SNAP;
   const since = t - BOOM;
   const calm = giftIntro(3);
@@ -112,7 +120,7 @@ export class StoryScene {
     const boom = this.last < BOOM && t >= BOOM;
     this.last = t;
     const pose = poseAt(t);
-    const u = smooth((t - PULL) / (SNAP - PULL));
+    const u = pulled(t);
     const [hush, since] = [t - SNAP, t - BOOM];
     const go = spring(since, 6, 5);
     const at = since > 0 ? { x: W / 2, y: mix(CLOSED.y, OPENED.y, go), size: mix(CLOSED.size, OPENED.size, go) } : CLOSED;
@@ -274,16 +282,16 @@ export class StoryScene {
       const wide = c.measureText(letter).width;
       const x = left + c.measureText(before + letter).width - wide / 2;
       before += letter;
-      const own = t - i * 0.1;
+      const own = t - i * LETTER;
       if (own <= 0) return;
       const y = 214;
-      const k = clamp(own / 0.78);
+      const k = clamp(own / FLIGHT);
       const [dx, dy] = [from.x - x, from.y - (y - px * 0.35)];
       const over = 24 + px * 0.3;
       const up = Math.sqrt(dy + over);
       const land = up / (up + Math.sqrt(over));
       const rise = k < land ? -over + (dy + over) * (1 - k / land) ** 2 : -over + over * ((k - land) / (1 - land)) ** 2;
-      const squash = own > 0.78 ? 0.2 * Math.exp(-8 * (own - 0.78)) * Math.cos(16 * (own - 0.78)) : 0;
+      const squash = own > FLIGHT ? 0.2 * Math.exp(-8 * (own - FLIGHT)) * Math.cos(16 * (own - FLIGHT)) : 0;
       c.save();
       c.translate(x + dx * (1 - k), y + rise - px * 0.35);
       c.rotate((i % 2 ? 1 : -1) * (150 + ((i * 67) % 120)) * RAD * (1 - k) ** 1.4);
@@ -334,15 +342,47 @@ export async function canMakeStory() {
   return VideoEncoder.isConfigSupported(PROBE).then((r) => !!r.supported, () => false);
 }
 
+/** Les bruitages du déballage, calculés d'avance sur le même minutage que l'image. */
+export function storySound(): Promise<AudioBuffer> {
+  const ctx = new OfflineAudioContext(2, Math.round(STORY.seconds * 48000), 48000);
+  const kit = soundKit(ctx, ctx.destination);
+  const ribbon = kit.ribbon(PULL);
+  const roll = kit.roll(SNAP);
+  const step = 1 / STORY.fps;
+  for (let t = PULL; t < SNAP; t += step) {
+    const [u, before] = [pulled(t), pulled(t - step)];
+    ribbon.move(t, (u - before) / step, u);
+    if (Math.floor(u * 9) > Math.floor(before * 9)) kit.notch(t, u);
+  }
+  ribbon.stop(SNAP);
+  kit.snap(SNAP);
+  for (let t = SNAP; t < BOOM; t += step) roll.swell(t, (t - SNAP) / (BOOM - SNAP));
+  roll.stop(BOOM);
+  BEATS.forEach((at) => kit.heart(SNAP + at));
+  kit.boom(BOOM);
+  // L'accord tombe quand la dernière lettre de « Chut ! » se pose.
+  kit.reveal(BOOM, LEAP + (graphemes(SHOUT).length - 1) * LETTER + FLIGHT);
+  return ctx.startRendering();
+}
+
 /** Fabrique le fichier MP4 en dessinant dans `canvas`, qui sert aussi d'aperçu pendant ce temps. */
-export async function makeStory(canvas: HTMLCanvasElement, paper: GiftPaper, words: StoryWords, signal: AbortSignal): Promise<File> {
-  const { BufferTarget, CanvasSource, Mp4OutputFormat, Output } = await import("mediabunny");
+export async function makeStory(canvas: HTMLCanvasElement, paper: GiftPaper, words: StoryWords, signal: AbortSignal): Promise<{ file: File; sound: boolean }> {
+  const { AudioBufferSource, BufferTarget, canEncodeAudio, CanvasSource, Mp4OutputFormat, Output } = await import("mediabunny");
   const scene = await StoryScene.create(canvas, paper, words);
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() });
   const source = new CanvasSource(canvas, { codec: "avc", bitrate: PROBE.bitrate, fullCodecString: PROBE.codec });
   output.addVideoTrack(source, { frameRate: STORY.fps });
+  const aac = { numberOfChannels: 2, sampleRate: 48000, bitrate: 128000 };
+  const track = await (async () => {
+    // Certains téléphones n'encodent pas l'AAC eux-mêmes : on charge alors un encodeur, et eux seuls.
+    if (!(await canEncodeAudio("aac", aac))) (await import("@mediabunny/aac-encoder")).registerAacEncoder();
+    return storySound();
+  })().catch(() => null); // sans son plutôt que sans vidéo
+  const voice = track ? new AudioBufferSource({ codec: "aac", bitrate: aac.bitrate }) : null;
+  if (voice) output.addAudioTrack(voice);
   await output.start();
   try {
+    if (voice && track) { await voice.add(track); voice.close(); }
     const total = Math.round(STORY.seconds * STORY.fps);
     for (let i = 0; i < total; i++) {
       signal.throwIfAborted();
@@ -357,5 +397,5 @@ export async function makeStory(canvas: HTMLCanvasElement, paper: GiftPaper, wor
     if (output.state !== "finalized") await output.cancel().catch(() => {});
     throw e;
   }
-  return new File([output.target.buffer!], "mon-paquet-secret.mp4", { type: "video/mp4" });
+  return { file: new File([output.target.buffer!], "mon-paquet-secret.mp4", { type: "video/mp4" }), sound: !!voice };
 }
