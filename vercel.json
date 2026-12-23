@@ -1,5 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["fra1"],
-  "git": { "deploymentEnabled": { "claude/*": false } }
+  "git": { "deploymentEnabled": { "claude/*": false } },
+  "schedules": {
+    "rappels": { "schedule": "0 10 * * *", "timezone": "Europe/Paris", "path": "/api/cron/rappels", "requestMethod": "GET" }
+  }
 }
