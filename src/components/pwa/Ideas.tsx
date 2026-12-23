@@ -12,7 +12,7 @@ export function Ideas({ wish, ideas, disabled, narrow, onPick }: { wish: ParsedW
     <ul aria-label={`Idées pour ${wish.title}`} className={cn("grid gap-2", !narrow && "sm:grid-cols-2")}>
       {ideas.map((idea, n) => (
         <li key={idea.name} className="rise min-w-0" style={{ animationDelay: `${n * 45}ms` }}>
-          <button type="button" disabled={disabled} onClick={() => onPick({ ...wish, title: idea.name })} className={`${ROW} h-full bg-santa-blush enabled:hover:bg-santa-pink`}>
+          <button type="button" disabled={disabled} onClick={() => onPick({ ...wish, title: idea.name, wants: idea.spec })} className={`${ROW} h-full bg-santa-blush enabled:hover:bg-santa-pink`}>
             <span className="line-clamp-2 min-w-0 flex-1 break-words text-[15px] font-bold leading-tight">{idea.name}</span>
             {idea.price !== null && <span className="shrink-0 text-[14px] text-santa-ink/75"><span className="sr-only">environ </span><span aria-hidden>≈ </span>{euros(idea.price)}</span>}
             <ArrowRight aria-hidden className="h-4 w-4 shrink-0 text-santa-red" />
@@ -22,7 +22,7 @@ export function Ideas({ wish, ideas, disabled, narrow, onPick }: { wish: ParsedW
       <li className="rise col-span-full min-w-0" style={{ animationDelay: `${ideas.length * 45}ms` }}>
         <button type="button" disabled={disabled} onClick={() => onPick(wish)} className={`${ROW} h-full border-2 border-dashed border-santa-ink/20 enabled:hover:border-santa-ink/40`}>
           <Search aria-hidden className="h-4 w-4 shrink-0" />
-          <span className="min-w-0 flex-1 truncate text-[15px]">Chercher « {wish.title} » tel quel</span>
+          <span className="min-w-0 flex-1 truncate text-[15px]">Chercher « {[wish.title, wish.wants].filter(Boolean).join(" ")} » tel quel</span>
         </button>
       </li>
     </ul>

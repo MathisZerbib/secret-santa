@@ -11,11 +11,12 @@ export default api({
     const user = await requireUser(req, res);
     const title = str(req.body?.title, 150);
     if (!title) throw new HttpError(400, "Écris d'abord ce que tu cherches.");
-    const maxPrice = int(req.body?.priceMax);
+    const wants = str(req.body?.wants, 100) ?? "";
+    const [max, min] = [int(req.body?.priceMax), int(req.body?.priceMin)];
     return cachedSearch({
-      userId: user.id, key: IDEAS + searchKey({ title, priceMax: maxPrice, url: null }),
+      userId: user.id, key: IDEAS + searchKey({ title, wants, priceMax: max, priceMin: min, url: null }),
       fresh: 7, perDay: 120, isEmpty: (r) => !r.ideas.length,
-      run: () => searchIdeas(title, maxPrice),
+      run: () => searchIdeas({ title, wants, max, min: min !== null && (max === null || min < max) ? min : null }),
     });
   },
 });

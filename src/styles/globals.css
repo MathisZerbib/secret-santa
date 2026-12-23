@@ -202,6 +202,7 @@ html:not([data-moved]) .gift[data-in] .gift__shadow { animation: page-in 0.15s; 
 @keyframes unfold { from { grid-template-rows: 0fr; min-height: 76px; } to { min-height: 76px; } }
 
 dialog.sheet { margin: auto auto 0; }
+.sheet-scroll { scrollbar-width: thin; scrollbar-color: rgba(61, 5, 17, 0.28) transparent; }
 dialog.sheet::backdrop { background: rgba(61, 5, 17, 0.55); }
 dialog.sheet[open] { animation: sheet-in 0.32s cubic-bezier(0.2, 0.9, 0.2, 1); }
 @keyframes sheet-in { from { transform: translateY(40px); opacity: 0; } }

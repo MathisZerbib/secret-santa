@@ -4,7 +4,8 @@
  * au lieu de celui, partagé, de l'adresse IP du serveur.
  */
 import { findIdeas, type IdeaResult, type SearchHit } from "./ideas";
-import { buildResult, isFrench, PRODUCT_CATEGORIES, webUrl, type ProductResult } from "./products";
+import { splitNot } from "./refine";
+import { buildResult, isFrench, PRODUCT_CATEGORIES, webUrl, withinBudget, type ProductResult } from "./products";
 
 const PAGES = 7;
 const SKIP = /(^|\.)(keenable\.ai|youtube\.com|reddit\.com|facebook\.com|instagram\.com|tiktok\.com|pinterest\.\w+|wikipedia\.org|ebay\.\w+|leboncoin\.fr|vinted\.\w+|backmarket\.\w+|idealo\.\w+|ledenicheur\.fr|dealabs\.com|quechoisir\.org)$/;
@@ -53,14 +54,17 @@ export function pickPages(found: string[], link: string | null): string[] {
   return [...(link ? [link] : []), ...sorted].slice(0, PAGES);
 }
 
-const shopping = (title: string, maxPrice: number | null) => `${title} acheter prix €${maxPrice ? ` moins de ${maxPrice} €` : ""}`;
+const shopping = (title: string, max: number | null, min: number | null = null) =>
+  `${splitNot(title).text} acheter prix €${max ? ` moins de ${max} €` : min ? ` plus de ${min} €` : ""}`;
 
-/** Des pistes précises en une seule recherche, sans lire de page. */
-export async function searchIdeas(title: string, maxPrice: number | null): Promise<IdeaResult> {
+/** Des pistes précises en une seule recherche, sans lire de page. `wants` : les critères ajoutés en affinant. */
+export async function searchIdeas({ title, wants, max, min }: { title: string; wants: string; max: number | null; min: number | null }): Promise<IdeaResult> {
   // Sans « livre », « polar » ramène des montres et des vestes polaires.
   const book = /\b(polars?|romans?|mangas?|bd)\b/i.test(title) && !/\blivres?\b/i.test(title);
-  const found = await call<Found>("search", { query: shopping(book ? `livre ${title}` : title, maxPrice), max_results: 15, snippet_max_length: 900 }, 8_000);
-  return findIdeas(title, found.results ?? [], maxPrice);
+  const all = `${book ? "livre " : ""}${title} ${wants}`.trim();
+  const found = await call<Found>("search", { query: shopping(all, max, min), max_results: 15, snippet_max_length: 900 }, 8_000);
+  const base = splitNot(title);
+  return findIdeas(base.text || title, found.results ?? [], { max, min, not: splitNot(all).not, wants: splitNot(wants).text });
 }
 
 export async function searchProduct(title: string, link: string | null, maxPrice: number | null): Promise<ProductResult> {
@@ -68,7 +72,7 @@ export async function searchProduct(title: string, link: string | null, maxPrice
   const urls = pickPages((found.results ?? []).map((r) => r.url), link);
   if (!urls.length) return buildResult([]);
   const read = await call<Read>("fetch", { urls, content: { schema: pageSchema(title), max_chars: 8000, images: 6 } }, 20_000);
-  return buildResult((read.results ?? []).flatMap((r) => (r.status !== "ok" ? [] : [{
+  return withinBudget(buildResult((read.results ?? []).flatMap((r) => (r.status !== "ok" ? [] : [{
     url: r.url, text: r.content ?? "", image: r.image, images: (r.images ?? []).map((i) => i.url), answer: r.structured,
-  }])));
+  }]))), maxPrice);
 }

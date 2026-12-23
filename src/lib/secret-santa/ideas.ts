@@ -1,10 +1,12 @@
-import { isFrench, webUrl, words } from "./products";
+import { frenchName, isFrench, webUrl, words } from "./products";
 
 /** Une piste de produit précis, trouvée avec une seule recherche web, avant de lire les boutiques. */
 export interface Idea {
   name: string;
   /** Ordre de grandeur en euros, lu dans l'extrait. La fiche donnera le prix vérifié. */
   price: number | null;
+  /** Précisions demandées et lues dans l'annonce, absentes du nom : elles gardent la bonne variante. */
+  spec?: string;
 }
 export interface IdeaResult {
   ideas: Idea[];
@@ -57,7 +59,7 @@ function clean(raw: string, wanted: string[], site: string): string {
   const parts = raw.replace(/[®™*_#\\\u200b]/g, "").replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").split(/\s*\|\s*|\s+[·•]\s+/);
   let name = parts.find((p) => matched(wanted, p) > 0) ?? parts[0];
   if (/amazon\./.test(site)) name = name.split(/\s*:\s/)[0];
-  name = name.replace(/\s+acheter en ligne$/i, "").replace(/\s+à (?:paris|lyon|marseille)$/i, "");
+  name = frenchName(name).replace(/\s+acheter en ligne$/i, "").replace(/\s+à (?:paris|lyon|marseille)$/i, "");
   const [sentence] = name.split(/\.\s+/);
   if (keywords(sentence).length >= 2) name = sentence;
   name = name.replace(/^\s*(?:acheter|achetez|achat|commandez|buy|shop|livre)\s+(?:(?:un modèle|le|la|les|un|une|des|du)\s+)?/i, "").replace(/\s+(?:à|au) (?:meilleur )?prix\b.*$/i, "");
@@ -88,26 +90,30 @@ function onlyPrice(text: string): number | null {
 }
 
 /** Résultats d'une recherche web -> quelques produits précis, sans doublon, les plus cités et les sites français d'abord. */
-export function findIdeas(query: string, hits: SearchHit[], maxPrice: number | null = null): IdeaResult {
+export function findIdeas(query: string, hits: SearchHit[], { max = null, min = null, not = [], wants = "" }: { max?: number | null; min?: number | null; not?: string[]; wants?: string } = {}): IdeaResult {
   const wanted = keywords(query);
-  const seen: Array<Idea & { score: number; fit: number }> = [];
+  const seen: Array<Idea & { score: number; fit: number; asked: string[] }> = [];
+  const options = keywords(wants);
   // Ce qu'un nom ajoute à la demande : « Dyson V15 Detect » et « Aspirateur sans fil Dyson V15 Detect » ajoutent « detect ».
   const rest = (name: string) => keywords(name).filter((w) => !GENERIC.test(w) && !wanted.some((q) => close(q, w))).sort().join(" ");
   const add = (raw: string, site: string, price: number | null, context: string, score: number, title = "") => {
     const name = clean(raw, wanted, site);
     const own = keywords(name);
-    if (maxPrice && price && price > maxPrice * 1.15) return;
+    if (price && ((max && price > max) || (min && price < min))) return;
+    if (not.some((n) => matched(keywords(n), name) === 1)) return;
     // « Montres Casio » : un rayon, pas un produit.
     if (own.some((w) => wanted.some((q) => w === `${q}s`)) && !/\d/.test(name)) return;
     if (name.length < 4 || own.length < 2 || NOT_A_NAME.test(name) || matched(wanted, `${name} ${context}`) < 0.5) return;
+    const asked = options.filter((o) => matched([o], `${name} ${title} ${context}`));
     const fit = matched(wanted, `${name} ${title}`);
     // Aussi vague que la demande : ce n'est pas une piste.
     // « Casque sans fil », « GEPRC 5 pouces ».
     if (!rest(name.replace(/\b\d+ (?:pouces|inch)\b/gi, "")) && !own.some((w) => /\d/.test(w) && wanted.includes(w))) return;
     const twin = seen.find((s) => sameModel(s.name, name) || rest(s.name) === rest(name));
-    if (!twin) { seen.push({ name, price, score, fit }); return; }
+    if (!twin) { seen.push({ name, price, score, fit, asked }); return; }
     twin.score += 1;
     twin.fit = Math.max(twin.fit, fit);
+    if (asked.length > twin.asked.length) twin.asked = asked;
     twin.price ??= price;
     if (name.length < twin.name.length && modelOf(name).length >= modelOf(twin.name).length && matched(wanted, name) >= matched(wanted, twin.name)) twin.name = name;
   };
@@ -131,8 +137,15 @@ export function findIdeas(query: string, hits: SearchHit[], maxPrice: number | n
   });
   // Si des produits portent tous les mots demandés, les à-peu-près ne servent plus.
   const best = Math.max(0, ...seen.map((i) => i.fit));
-  const ideas = seen.filter((i) => best < 1 || i.fit === 1).sort((a, b) => b.score - a.score)
+  // Pareil pour les précisions : si des annonces les ont toutes, on ne montre qu'elles. Sinon elles passent devant.
+  const most = options.length && seen.some((i) => i.asked.length === options.length && (best < 1 || i.fit === 1)) ? options.length : 0;
+  const ideas = seen.filter((i) => (best < 1 || i.fit === 1) && i.asked.length >= most)
+    // Avec un budget, un prix connu rassure : il passe devant.
+    .sort((a, b) => (max || min ? Number(b.price !== null) - Number(a.price !== null) : 0) || b.asked.length - a.asked.length || b.score - a.score)
     // Un nom raccourci en route peut en rejoindre un autre.
-    .filter((i, n, all) => all.findIndex((x) => rest(x.name) === rest(i.name)) === n).slice(0, MAX).map(({ name, price }) => ({ name, price }));
+    .filter((i, n, all) => all.findIndex((x) => rest(x.name) === rest(i.name)) === n).slice(0, MAX).map(({ name, price, asked }) => {
+      const spec = asked.filter((o) => !matched([o], name)).join(" ");
+      return { name, price, ...(spec ? { spec } : {}) };
+    });
   return { ideas, precise: wanted.length >= 2 && ideas.length === 1 && rest(ideas[0].name) === "" };
 }

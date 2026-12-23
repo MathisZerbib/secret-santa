@@ -4,7 +4,7 @@ import { close, findIdeas, type SearchHit } from "./ideas";
 import { parseWishes, wishText } from "./wishes";
 
 const hit = (url: string, title: string, snippet = ""): SearchHit => ({ url, title, snippet });
-const names = (q: string, hits: SearchHit[], max?: number) => findIdeas(q, hits, max).ideas.map((i) => i.name);
+const names = (q: string, hits: SearchHit[], max?: number) => findIdeas(q, hits, { max }).ideas.map((i) => i.name);
 
 test("une faute de frappe retrouve la marque, un chiffre n'est jamais une faute", () => {
   assert.ok(close("gerpc", "geprc"));

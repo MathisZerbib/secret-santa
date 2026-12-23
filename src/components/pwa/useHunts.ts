@@ -51,7 +51,7 @@ async function inLine<T>(signal: AbortSignal, job: () => Promise<T>): Promise<T>
 const findProduct = (w: ParsedWish, signal: AbortSignal) => inLine(signal, async (): Promise<ProductResult | null> => {
   const res = await fetch("/api/v2/products", {
     method: "POST", signal, headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title: w.title, url: w.url, priceMax: w.priceMax }),
+    body: JSON.stringify({ title: [w.title, w.wants].filter(Boolean).join(" "), url: w.url, priceMax: w.priceMax }),
   });
   if (res.status === 404) return null;
   if (!res.ok) throw new HuntError(res.status === 429 ? "limit" : "error");
@@ -63,7 +63,7 @@ const findIdeas = (w: ParsedWish, signal: AbortSignal) => inLine(signal, async (
   try {
     const res = await fetch("/api/v2/ideas", {
       method: "POST", signal, headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title: w.title, priceMax: w.priceMax }),
+      body: JSON.stringify({ title: w.title, wants: w.wants, priceMin: w.priceMin, priceMax: w.priceMax }),
     });
     return res.ok ? await res.json() : null;
   } catch (e) {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildResult, checkedPrice, cleanOffers, offerRange, pagePrices, type PageReading } from "./products";
+import { buildResult, checkedPrice, cleanOffers, offerRange, pagePrices, withinBudget, type PageReading } from "./products";
 import { pickPages } from "./productSearch";
 
 const page = (url: string, name: string, price: number | undefined, text: string, more: Partial<PageReading> = {}, answer = {}): PageReading => ({
@@ -53,4 +53,16 @@ test("même nom mais prix du simple au double : deux fiches", () => {
 });
 test("nom de boutique : celui de l'IA s'il correspond au site", () => {
   assert.deepEqual(cleanOffers([{ shop: "E.Leclerc", url: "https://www.carrefour.fr/p" }, { shop: "Boutique DJI Paris", url: "https://boutique.dji-paris.com/x" }, { shop: "", url: "https://store.dji.com/fr" }]).map((o) => o.shop), ["Carrefour", "Boutique DJI Paris", "Dji"]);
+});
+test("un résumé étranger est remplacé par le français, et le nom reste lisible", () => {
+  const r = buildResult([
+    page("https://a.com/1", "GEPRC Cinebot35 Drohne kaufen", 500, "500 €", {}, { summary: "Leistungsstarke Drohne für Filmaufnahmen mit ELRS." }),
+    page("https://b.com/2", "GEPRC Cinebot35 Drone", 510, "510 €", {}, { summary: "Un drone pour filmer avec une image stable." }),
+  ]);
+  assert.deepEqual([r.options.length, r.options[0].name, r.options[0].summary], [1, "GEPRC Cinebot35 Drone", "Un drone pour filmer avec une image stable."]);
+});
+test("un budget écarte les boutiques trop chères, sauf s'il ne reste rien", () => {
+  const r = buildResult([page("https://a.fr/1", "GEPRC Cinebot35", 458, "458 €"), page("https://b.fr/2", "GEPRC Cinebot35", 615, "615 €")]);
+  assert.deepEqual(withinBudget(r, 600).options[0].offers.map((o) => o.price), [458]);
+  assert.equal(withinBudget(r, 100), r);
 });

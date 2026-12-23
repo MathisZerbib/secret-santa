@@ -153,7 +153,7 @@ export function QuickWishes({ onSaved, autoFocus }: { onSaved: () => void; autoF
         </Btn>
         <Btn variant="ghost" loading={busy} disabled={!wishes.length || !!aiStep} onClick={save}>Ajouter sans chercher</Btn>
       </div>
-      {open && <ProductSheet wishes={open.list} hunts={hunts} onAdded={onSaved} onClose={(left) => {
+      {open && <ProductSheet wishes={open.list} hunts={hunts} originOf={(w) => before[searchKey(w)]} onAdded={onSaved} onClose={(left) => {
         setOpen(null);
         const same = left.length === open.list.length && left.every((w, i) => w === open.list[i]);
         if (!same) rewrite([...open.rest, ...left]);
