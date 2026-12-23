@@ -1,4 +1,6 @@
+import type { CSSProperties } from "react";
 import { motion, type MotionProps } from "framer-motion";
+import { useSeen } from "./motion";
 
 /**
  * Objets de Noël en velours (rendus 3D fournis par Mathis, public/noel/*.webp).
@@ -56,5 +58,15 @@ export function Velvet({
       }}
       {...motionProps}
     />
+  );
+}
+
+/** Objet en velours vivant : il saute en place à son arrivée, puis pivote. `hang` le suspend. */
+export function Toy({ name, width, delay = 0, hang, className = "" }: { name: VelvetName; width: number; delay?: number; hang?: boolean; className?: string }) {
+  const [ref, seen] = useSeen<HTMLSpanElement>(0.3);
+  return (
+    <span ref={ref} data-seen={seen || undefined} className={`toy ${hang ? "toy--hang" : ""} ${className}`} style={{ "--i": delay } as CSSProperties}>
+      <Velvet name={name} width={width} />
+    </span>
   );
 }

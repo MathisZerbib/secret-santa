@@ -146,7 +146,7 @@ export default function EventPage() {
           {isOrganizer && <Btn size="sm" variant="secondary" aria-label="Modifier le groupe" className="px-3 sm:px-4" onClick={() => setSheet("edit")}><Pencil className="h-4 w-4" /><span className="hidden sm:inline">Modifier</span></Btn>}
         </div>
         <div className="grid items-center md:grid-cols-[1.25fr_1fr]">
-          <div className="order-2 md:order-1">
+          <div className="settle order-2 md:order-1">
             <p className="font-display text-[clamp(3rem,13vw,6.5rem)] leading-[0.9] [text-wrap:balance]">{main.title}</p>
             <p className="mt-4 max-w-[40ch] text-[18px]">{main.text}</p>
             {main.cta && <div className="mt-6 flex flex-wrap gap-3">{main.cta}</div>}

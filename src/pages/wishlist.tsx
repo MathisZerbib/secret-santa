@@ -36,7 +36,7 @@ export default function Wishlist() {
       {loading ? <Spinner /> : failed ? <LoadError onRetry={reload} /> : !data?.length ? (
         <Empty art="botte" title="Ta botte est vide" text="Trois idées suffisent pour sauver ton Secret Santa de la panne sèche." />
       ) : (
-        <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="settle mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {data.map((w) => (
             <WishTag key={w.id} item={w} footer={
               <span className="ml-auto flex gap-1">

@@ -33,7 +33,10 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 
 ## Direction artistique « Papier cadeau » (23/12)
 - Idée centrale : chaque groupe est un paquet, avec son papier. Le papier est choisi à la création, stocké dans `Event.imageUrl` (`paper:<id>`), sinon déduit de l'id. Il colore l'écran du groupe, l'invitation et le tirage. Définitions : `src/lib/secret-santa/papers.ts`.
-- `Gift3D.tsx` : paquet en CSS 3D (s'ouvre, tremble, tourne au doigt), nœud en velours `public/noel/noeud.webp`. `Scraps` : chutes de papier à l'ouverture.
+- `Gift3D.tsx` : paquet 3D (s'ouvre, tremble, tourne au doigt). `Scraps` : chutes de papier à l'ouverture.
+  - `lib/secret-santa/giftRenderer.ts` : petit moteur WebGL sans dépendance (boîte, couvercle, nœud en velours). Un seul contexte partagé, copié dans chaque `<canvas>`. Sans WebGL, l'image `cadeau.webp` s'affiche.
+  - `useGiftMotion.ts` : arrivée, inertie, balancement, souplesse du nœud. La boucle s'arrête hors écran, image fixe si l'appareil demande moins d'animations.
+- `motion.tsx` : `Rising` (titres mot à mot), `Stagger` (blocs en cascade), `useSeen`. Styles dans la partie « Mouvement » de `globals.css`. `Toy` (Velvet.tsx) anime les objets en velours.
 - Aplats francs, pas de verre dépoli ni de dégradé décoratif. Boutons « cousus » (`.stitch`), bords crantés (`.pinked`). Typo : Caprasimo (titres) + Figtree (texte). Tokens Tailwind `santa.*`.
 - UI dans `ui.tsx`, sans Mantine : `Btn`, `Field`, `Input`, `Select`, `Toggle`, `Sheet` (dialog natif), `Confirm`, `useApi` (garde l'écran pendant un rechargement, signale les erreurs).
 - Animations : une seule scène forte par écran ; `prefers-reduced-motion` respecté.

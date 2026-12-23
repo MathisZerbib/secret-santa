@@ -118,7 +118,7 @@ export default function Rejoindre({ meta }: PageProps) {
               <Gift3D paper={paper} size={150} className="lg:hidden" />
               <Gift3D paper={paper} size={320} turnable className="hidden lg:block" />
             </div>
-            <div>
+            <div className="settle">
               <p className="text-[19px] font-bold">{data.invitedAs ? `${data.invitedAs}, ${data.organizerName} t'attend pour` : `${data.organizerName} t'invite à`}</p>
               <h1 className="mt-2 break-words font-display text-[clamp(2.9rem,12vw,6rem)] leading-[0.9] [text-wrap:balance]">{data.name}</h1>
               <p className="mt-5 text-[18px]">
