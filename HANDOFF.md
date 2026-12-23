@@ -141,10 +141,10 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - L'événement est une copie : si la date du groupe change, il faut l'ajouter de nouveau.
 
 ## Partager son déballage en vidéo (23/12)
-- Bouton « Ma vidéo » une fois le paquet ouvert (tirage et jour J) : `ShareStory.tsx`. La vidéo (story verticale, 1080 × 1920, 8,4 s, MP4 H.264, sans son) est fabriquée sur l'appareil par `story.ts` : dessin image par image dans un canvas, puis WebCodecs et `mediabunny` (gratuit, chargé seulement à ce moment). Rien ne passe par le serveur.
+- Bouton « Créer une vidéo » une fois le paquet ouvert (tirage et jour J) : `ShareStory.tsx`. La vidéo (story verticale, 1080 × 1920, 8,4 s, MP4 H.264, sans son) est fabriquée sur l'appareil par `story.ts` : dessin image par image dans un canvas, puis WebCodecs et `mediabunny` (gratuit, chargé seulement à ce moment). Rien ne passe par le serveur.
 - Règle à garder : `story.ts` ne reçoit jamais le prénom tiré, ni le nom du groupe. À la place du prénom, la vidéo écrit « Chut ! ».
 - `story.ts` rejoue la scène de `useUnwrap.ts` à partir du temps, sans la partager : si l'ouverture change beaucoup d'allure, la vidéo est à revoir aussi. Textes entre 90 et 530 sur 640 de haut, le reste est couvert par les applis de story.
-- On partage le fichier seul, sans texte ni lien joint, pour rester compatible avec les stories ; l'adresse est écrite dans la vidéo et « Copier le lien » sert à l'autocollant de lien.
+- On partage le fichier seul, sans texte ni lien joint, pour rester compatible avec les stories ; l'adresse est écrite dans la vidéo et le bouton « Lien de l'app » la copie, pour l'autocollant de lien des stories. Textes relus pour quelqu'un qui ne connaît pas l'app : à garder clairs sans contexte.
 - Le bouton n'apparaît pas si l'appareil n'encode pas le H.264 (WebCodecs) ou n'a pas WebGL.
 
 ## Points d'attention connus

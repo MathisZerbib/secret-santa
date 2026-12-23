@@ -25,7 +25,7 @@ interface Props {
   story?: StoryText;
 }
 
-const STORY: StoryText = { title: ["J'ai pioché", "un prénom."], lead: "J'offre à" };
+const STORY: StoryText = { title: ["J'ai pioché", "un prénom."], lead: "J'offre un cadeau à" };
 
 const WORDS = {
   title: "C'est pour toi.",
