@@ -1,12 +1,18 @@
 import { api, requireUser, prisma, str, date, displayName, HttpError } from "@/lib/secret-santa/server";
+import { deleteGuestsOf } from "@/lib/secret-santa/guest";
+import { personalPath } from "@/lib/secret-santa/service";
 import { isUnveiled } from "@/lib/secret-santa/unveil";
 import { withdraw } from "@/lib/secret-santa/withdraw";
 
 export default api({
   GET: async (req, res) => {
     const u = await requireUser(req, res);
+    const place = u.guest ? await prisma.participant.findFirst({ where: { userId: u.id, claimToken: { not: null } }, include: { event: { select: { inviteCode: true } } } }) : null;
     return {
       id: u.id,
+      guest: u.guest,
+      // Sans compte, ce lien est la seule façon de revenir depuis un autre appareil.
+      personalLink: place && personalPath(place.event.inviteCode, place.claimToken),
       name: u.name,
       email: u.email,
       nickname: u.nickname,
@@ -52,14 +58,16 @@ export default api({
       if (isUnveiled(p.event)) continue;
       await withdraw(p.eventId, p.id).catch((e) => { if (!(e instanceof HttpError)) throw e; });
     }
+    await deleteGuestsOf({ organizerId: u.id });
     await prisma.$transaction([
       prisma.giftPhoto.deleteMany({ where: { assignment: { receiver: { userId: u.id } } } }),
       prisma.assignment.updateMany({ where: { receiver: { userId: u.id } }, data: { thanks: null } }),
       // Avant de délier le compte : ses questions et ses réponses sont des textes personnels.
       prisma.question.deleteMany({ where: { OR: [{ asker: { userId: u.id } }, { target: { userId: u.id } }] } }),
       // Participations anonymisées (pour ne pas casser les tirages des autres).
-      prisma.participant.updateMany({ where: { userId: u.id }, data: { email: null, giftPreferences: null, displayName: "Compte supprimé" } }),
-      prisma.user.delete({ where: { id: u.id } }),
+      prisma.participant.updateMany({ where: { userId: u.id }, data: { email: null, giftPreferences: null, claimToken: null, displayName: "Compte supprimé" } }),
+      // Un invité a pu disparaître avec sa place, juste au-dessus.
+      prisma.user.deleteMany({ where: { id: u.id } }),
     ]);
     return { ok: true };
   },

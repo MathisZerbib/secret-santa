@@ -1,6 +1,7 @@
 import { api, requireUser, prisma, HttpError, loadEventFor, str, int, date, displayName } from "@/lib/secret-santa/server";
 import { escapeHtml } from "@/lib/secret-santa/mail";
-import { mailGroup, personalPath } from "@/lib/secret-santa/service";
+import { deleteGuestsOf } from "@/lib/secret-santa/guest";
+import { mailGroup, memberPath } from "@/lib/secret-santa/service";
 import { canUnveil, isUnveiled } from "@/lib/secret-santa/unveil";
 
 export default api({
@@ -10,7 +11,7 @@ export default api({
     const participants = await prisma.participant.findMany({
       where: { eventId: event.id },
       orderBy: { invitedAt: "asc" },
-      include: { user: { select: { avatar: true, image: true, notifyEmail: true } } },
+      include: { user: { select: { avatar: true, image: true, notifyEmail: true, guest: true } } },
     });
     // Dit seulement s'il me reste à découvrir qui m'a gâté, jamais qui.
     const santaWaiting = !!me && isUnveiled(event) && (await prisma.assignment.count({ where: { receiverId: me.id, unveiledAt: null } })) > 0;
@@ -49,8 +50,8 @@ export default api({
         status: p.status,
         avatar: p.user?.avatar ?? p.user?.image ?? null,
         isMe: p.userId === user.id,
-        hasAccount: !!p.userId,
-        ...(isOrganizer ? { email: p.email, household: p.household, claimToken: p.userId ? null : p.claimToken } : {}),
+        hasAccount: !!p.user && !p.user.guest,
+        ...(isOrganizer ? { email: p.email, household: p.household, claimToken: p.claimToken } : {}),
       })),
       exclusions: exclusions.map((x) => [x.aId, x.bId]),
     };
@@ -69,7 +70,7 @@ export default api({
         subject: `🎅 Qui t'a gâté dans « ${event.name} » ?`,
         title: "Le secret est levé",
         body: `Tu peux enfin savoir qui était ton Secret Santa dans <b>${escapeHtml(event.name)}</b>. Fais ton pari avant d'ouvrir.`,
-        cta: { label: "Découvrir mon Secret Santa", path: p.userId ? `/evenements/${event.id}/jour-j` : personalPath(p.inviteCode, p.claimToken) },
+        cta: { label: "Découvrir mon Secret Santa", path: memberPath(event.id, p.inviteCode, p.claimToken, "/jour-j") },
       }), user.id);
       return { ok: true };
     }
@@ -102,7 +103,7 @@ export default api({
         subject: `📅 Du changement pour « ${event.name} »`,
         title: "Le rendez-vous a changé",
         body: `L'échange de <b>${escapeHtml(event.name)}</b> a lieu le <b>${day}</b>${place ? `, <b>${escapeHtml(place)}</b>` : ""}. Ton tirage, lui, ne change pas.`,
-        cta: { label: "Voir le groupe", path: p.userId ? `/evenements/${event.id}` : personalPath(p.inviteCode, p.claimToken) },
+        cta: { label: "Voir le groupe", path: memberPath(event.id, p.inviteCode, p.claimToken) },
       }), user.id);
     }
     return { ok: true };
@@ -112,6 +113,7 @@ export default api({
     const user = await requireUser(req, res);
     const { event, isOrganizer } = await loadEventFor(String(req.query.id), user.id);
     if (!isOrganizer) throw new HttpError(403, "Réservé à l'organisateur.");
+    await deleteGuestsOf({ id: event.id });
     await prisma.event.delete({ where: { id: event.id } });
     return { ok: true };
   },
