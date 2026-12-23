@@ -165,7 +165,7 @@ const TONES = ["rgb(var(--s-red))", "rgb(var(--s-green))", "rgb(var(--s-dark))",
 export function Avatar({ name, src, size = 44, className }: { name: string; src?: string | null; size?: number; className?: string }) {
   const tone = TONES[Array.from(name).reduce((a, c) => a + c.charCodeAt(0), 0) % TONES.length];
   const box = cn("inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full", className);
-  if (src && (/^https?:\/\//.test(src) || /^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(src)))
+  if (src && (/^https?:\/\//.test(src) || /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(src)))
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={src} alt="" referrerPolicy="no-referrer" width={size} height={size} className={cn(box, "object-cover")} style={{ width: size, height: size }} />;
   return (

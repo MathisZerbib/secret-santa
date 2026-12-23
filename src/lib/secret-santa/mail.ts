@@ -1,4 +1,4 @@
-import nodemailer, { type Transporter } from "nodemailer";
+import nodemailer, { type SendMailOptions, type Transporter } from "nodemailer";
 import { moodOf, OCCASION, type Occasion } from "./occasions";
 
 /**
@@ -8,16 +8,54 @@ import { moodOf, OCCASION, type Occasion } from "./occasions";
  */
 const gmailUser = process.env.GMAIL_USER;
 const fromAddress = process.env.MAIL_FROM || gmailUser;
+/** Gmail refuse les connexions simultanées au-delà d'une dizaine : tout un groupe passe par celles-ci, réutilisées. */
+const POOL = { pool: true, maxConnections: 4, connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 20_000 } as const;
+const RETRY_AFTER_MS = [1_500, 5_000];
+/** Avec une adresse, nodemailer ne lit que les réglages écrits dedans. */
+const pooledUrl = (smtp: string) => {
+  const u = new URL(smtp);
+  for (const [k, v] of Object.entries(POOL)) u.searchParams.set(k, String(v));
+  return u.toString();
+};
 let transporter: Transporter | null = null;
+let sending = 0;
 function getTransport(): Transporter | null {
   if (transporter) return transporter;
-  if (process.env.SMTP_URL) transporter = nodemailer.createTransport(process.env.SMTP_URL);
+  if (process.env.SMTP_URL) transporter = nodemailer.createTransport(pooledUrl(process.env.SMTP_URL));
   else if (gmailUser && process.env.GMAIL_APP_PASSWORD)
     transporter = nodemailer.createTransport({
+      ...POOL,
       service: "gmail",
       auth: { user: gmailUser, pass: process.env.GMAIL_APP_PASSWORD.replace(/\s+/g, "") },
     });
   return transporter;
+}
+
+/**
+ * Refus passager (code 4xx) ou connexion jamais établie : rien n'est parti, on peut réessayer sans doublon.
+ * Une coupure en cours d'envoi n'est pas retentée : le message est peut-être passé.
+ */
+export function canRetry(e: unknown) {
+  const { code, syscall, message, responseCode } = (e ?? {}) as { code?: string; syscall?: string; message?: string; responseCode?: number };
+  if (responseCode) return responseCode >= 400 && responseCode < 500;
+  return code === "EDNS" || syscall === "connect" || message === "Connection timeout" || message === "Greeting never received";
+}
+
+async function deliver(message: SendMailOptions) {
+  sending++;
+  try {
+    for (let n = 0; ; n++) {
+      try {
+        return await getTransport()!.sendMail(message);
+      } catch (e) {
+        if (n >= RETRY_AFTER_MS.length || !canRetry(e)) throw e;
+        await new Promise((r) => setTimeout(r, RETRY_AFTER_MS[n]));
+      }
+    }
+  } finally {
+    // Plus rien à envoyer : on ferme, car Vercel endort la fonction et une connexion oubliée serait morte au réveil.
+    if (!--sending) { transporter?.close(); transporter = null; }
+  }
 }
 
 export function appUrl(path = ""): string {
@@ -60,13 +98,12 @@ export async function sendMail(opts: {
   text?: string;
   cta?: { label: string; href: string };
 }): Promise<boolean> {
-  const transport = getTransport();
-  if (!transport || !fromAddress) {
+  if (!getTransport() || !fromAddress) {
     console.warn(`[mail] envoi non configuré (GMAIL_USER / GMAIL_APP_PASSWORD), e-mail non envoyé à ${opts.to}`);
     return false;
   }
   try {
-    await transport.sendMail({
+    await deliver({
       to: opts.to,
       from: { address: fromAddress, name: process.env.MAIL_FROM_NAME || "Secret Santa" },
       subject: opts.subject,

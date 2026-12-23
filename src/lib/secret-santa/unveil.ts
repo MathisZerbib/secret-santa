@@ -11,7 +11,7 @@ export function isUnveiled(e: Dated, now = Date.now()) {
   return e.status === "DONE" || (e.status === "DRAWN" && now >= new Date(e.exchangeDate).getTime() + AUTO_UNVEIL_MS);
 }
 
-/** L'organisateur peut lever le secret dès le matin de l'échange (la date est enregistrée à 18 h). */
+/** L'organisateur peut lever le secret le jour de l'échange, pas la veille : la date est enregistrée à 18 h, donc la journée commence 18 h plus tôt. */
 export function canUnveil(e: Dated, now = Date.now()) {
-  return e.status === "DRAWN" && now >= new Date(e.exchangeDate).getTime() - 20 * HOUR;
+  return e.status === "DRAWN" && now >= new Date(e.exchangeDate).getTime() - 18 * HOUR;
 }

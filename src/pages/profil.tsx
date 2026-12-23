@@ -51,15 +51,13 @@ export default function Profil() {
       canvas.height = 256;
       const context = canvas.getContext("2d");
       if (!context) throw new Error("Impossible de préparer cette photo.");
+      // Le JPEG n'a pas de transparence : sans fond, elle deviendrait noire.
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, 256, 256);
       context.drawImage(image, (image.naturalWidth - edge) / 2, (image.naturalHeight - edge) / 2, edge, edge, 0, 0, 256, 256);
-      const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((result) => result ? resolve(result) : reject(new Error("Impossible de compresser cette photo.")), "image/webp", 0.78));
-      if (blob.type !== "image/webp") throw new Error("Ce navigateur ne peut pas préparer la photo. Essaie un autre navigateur.");
-      const photo = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Lecture de la photo impossible."));
-        reader.onerror = () => reject(new Error("Lecture de la photo impossible."));
-        reader.readAsDataURL(blob);
-      });
+      // Safari ne sait pas écrire le WebP et rend un PNG : le JPEG prend le relais.
+      const webp = canvas.toDataURL("image/webp", 0.78);
+      const photo = webp.startsWith("data:image/webp") ? webp : canvas.toDataURL("image/jpeg", 0.8);
       if (photo.length > 80_000) throw new Error("Cette photo reste trop volumineuse. Essaie une image plus simple.");
       setF((current) => ({ ...current, avatar: photo }));
     } catch (error) {

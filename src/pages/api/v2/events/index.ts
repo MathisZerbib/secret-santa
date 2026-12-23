@@ -147,10 +147,14 @@ export default api({
       return { event, ids, organizerPid };
     });
 
+    // Les invitations qui ne sont pas parties, pour que l'organisateur envoie le lien lui-même.
+    let missed: string[] = [];
     if (b.sendInvitations !== false) {
-      await Promise.all(ids.filter((x): x is string => !!x).map((pid) => sendInvitation(event.id, pid)));
+      const invited = people.flatMap((p, n) => (p?.email && ids[n] ? [{ id: ids[n], name: p.displayName }] : []));
+      const sent = await Promise.all(invited.map((p) => sendInvitation(event.id, p.id)));
+      missed = invited.filter((_, n) => !sent[n]).map((p) => p.name);
     }
     void organizerPid;
-    return { id: event.id, inviteCode: event.inviteCode };
+    return { id: event.id, inviteCode: event.inviteCode, missed };
   },
 });

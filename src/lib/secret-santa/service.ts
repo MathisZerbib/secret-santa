@@ -125,7 +125,7 @@ export async function runDraw(eventId: string, opts: { relax?: boolean } = {}) {
   });
 
   // On n'indique JAMAIS le nom tiré, ni dans l'e-mail ni dans la notification.
-  await notifyGroup(eventId, (p) => ({
+  const { missed } = await notifyGroup(eventId, (p) => ({
     path: memberPath(event.id, p.inviteCode, p.claimToken, "/tirage"),
     push: { title: "Le tirage est fait", body: `Ton paquet t'attend dans « ${event.name} ». Ouvre-le pour savoir à qui tu offres.` },
     mail: {
@@ -138,7 +138,7 @@ export async function runDraw(eventId: string, opts: { relax?: boolean } = {}) {
     // L'organisateur est devant l'écran du tirage.
     skipPush: p.userId === event.organizerId,
   }));
-  return { count: result.size, relaxed };
+  return { count: result.size, relaxed, missed };
 }
 
 /** Pour l'écran de l'organisateur : le tirage passera-t-il, et sinon pourquoi ? */

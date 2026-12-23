@@ -61,5 +61,5 @@ export async function notifyGroup(eventId: string, notice: (p: { userId: string 
   });
   const targets = people.filter((p) => reachable(p) && (!p.userId || p.userId !== except));
   const sent = await Promise.all(targets.map((p) => notify(p, notice({ userId: p.userId, claimToken: p.claimToken, inviteCode: p.event.inviteCode }))));
-  return { total: targets.length, sent: sent.filter(Boolean).length };
+  return { total: targets.length, sent: sent.filter(Boolean).length, missed: targets.filter((_, n) => !sent[n]).map((p) => p.displayName) };
 }
