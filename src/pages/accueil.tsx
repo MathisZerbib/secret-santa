@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
+import { BirthdayPrompt, BirthdayTag, sortBirthdays, type BirthdayItem } from "@/components/pwa/Birthdays";
 import EventGift, { EventSummary, isPast } from "@/components/pwa/EventGift";
 import { Gift3D } from "@/components/pwa/Gift3D";
 import { LoadError, Spinner, btnClass, useApi } from "@/components/pwa/ui";
@@ -28,8 +29,10 @@ export default function Accueil() {
   const events = useApi<EventSummary[]>("/api/v2/events");
   const wishes = useApi<WishItem[]>("/api/v2/wishlist");
 
+  const birthdays = useApi<BirthdayItem[]>("/api/v2/anniversaires");
+
   // Tout arrive ensemble : pas de bloc qui surgit après coup.
-  if (events.loading || me.loading || wishes.loading) return <AppShell><Spinner /></AppShell>;
+  if (events.loading || me.loading || wishes.loading || birthdays.loading) return <AppShell><Spinner /></AppShell>;
   if (events.failed) return <AppShell><LoadError onRetry={events.reload} /></AppShell>;
 
   const active = (events.data ?? []).filter((e) => !isPast(e));
@@ -41,6 +44,20 @@ export default function Accueil() {
   const paper = main ? paperFor(main) : papersOf(mood)[0];
   const action = main ? nextAction(main) : { label: mood === "noel" ? "Créer mon Secret Santa" : "Créer mon groupe", href: "/evenements/nouveau" };
   const days = main ? daysUntil(main.exchangeDate) : 0;
+
+  // Sans compte, pas de carnet : la réponse est refusée et le bloc n'apparaît pas.
+  const upcoming = sortBirthdays(birthdays.data ?? []);
+  const birthdaySection = birthdays.failed ? null : !upcoming.length ? <BirthdayPrompt /> : (
+    <section className="mt-12">
+      <div className="mb-4 flex items-end justify-between gap-4">
+        <h2 className="font-display text-[32px] leading-none">Anniversaires</h2>
+        <Link href="/anniversaires" className="inline-flex min-h-11 items-center font-bold text-santa-red underline-offset-4 hover:underline">Tout voir</Link>
+      </div>
+      <div className="settle grid gap-4 md:grid-cols-2 lg:grid-cols-3">{upcoming.slice(0, 3).map((b) => <BirthdayTag key={b.id} b={b} />)}</div>
+    </section>
+  );
+  // Proche, il passe devant mes propres envies.
+  const birthdaySoon = upcoming[0]?.left <= 30;
 
   const hero = (
     <section className="overflow-hidden" style={{ background: paper.ground, color: paper.ink }}>
@@ -75,6 +92,7 @@ export default function Accueil() {
         </section>
       )}
       {main && <div className="mt-10 empty:hidden"><ReminderCard /></div>}
+      {birthdaySoon && birthdaySection}
       {!wishes.loading && !wishes.failed && (
         <section className="mt-12">
           <div className="mb-4 flex items-end justify-between gap-4">
@@ -91,6 +109,7 @@ export default function Accueil() {
           )}
         </section>
       )}
+      {!birthdaySoon && birthdaySection}
     </AppShell>
   );
 }

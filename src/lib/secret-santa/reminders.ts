@@ -10,7 +10,7 @@ const EXCHANGE_NOTICE = 2;
 /** Une adresse sert avant de poster : on la demande plus tôt que le reste. */
 const ADDRESS_WINDOW = 21;
 
-const parisDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TIME_ZONE });
+export const parisDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TIME_ZONE });
 
 /** Jours de calendrier entre deux dates, à l'heure de Paris. */
 export function daysBetween(from: Date, to: Date) {

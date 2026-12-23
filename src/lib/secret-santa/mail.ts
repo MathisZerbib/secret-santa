@@ -76,7 +76,7 @@ export function escapeHtml(s: string): string {
 /** Rouge à Noël, cobalt le reste de l'année. */
 const TONE = { noel: { page: "#fff7f2", text: "#2b1d1d", button: "#c8102e" }, fete: { page: "#fff5e9", text: "#171545", button: "#2a3bd0" } };
 
-function layout(occasion: Occasion, title: string, body: string, cta?: { label: string; href: string }) {
+function layout(occasion: Occasion, title: string, body: string, cta?: { label: string; href: string }, why = "Tu reçois cet e-mail car quelqu'un t'a invité à un échange de cadeaux.") {
   const tone = TONE[moodOf(occasion)];
   return `<!doctype html><html><body style="margin:0;background:${tone.page};font-family:Arial,sans-serif;color:${tone.text}">
   <div style="max-width:520px;margin:0 auto;padding:32px 24px">
@@ -84,7 +84,7 @@ function layout(occasion: Occasion, title: string, body: string, cta?: { label: 
     <h1 style="font-size:22px;margin:12px 0">${escapeHtml(title)}</h1>
     <div style="font-size:15px;line-height:1.6">${body}</div>
     ${cta ? `<p style="margin:28px 0"><a href="${escapeHtml(cta.href)}" style="background:${tone.button};color:#fff;padding:14px 22px;border-radius:999px;text-decoration:none;font-weight:bold">${escapeHtml(cta.label)}</a></p>` : ""}
-    <p style="font-size:12px;color:#8a7b7b;margin-top:32px">Secret Santa · Tu reçois cet e-mail car quelqu'un t'a invité à un échange de cadeaux.</p>
+    <p style="font-size:12px;color:#8a7b7b;margin-top:32px">Secret Santa · ${escapeHtml(why)}</p>
   </div></body></html>`;
 }
 
@@ -97,6 +97,8 @@ export async function sendMail(opts: {
   body: string;
   text?: string;
   cta?: { label: string; href: string };
+  /** Pourquoi cette personne reçoit l'e-mail, en bas du message. */
+  why?: string;
 }): Promise<boolean> {
   if (!getTransport() || !fromAddress) {
     console.warn(`[mail] envoi non configuré (GMAIL_USER / GMAIL_APP_PASSWORD), e-mail non envoyé à ${opts.to}`);
@@ -107,7 +109,7 @@ export async function sendMail(opts: {
       to: opts.to,
       from: { address: fromAddress, name: process.env.MAIL_FROM_NAME || "Secret Santa" },
       subject: opts.subject,
-      html: layout(opts.occasion, opts.title, opts.body, opts.cta),
+      html: layout(opts.occasion, opts.title, opts.body, opts.cta, opts.why),
       text: opts.text ?? `${opts.title}\n\n${opts.body.replace(/<[^>]+>/g, "")}${opts.cta ? `\n\n${opts.cta.label} : ${opts.cta.href}` : ""}`,
     });
     return true;

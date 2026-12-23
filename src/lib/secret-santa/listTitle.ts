@@ -3,8 +3,11 @@ export function listName(u: { nickname: string | null; name: string | null }): s
   return u.nickname?.trim() || u.name?.trim().split(/\s+/)[0] || null;
 }
 
+/** « de Mathis », « d'Anna ». */
+export const ofName = (name: string) => `${/^[aeiouy]/i.test(name.normalize("NFD")) ? "d'" : "de "}${name}`;
+
 /** « Les envies de Mathis », « Les envies d'Anna ». */
 export function listTitle(name: string | null): string {
   if (!name) return "Une liste d'envies";
-  return `Les envies ${/^[aeiouy]/i.test(name.normalize("NFD")) ? "d'" : "de "}${name}`;
+  return `Les envies ${ofName(name)}`;
 }

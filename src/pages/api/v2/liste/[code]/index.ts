@@ -1,5 +1,7 @@
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
+import { parseDay } from "@/lib/secret-santa/birthdays";
+import { listName } from "@/lib/secret-santa/listTitle";
 import { HttpError, api, prisma } from "@/lib/secret-santa/server";
 import { deviceKey } from "@/lib/secret-santa/sharedList";
 
@@ -8,6 +10,12 @@ export type Taken = Record<string, "me" | "other">;
 
 /** Réservations d'une liste partagée, sans compte. look | take | leave */
 export default api({
+  // De quoi noter l'anniversaire de cette personne : rien que la page ne montre déjà.
+  GET: async (req) => {
+    const owner = await prisma.user.findUnique({ where: { listCode: String(req.query.code) }, select: { name: true, nickname: true, listBirthday: true } });
+    if (!owner) throw new HttpError(404, "Cette liste n'est plus partagée.");
+    return { name: listName(owner), birthday: parseDay(owner.listBirthday) };
+  },
   POST: async (req, res) => {
     const code = String(req.query.code);
     const b = req.body ?? {};
