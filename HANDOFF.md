@@ -78,6 +78,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
   - la page ne contient que le prénom (surnom, sinon premier mot du nom), les envies et un papier ; jamais l'e-mail ni une réservation ;
   - un proche réserve sans compte : son appareil garde un code, la base son empreinte (`WishlistItem.takenKey`). Les réservations ne s'affichent qu'à la demande, car le propriétaire ouvre souvent son lien sans être connecté ; connecté, l'API les lui refuse ;
   - la réservation du Secret Santa (`reservedById`) n'est jamais révélée ici. Si un proche prend la même envie, c'est le Secret Santa qui est prévenu sur sa page (`alsoTaken`) ;
+  - cadeau à plusieurs (`giftGroup.ts` testé, `GiftGroup.tsx`, table `GiftShare`) : chacun écrit son prénom et sa part, l'app n'encaisse rien. `takenKey` désigne alors la personne qui achète ; si elle part, l'achat passe à la plus ancienne. Mêmes règles de secret que `takenKey` pour `groupGoal` et `GiftShare`, et `key` ne sort jamais de l'API. `?groupe=<envie>` est le lien d'invitation : la page ne confirme rien avant qu'on touche « Voir qui participe ». À l'écran, on dit « cadeau commun », jamais « groupe », qui désigne déjà un groupe de Secret Santa. Supprimer l'envie supprime le groupe, sans prévenir personne (les proches n'ont pas de compte) ;
   - les liens « Chercher sur » passent par `shopLinks()`, donc affiliés dès que les codes existent. `offers` et `url`, qui peuvent venir de Keenable, ne le sont pas.
 - Envies en langage naturel : `wishes.ts` (tri local, testé) et, en option, `wishAI.ts` (WebLLM sur l'appareil si WebGPU ; non testé sur un vrai GPU).
 
@@ -152,7 +153,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - Un invité sans compte n'a pas de carnet : il serait effacé avec son groupe.
 
 ## Partager son déballage en vidéo (23/12)
-- Bouton « Créer une vidéo » une fois le paquet ouvert (tirage et jour J) : `ShareStory.tsx`. La vidéo (story verticale, 1080 × 1920, 8,4 s, MP4 H.264, sans son) est fabriquée sur l'appareil par `story.ts` : dessin image par image dans un canvas, puis WebCodecs et `mediabunny` (gratuit, chargé seulement à ce moment). Rien ne passe par le serveur.
+- Bouton « Créer une vidéo » une fois le paquet ouvert (tirage et jour J) : `ShareStory.tsx`. La vidéo (story verticale, 1080 × 1920, 8,4 s, MP4 H.264, bruitages de `sounds.ts` en AAC, avec `@mediabunny/aac-encoder` chargé seulement si l'appareil ne sait pas l'encoder) est fabriquée sur l'appareil par `story.ts` : dessin image par image dans un canvas, puis WebCodecs et `mediabunny` (gratuit, chargé seulement à ce moment). Rien ne passe par le serveur.
 - Règle à garder : `story.ts` ne reçoit jamais le prénom tiré, ni le nom du groupe. À la place du prénom, la vidéo écrit « Chut ! ».
 - `story.ts` rejoue la scène de `useUnwrap.ts` à partir du temps, sans la partager : si l'ouverture change beaucoup d'allure, la vidéo est à revoir aussi. Textes entre 90 et 530 sur 640 de haut, le reste est couvert par les applis de story.
 - On partage le fichier seul, sans texte ni lien joint, pour rester compatible avec les stories ; l'adresse est écrite dans la vidéo et le bouton « Lien de l'app » la copie, pour l'autocollant de lien des stories. Textes relus pour quelqu'un qui ne connaît pas l'app : à garder clairs sans contexte.
@@ -164,7 +165,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 
 ## Règles de confidentialité à respecter partout
 - Un participant ne voit que **sa** propre attribution (`Assignment.giverId = moi`). L'organisateur **ne voit pas** les tirages.
-- Le propriétaire d'une wishlist ne doit jamais voir `reservedById` ni `takenKey`.
+- Le propriétaire d'une wishlist ne doit jamais voir `reservedById`, `takenKey`, `groupGoal` ni `GiftShare`.
 - Les e-mails ne contiennent jamais le nom tiré.
 - Participants ajoutés à la main : leur lien personnel `/rejoindre/<inviteCode>?p=<claimToken>` ouvre leur place, sans compte ou avec. Sans ce lien (ou un e-mail identique vérifié), on ne peut pas « réclamer » un nom. Qui a le lien peut ouvrir le paquet : l'organisateur l'a forcément, l'écran le lui rappelle.
 

@@ -28,7 +28,8 @@ export default api({
     const user = await requireUser(req, res);
     await prisma.$transaction([
       prisma.user.update({ where: { id: user.id }, data: { listCode: null, listBirthday: null } }),
-      prisma.wishlistItem.updateMany({ where: { userId: user.id }, data: { takenKey: null } }),
+      prisma.wishlistItem.updateMany({ where: { userId: user.id }, data: { takenKey: null, groupGoal: null } }),
+      prisma.giftShare.deleteMany({ where: { item: { userId: user.id } } }),
     ]);
     return { ok: true };
   },
