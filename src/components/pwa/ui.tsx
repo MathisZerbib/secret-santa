@@ -116,7 +116,7 @@ export function TextArea({ className, ...p }: Omit<React.TextareaHTMLAttributes<
 
 export function Select({ className, children, ...p }: Omit<React.SelectHTMLAttributes<HTMLSelectElement>, "size"> & { size?: string }) {
   return (
-    <NativeSelect {...p} classNames={{ root: cn("w-full", className), input: cn(inputCls, "appearance-none") }}>
+    <NativeSelect {...p} classNames={{ root: cn("w-full", className), input: cn(inputCls, "appearance-none !h-[54px] !min-h-[54px] !py-0 pr-9 leading-[54px]") }}>
       {children}
     </NativeSelect>
   );

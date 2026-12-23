@@ -7,6 +7,7 @@ import { CATEGORY_ART } from "@/components/pwa/Illustrations";
 import { Velvet } from "@/components/pwa/Velvet";
 import { WishlistItemCard, WishlistItemDetails } from "@/components/pwa/WishlistItemDetails";
 import { CATEGORIES } from "@/lib/secret-santa/format";
+import QuickWishes from "@/components/pwa/QuickWishes";
 
 const Folder = dynamic(() => import("@/components/bits/Folder"), { ssr: false });
 
@@ -68,8 +69,9 @@ function Wishlist() {
       ) : loading ? (
         <Spinner />
       ) : !data?.length ? (
-        <div className="mx-auto max-w-lg">
-          <Empty art="botte" title="Ta liste est vide" text="Ajoute quelques idées pour aider ton Secret Santa." action={<Btn onClick={() => open()}><Plus className="h-5 w-5" />Ajouter une idée</Btn>} />
+        <div className="mx-auto max-w-lg space-y-4">
+          <QuickWishes onAdded={reload} />
+          <Empty art="botte" title="Ta liste est vide" text="Écris tes envies ci-dessus, ou ajoute-les une par une." action={<Btn variant="secondary" onClick={() => open()}><Plus className="h-5 w-5" />Ajouter une idée</Btn>} />
         </div>
       ) : (
         <div className="space-y-3">
@@ -99,6 +101,7 @@ function Wishlist() {
             <Velvet name="houx" width={82} shadow={false} className="pointer-events-none absolute right-0 top-3 z-10 rotate-12" />
             <div aria-hidden className="absolute -bottom-20 right-10 h-48 w-48 rounded-full bg-santa-pink/20 blur-3xl" />
           </div>
+          <QuickWishes onAdded={reload} />
           <div className="grid gap-3 lg:grid-cols-2">
           {data.map((w) => (
             <div key={w.id} className="space-y-1">

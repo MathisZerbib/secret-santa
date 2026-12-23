@@ -61,6 +61,12 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - Tirage impossible : `diagnose()` dans `draw.ts` explique pourquoi (ex. foyer > moitié du groupe) ; `GET /api/v2/events/[id]/draw` renvoie le diagnostic ; `POST` accepte `{ relax: true }` pour ignorer les foyers puis les exclusions si besoin. `draw.ts` utilise Web Crypto (fonctionne côté navigateur et serveur).
 - En-tête collant de l'app : fond crème flouté + ombre au scroll (ne passe plus sur le texte).
 
+## Wishlist en langage naturel (23/12)
+- Carte « Écris tes envies comme tu les dirais » sur `/wishlist` (`src/components/pwa/QuickWishes.tsx`) : la phrase devient des idées relues et modifiables (titre, catégorie, précision) avant ajout.
+- Découpage gratuit et local : `src/lib/secret-santa/wishParser.ts` (virgules, « et », puces, prix, « de la marque X », catégorie par mots-clés), testé.
+- Option « Affiner avec l'IA » si WebGPU est présent : `wishAI.ts` charge WebLLM (`@mlc-ai/web-llm`, modèle `Qwen2.5-0.5B-Instruct-q4f16_1-MLC`) à la demande, sortie JSON contrainte par schéma ; en cas d'échec on garde le découpage. Non testé sur GPU réel (pas de GPU en CI).
+- Correctif : le `Select` (Mantine NativeSelect) masquait sa valeur à cause du padding ; hauteur fixée.
+
 ## Points d'attention connus
 - Supprimer un compte supprime aussi les événements qu'il organise (cascade) ; à revoir si on veut transférer l'organisation.
 - Après le tirage, un participant ne peut plus être retiré (procédure de remplacement à concevoir).
