@@ -59,6 +59,7 @@ model User {
   organizedEvents Event[]        @relation("EventOrganizer")
   participations  Participant[]
   wishlistItems   WishlistItem[]
+  productSearches ProductSearch[]
 }
 
 model VerificationToken {
@@ -202,6 +203,8 @@ model WishlistItem {
   category     GiftCategory @default(OTHER)
   priceMin     Int?
   priceMax     Int?
+  // Boutiques trouvées par la recherche : [{ shop, url, price }].
+  offers       Json?
   // Réservation discrète par le Secret Santa, invisible pour le propriétaire.
   reservedById String?
   reservedBy   Participant? @relation("Reservation", fields: [reservedById], references: [id], onDelete: SetNull)
@@ -209,4 +212,17 @@ model WishlistItem {
   updatedAt    DateTime     @updatedAt
 
   @@index([userId])
+}
+
+// Fiches produit déjà cherchées : évite de repayer la même recherche et limite le nombre par jour.
+model ProductSearch {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  query     String   @db.VarChar(300)
+  result    Json
+  createdAt DateTime @default(now())
+
+  @@index([query, createdAt])
+  @@index([userId, createdAt])
 }

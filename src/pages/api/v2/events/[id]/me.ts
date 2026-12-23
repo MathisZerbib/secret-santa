@@ -40,6 +40,7 @@ export default api({
           category: i.category,
           priceMin: i.priceMin,
           priceMax: i.priceMax,
+          offers: i.offers,
           reservedByMe: i.reservedById === me.id,
           reservedByOther: !!i.reservedById && i.reservedById !== me.id,
         })),

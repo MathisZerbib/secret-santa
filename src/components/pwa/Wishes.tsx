@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Search } from "lucide-react";
 import { CATEGORIES, formatPrice } from "@/lib/secret-santa/format";
 import { canUseOnDeviceAI, refineWithAI } from "@/lib/secret-santa/wishAI";
+import { euros, type Offer } from "@/lib/secret-santa/products";
 import { closedWishes, parseWishes, type ParsedWish } from "@/lib/secret-santa/wishes";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { ProductSheet } from "./ProductSheet";
+import { TONE } from "./tones";
 import { Btn, TextArea, apiCall } from "./ui";
 
 export interface WishItem {
@@ -16,13 +19,10 @@ export interface WishItem {
   category: string;
   priceMin: number | null;
   priceMax: number | null;
+  offers?: Offer[] | null;
   reservedByMe?: boolean;
   reservedByOther?: boolean;
 }
-
-const TONE: Record<string, string> = {
-  FASHION: "#ffc4cf", BEAUTY: "#ffd9df", HOME: "#ffdf8e", CULTURE: "#bfe3cf", FOOD: "#ffd0a8", TECH: "#d9d3ea", EXPERIENCE: "#ffb3a7", OTHER: "#ffe9ec",
-};
 
 /** Une envie, présentée comme une étiquette cadeau. `footer` accueille les actions propres à l'écran. */
 export function WishTag({ item, footer }: { item: WishItem; footer?: React.ReactNode }) {
@@ -33,7 +33,7 @@ export function WishTag({ item, footer }: { item: WishItem; footer?: React.React
       <div className="flex gap-4 p-4">
         {item.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-20 w-20 shrink-0 rounded-[18px] bg-santa-blush object-cover" />
+          <img src={item.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className={cn("h-20 w-20 shrink-0 rounded-[18px]", item.offers?.length ? "bg-white object-contain" : "bg-santa-blush object-cover")} />
         ) : (
           <span aria-hidden className="flex h-20 w-20 shrink-0 items-center justify-center rounded-[18px] text-[36px]" style={{ background: TONE[item.category] ?? TONE.OTHER }}>{cat.emoji}</span>
         )}
@@ -43,9 +43,22 @@ export function WishTag({ item, footer }: { item: WishItem; footer?: React.React
         </div>
       </div>
       {item.description && <p className="-mt-1 whitespace-pre-wrap break-words px-4 pb-4 text-[15px] leading-relaxed text-santa-ink/80">{item.description}</p>}
-      {(item.url || footer) && (
+      {!!item.offers?.length && (
+        <ul aria-label="Où l'acheter" className="flex flex-wrap gap-2 px-4 pb-4">
+          {item.offers.map((o) => (
+            <li key={o.url} className="min-w-0 max-w-full">
+              <a href={o.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full bg-santa-blush px-4 text-[14px] font-bold hover:bg-santa-pink">
+                <span className="truncate">{o.shop}</span>
+                {o.price !== null && <span className="shrink-0 font-normal">{euros(o.price)}</span>}
+                <ExternalLink aria-hidden className="h-3.5 w-3.5 shrink-0" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+      {((item.url && !item.offers?.length) || footer) && (
         <div className="mt-auto flex flex-wrap items-center gap-2 border-t-2 border-dashed border-santa-ink/12 px-4 py-3">
-          {item.url && <a href={item.url} target="_blank" rel="noopener noreferrer nofollow" className="mr-auto inline-flex min-h-11 items-center gap-2 font-bold text-santa-red underline-offset-4 hover:underline"><ExternalLink className="h-4 w-4" />Voir l&apos;objet</a>}
+          {item.url && !item.offers?.length && <a href={item.url} target="_blank" rel="noopener noreferrer nofollow" className="mr-auto inline-flex min-h-11 items-center gap-2 font-bold text-santa-red underline-offset-4 hover:underline"><ExternalLink className="h-4 w-4" />Voir l&apos;objet</a>}
           {footer}
         </div>
       )}
@@ -57,6 +70,7 @@ export function WishTag({ item, footer }: { item: WishItem; footer?: React.React
 export function QuickWishes({ onSaved, autoFocus }: { onSaved: () => void; autoFocus?: boolean }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [hunt, setHunt] = useState<ParsedWish[] | null>(null);
   const [refined, setRefined] = useState<ParsedWish[] | null>(null);
   const [aiStep, setAiStep] = useState<string | null>(null);
   const wishes = refined ?? parseWishes(text);
@@ -88,9 +102,13 @@ export function QuickWishes({ onSaved, autoFocus }: { onSaved: () => void; autoF
     <div>
       <TextArea autoFocus={autoFocus} aria-label="Tes envies, en vrac" value={text} disabled={!!aiStep} onChange={(e) => write(e.target.value)} placeholder="Un arbre à chat, une tomme de fromage, un polar à 10 €…" />
       <ParsedWishes wishes={refined ?? settled} className="mt-3" />
-      <Btn className="mt-4 w-full sm:w-auto" loading={busy} disabled={!wishes.length} onClick={save}>
-        {wishes.length > 1 ? `Ajouter ces ${wishes.length} envies` : "Ajouter à ma liste"}
-      </Btn>
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <Btn disabled={!wishes.length || busy || !!aiStep} onClick={() => setHunt(wishes)}>
+          <Search className="h-5 w-5" aria-hidden />{wishes.length > 1 ? `Trouver ces ${wishes.length} cadeaux` : "Trouver ce cadeau"}
+        </Btn>
+        <Btn variant="ghost" loading={busy} disabled={!wishes.length || !!aiStep} onClick={save}>Ajouter sans chercher</Btn>
+      </div>
+      {hunt && <ProductSheet wishes={hunt} onAdded={onSaved} onClose={(left) => { setHunt(null); write(left.map((w) => w.title).join(", ")); }} />}
       {wishes.length > 0 && !refined && canUseOnDeviceAI() && (
         <div className="mt-3">
           <Btn size="sm" variant="ghost" loading={!!aiStep} onClick={refine}>{aiStep ?? "Trier avec l'IA de mon appareil"}</Btn>

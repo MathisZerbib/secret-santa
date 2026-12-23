@@ -45,6 +45,10 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - UI dans `ui.tsx`, sans Mantine : `Btn`, `Field`, `Input`, `Select`, `Toggle`, `Sheet` (dialog natif), `Confirm`, `useApi` (garde l'écran pendant un rechargement, signale les erreurs).
 - Animations : une seule scène forte par écran ; `prefers-reduced-motion` respecté.
 - React Bits : `ClickSpark` reste utilisé (ouverture des paquets) ; les autres composants ont laissé la place au paquet 3D.
+- Fiches produit (`/wishlist` et accueil) : « Trouver ce cadeau » ouvre `ProductSheet.tsx` (photo, résumé, prix, boutiques), à valider avant l'ajout. Une demande vague propose plusieurs modèles.
+  - `productSearch.ts` : recherche web puis lecture des pages par IA avec **Keenable**, sans compte ni carte (Mathis a refusé Exa et Vercel AI Gateway). Limite par adresse IP ; si elle gêne, ajouter une clé gratuite dans `KEENABLE_API_KEY` suffit.
+  - `products.ts` (testé) : un prix n'est affiché que s'il est écrit sur la page de la boutique ; boutiques françaises d'abord ; codes d'affiliation des autres retirés.
+  - `ProductSearch` : résultats gardés 2 jours, 40 recherches par jour et par personne. `WishlistItem.offers` : boutiques montrées aussi au Secret Santa.
 - Envies en langage naturel : `wishes.ts` (tri local, testé) et, en option, `wishAI.ts` (WebLLM sur l'appareil si WebGPU ; non testé sur un vrai GPU).
 
 ## Reste à faire (ordre conseillé pour Noël)
@@ -79,7 +83,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - `prisma migrate deploy` tourne au build : les previews migrent aussi cette base (une seule base pour tout).
 
 ## Variables d'environnement
-`DATABASE_URL` et `DATABASE_URL_UNPOOLED` (Neon), `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID/SECRET`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` (mot de passe d'application Google, production uniquement pour l'instant), `NEXT_PUBLIC_APP_URL`. Optionnel : `MAIL_FROM_NAME`, `SMTP_URL`. Optionnel : `APPLE_ID`, `APPLE_SECRET` (connexion Apple activée seulement si présents).
+`DATABASE_URL` et `DATABASE_URL_UNPOOLED` (Neon), `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID/SECRET`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` (mot de passe d'application Google, production uniquement pour l'instant), `NEXT_PUBLIC_APP_URL`. Optionnel : `KEENABLE_API_KEY`, `MAIL_FROM_NAME`, `SMTP_URL`. Optionnel : `APPLE_ID`, `APPLE_SECRET` (connexion Apple activée seulement si présents).
 
 ## Avancement
 - 2026-12-12 : étapes 1 et 2 (MVP) codées, base Supabase migrée, build Vercel vert. Landing `/` + page `/connexion` refaites, ancienne app supprimée, e-mails passés sur SMTP Gmail. PR #1 fusionnée sur main et déployée en prod. Ensuite : composants React Bits (landing, tirage, révélation, wishlist). Suivant : test sur téléphone (point 1).
