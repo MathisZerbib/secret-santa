@@ -3,6 +3,7 @@ import { ChevronDown, EyeOff } from "lucide-react";
 import { CREAM, isLight, type GiftPaper } from "@/lib/secret-santa/papers";
 import { graphemes, isCalm, leapLetters } from "@/lib/secret-santa/stage";
 import { BackLink } from "./AppShell";
+import { SoundToggle } from "./SoundToggle";
 import { ShareStory, useStorySupport, type StoryText } from "./ShareStory";
 import { Avatar, Btn } from "./ui";
 import { useUnwrap } from "./useUnwrap";
@@ -25,7 +26,7 @@ interface Props {
   story?: StoryText;
 }
 
-const STORY: StoryText = { title: ["J'ai pioché", "un prénom."], lead: "J'offre à" };
+const STORY: StoryText = { title: ["J'ai pioché", "un prénom."], lead: "J'offre un cadeau à" };
 
 const WORDS = {
   title: "C'est pour toi.",
@@ -79,6 +80,7 @@ export function Unwrap({ paper, name, avatar, back, again, note, onReveal, onOpe
     const letters = Array.from(h.querySelectorAll<HTMLElement>("[data-letter]"));
     const calm = isCalm();
     const end = calm || !scene.current ? 0 : leapLetters(letters, scene.current.mouth(), 230);
+    scene.current?.sing(end);
     const t = window.setTimeout(() => {
       setLanded(true);
       const [r, root] = [h.getBoundingClientRect(), stage.current?.getBoundingClientRect()];
@@ -139,7 +141,10 @@ export function Unwrap({ paper, name, avatar, back, again, note, onReveal, onOpe
       </div>
       <div className="absolute inset-x-0 top-0 z-50 mx-auto flex max-w-6xl items-center justify-between px-5 pt-[calc(1rem+env(safe-area-inset-top))]">
         <BackLink href={back} />
-        {open && <Btn size="sm" variant="ink" className={light ? "" : "!bg-santa-cream !text-santa-ink"} style={later(300)} onClick={close}><EyeOff className="h-4 w-4" />Refermer</Btn>}
+        <div className="flex items-center gap-2">
+          {open && <Btn size="sm" variant="ink" className={light ? "" : "!bg-santa-cream !text-santa-ink"} style={later(300)} onClick={close}><EyeOff className="h-4 w-4" />Refermer</Btn>}
+          <SoundToggle />
+        </div>
       </div>
     </section>
   );

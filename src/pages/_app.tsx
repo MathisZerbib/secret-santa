@@ -4,6 +4,7 @@ import Head from "next/head";
 import { useEffect } from "react";
 import { Seo } from "@/components/pwa/Seo";
 import { installPageTransitions } from "@/components/pwa/pageTransitions";
+import { installSound } from "@/lib/secret-santa/audio";
 import { Caprasimo, Figtree } from "next/font/google";
 import Provider from "@/components/provider";
 import { Toaster } from "@/components/ui/toaster";
@@ -13,6 +14,7 @@ const sans = Figtree({ subsets: ["latin", "latin-ext"], variable: "--font-sans",
 
 export default function MyApp({ Component, pageProps, router }: AppProps) {
   useEffect(installPageTransitions, []);
+  useEffect(installSound, []);
   useEffect(() => { document.documentElement.dataset.path = window.location.pathname; }, [router.asPath]);
   useEffect(() => {
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
