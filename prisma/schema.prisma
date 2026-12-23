@@ -60,6 +60,7 @@ model User {
   participations  Participant[]
   wishlistItems   WishlistItem[]
   productSearches ProductSearch[]
+  pushSubscriptions PushSubscription[]
 }
 
 model VerificationToken {
@@ -159,6 +160,7 @@ model Participant {
   exclusionsA     Exclusion[]       @relation("ExclusionA")
   exclusionsB     Exclusion[]       @relation("ExclusionB")
   reservations    WishlistItem[]    @relation("Reservation")
+  reminders       Reminder[]
   questionsAsked    Question[]      @relation("Asker")
   questionsReceived Question[]      @relation("Target")
 
@@ -275,4 +277,27 @@ model ProductSearch {
 
   @@index([query, createdAt])
   @@index([userId, createdAt])
+}
+
+// Un appareil qui accepte les notifications.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// Rappels déjà partis, pour ne jamais envoyer deux fois le même. Clés : voir reminders.ts.
+model Reminder {
+  participantId String
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  key           String      @db.VarChar(80)
+  sentAt        DateTime    @default(now())
+
+  @@id([participantId, key])
 }

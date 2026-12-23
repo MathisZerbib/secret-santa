@@ -4,6 +4,8 @@ import { signOut } from "next-auth/react";
 import { Camera, LogOut } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
 import { Avatar, Btn, Card, Confirm, Field, Input, LoadError, Spinner, Toggle, apiCall, btnClass, useApi } from "@/components/pwa/ui";
+import { PushToggle } from "@/components/pwa/Reminders";
+import { disablePush } from "@/components/pwa/usePush";
 import { toast } from "@/hooks/use-toast";
 
 interface Me { name: string | null; email: string | null; nickname: string | null; displayName: string; avatar: string | null; notifyEmail: boolean }
@@ -80,16 +82,17 @@ export default function Profil() {
             ))}
           </div>
           <Field label="Prénom affiché dans les groupes"><Input value={f.nickname ?? ""} maxLength={60} onChange={(e) => setF({ ...f, nickname: e.target.value })} placeholder={data.name ?? "Ton prénom"} /></Field>
-          <Toggle checked={!!f.notifyEmail} onChange={(v) => setF({ ...f, notifyEmail: v })} label="Me prévenir par e-mail" hint="Quand le tirage est fait ou que l'organisateur écrit au groupe." />
+          <Toggle checked={!!f.notifyEmail} onChange={(v) => setF({ ...f, notifyEmail: v })} label="Me prévenir par e-mail" hint="Quand le tirage est fait, que l'organisateur écrit au groupe, ou pour un rappel avant l'échange." />
           <Btn type="submit" block loading={savingProfile} disabled={compressingPhoto}>Enregistrer</Btn>
         </Card>
       </form>
+      <Card className="mt-4"><PushToggle /></Card>
 
       <section className="mt-10">
         <h2 className="font-display text-[28px]">Ton compte</h2>
         <p className="mt-1 break-words text-santa-ink/75">{data.email}</p>
         <div className="mt-5 flex flex-col items-start gap-2 sm:flex-row">
-          <Btn variant="secondary" onClick={() => signOut({ callbackUrl: "/" })}><LogOut className="h-4 w-4" />Se déconnecter</Btn>
+          <Btn variant="secondary" onClick={async () => { await disablePush(); await signOut({ callbackUrl: "/" }); }}><LogOut className="h-4 w-4" />Se déconnecter</Btn>
           <Btn variant="ghost" onClick={() => setConfirmDelete(true)}>Supprimer mon compte</Btn>
         </div>
         <Link href="/confidentialite" className="mt-5 inline-flex min-h-11 items-center underline underline-offset-4">Ce que l&apos;app garde sur toi</Link>
