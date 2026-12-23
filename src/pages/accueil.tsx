@@ -35,7 +35,7 @@ export default function Accueil() {
   const hero = (
     <section className="overflow-hidden" style={{ background: paper.ground, color: paper.ink }}>
       <div className="mx-auto grid max-w-6xl items-center px-5 pb-8 pt-[calc(1.5rem+env(safe-area-inset-top))] sm:px-6 md:grid-cols-[1.2fr_1fr] md:px-8 md:py-10">
-        <div className="relative z-10 order-2 md:order-1">
+        <div className="settle relative z-10 order-2 md:order-1">
           <p className="text-[17px] font-bold">{main ? main.name : `Bonjour${first ? ` ${first}` : ""}`}</p>
           <h1 className="mt-1 font-display text-[clamp(3.6rem,15vw,7.5rem)] leading-[0.88]">
             {!main ? "Qui offre à qui ?" : days > 0 ? <>Plus que<br />{dodos(main.exchangeDate)}</> : dodos(main.exchangeDate)}
@@ -61,7 +61,7 @@ export default function Accueil() {
             <h2 className="font-display text-[32px] leading-none">Tes groupes</h2>
             <Link href="/evenements/nouveau" className={btnClass({ variant: "secondary", size: "sm" })}><Plus className="h-4 w-4" />Nouveau</Link>
           </div>
-          <div className="grid gap-4 md:grid-cols-2">{[main, ...others].filter(Boolean).slice(0, 4).map((e) => <EventGift key={e!.id} e={e!} />)}</div>
+          <div className="settle grid gap-4 md:grid-cols-2">{[main, ...others].filter(Boolean).slice(0, 4).map((e) => <EventGift key={e!.id} e={e!} />)}</div>
         </section>
       )}
       {!wishes.loading && !wishes.failed && (
@@ -71,7 +71,7 @@ export default function Accueil() {
             {!!wishes.data?.length && <Link href="/wishlist" className="inline-flex min-h-11 items-center font-bold text-santa-red underline-offset-4 hover:underline">Tout voir</Link>}
           </div>
           {wishes.data?.length ? (
-            <div className="grid gap-4 md:grid-cols-3">{wishes.data.slice(0, 3).map((w) => <WishTag key={w.id} item={w} />)}</div>
+            <div className="settle grid gap-4 md:grid-cols-3">{wishes.data.slice(0, 3).map((w) => <WishTag key={w.id} item={w} />)}</div>
           ) : (
             <div className="rounded-[28px] bg-white p-5 sm:p-7">
               <p className="mb-4 max-w-[52ch] text-[17px]">Écris tout en vrac, séparé par des virgules. Ton Secret Santa verra une liste bien rangée.</p>

@@ -114,7 +114,7 @@ export default function Tirage() {
           ) : (
             <>
               <p className="mt-4 max-w-[56ch] text-[17px] text-santa-ink/80">Réserve ce que tu prends, pour éviter les doublons. {name} n&apos;en saura rien.</p>
-              <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <div className="settle mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {a.wishlist.map((w) => (
                   <WishTag key={w.id} item={w} footer={w.reservedByOther
                     ? <span className="ml-auto flex min-h-11 items-center font-bold text-santa-ink/65">Déjà réservé</span>

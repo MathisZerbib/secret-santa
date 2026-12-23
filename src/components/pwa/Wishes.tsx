@@ -107,7 +107,7 @@ export function ParsedWishes({ wishes, className }: { wishes: ParsedWish[]; clas
       {wishes.map((w, i) => {
         const price = formatPrice(w.priceMin, w.priceMax);
         return (
-          <li key={`${i}-${w.category}`} className="rise inline-flex max-w-full items-center gap-2 rounded-full py-2 pl-3 pr-4 text-[15px] font-bold text-santa-ink" style={{ background: TONE[w.category] }}>
+          <li key={`${i}-${w.category}`} className="pop inline-flex max-w-full items-center gap-2 rounded-full py-2 pl-3 pr-4 text-[15px] font-bold text-santa-ink" style={{ background: TONE[w.category] }}>
             <span aria-hidden>{CATEGORIES[w.category].emoji}</span>
             <span className="truncate">{w.title}</span>
             {price && <span className="shrink-0 font-normal">{price}</span>}

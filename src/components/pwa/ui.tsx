@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChevronDown, Loader2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
-import { Velvet, type VelvetName } from "./Velvet";
+import { Toy, Velvet, type VelvetName } from "./Velvet";
 
 /** Appel API JSON ; affiche un toast (sauf `quiet`) et renvoie null en cas d'erreur. */
 export async function apiCall<T = unknown>(url: string, init?: { method?: string; body?: unknown; quiet?: boolean; onStatus?: (status: number) => void }): Promise<T | null> {
@@ -123,7 +123,7 @@ export function Toggle({ checked, onChange, label, hint }: { checked: boolean; o
 export function Empty({ art, title, text, action }: { art: VelvetName; title: string; text?: string; action?: React.ReactNode }) {
   return (
     <section className="flex flex-col items-center px-4 py-10 text-center">
-      <Velvet name={art} width={132} />
+      <Toy name={art} width={132} />
       <h2 className="mt-5 font-display text-[28px] leading-tight">{title}</h2>
       {text && <p className="mt-2 max-w-[36ch] text-santa-ink/70">{text}</p>}
       {action && <div className="mt-6">{action}</div>}

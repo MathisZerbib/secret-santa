@@ -14,11 +14,11 @@ export default function Evenements() {
         <Empty art="sapin" title="Rien sous le sapin" text="Crée ton premier groupe, ou ouvre le lien d'invitation qu'on t'a envoyé." action={<Link href="/evenements/nouveau" className={btnClass()}>Créer un Secret Santa</Link>} />
       ) : (
         <>
-          {active.length > 0 && <div className="grid gap-4 md:grid-cols-2">{active.map((e) => <EventGift key={e.id} e={e} />)}</div>}
+          {active.length > 0 && <div className="settle grid gap-4 md:grid-cols-2">{active.map((e) => <EventGift key={e.id} e={e} />)}</div>}
           {past.length > 0 && (
             <section className="mt-12">
               <h2 className="mb-4 font-display text-[28px]">Les années passées</h2>
-              <div className="grid gap-4 md:grid-cols-2">{past.map((e) => <EventGift key={e.id} e={e} />)}</div>
+              <div className="settle grid gap-4 md:grid-cols-2">{past.map((e) => <EventGift key={e.id} e={e} />)}</div>
             </section>
           )}
         </>

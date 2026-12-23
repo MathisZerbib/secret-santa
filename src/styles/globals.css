@@ -116,14 +116,12 @@ input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 54p
 
 /* Paquet 3D (voir Gift3D.tsx) */
 .gift { position: relative; user-select: none; -webkit-user-select: none; }
-.gift, .gift__scene, .gift__box, .gift__lid, .gift__bill { transform-style: preserve-3d; }
-.gift { transform-style: flat; }
-.gift__scene, .gift__box, .gift__lid, .gift__face, .gift__bill { position: absolute; left: 50%; top: 50%; }
-.gift__scene { transform: rotateX(var(--rx)) rotateY(var(--ry)); }
-.gift__lid { transition: transform 0.9s cubic-bezier(0.2, 1.1, 0.3, 1); }
-.gift__face { overflow: hidden; }
-.gift__shade { position: absolute; inset: 0; }
-.gift__out { transition: transform 0.9s cubic-bezier(0.2, 1.2, 0.35, 1) 0.18s; transform-style: preserve-3d; }
+.gift__canvas { position: absolute; max-width: none; pointer-events: none; opacity: 0; }
+.gift[data-in] .gift__canvas { opacity: 1; transition: opacity 0.15s; }
+.gift__flat { display: none; position: absolute; left: 16%; bottom: 12%; width: 68%; }
+.gift[data-flat] .gift__flat { display: block; }
+.gift__out { position: absolute; left: 50%; top: 59%; transition: transform 0.9s cubic-bezier(0.2, 1.3, 0.35, 1) 0.16s, opacity 0.15s 0.16s; }
+.gift__out[aria-hidden="true"] { transition: none; }
 .gift--shake { animation: gift-shake 0.5s ease-in-out infinite; }
 @keyframes gift-shake {
   0%, 100% { transform: rotate(0); }
@@ -148,7 +146,7 @@ input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 54p
   100% { transform: translate(calc(var(--x) * 1.25), calc(var(--y) + 90vh)) rotate(var(--r)); opacity: 0; }
 }
 
-.rise { animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.rise { animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 
 dialog.sheet { margin: auto auto 0; }
@@ -166,3 +164,77 @@ dialog.sheet[open] { animation: sheet-in 0.32s cubic-bezier(0.2, 0.9, 0.2, 1); }
 /* Prénom caviardé qui refuse de se laisser lire. */
 .nope { animation: nope 0.4s ease-in-out; }
 @keyframes nope { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+
+/* ------------------------------------------------------------------ */
+/* Mouvement. Rien n'est caché si le script ou les animations sont      */
+/* coupés : chaque état de départ vit dans cette condition.             */
+/* ------------------------------------------------------------------ */
+.rising__clip { display: inline-block; overflow: hidden; vertical-align: top; padding: 0.08em 0.06em 0.16em; margin: -0.08em -0.06em -0.16em; }
+.rising__word { display: inline-block; }
+
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .rising__word { transform: translateY(118%) rotate(9deg); transform-origin: 0 100%; }
+  .rising[data-seen] .rising__word { transform: none; transition: transform 0.85s cubic-bezier(0.2, 1.25, 0.35, 1) calc(var(--i) * 75ms); }
+
+  .stagger > * { opacity: 0; transform: translateY(26px); }
+  .stagger[data-seen] > * { opacity: 1; transform: none; transition: opacity 0.4s, transform 0.75s cubic-bezier(0.2, 1.2, 0.35, 1); }
+  .stagger[data-seen] > :nth-child(2) { transition-delay: 90ms; }
+  .stagger[data-seen] > :nth-child(3) { transition-delay: 180ms; }
+  .stagger[data-seen] > :nth-child(4) { transition-delay: 270ms; }
+  .stagger[data-seen] > :nth-child(n + 5) { transition-delay: 360ms; }
+
+  /* Écrans de l'app : les blocs se posent à l'ouverture de la page. */
+  .settle > * { animation: rise 0.55s cubic-bezier(0.2, 1.1, 0.3, 1) backwards; }
+  .settle > :nth-child(2) { animation-delay: 80ms; }
+  .settle > :nth-child(3) { animation-delay: 160ms; }
+  .settle > :nth-child(4) { animation-delay: 240ms; }
+  .settle > :nth-child(n + 5) { animation-delay: 320ms; }
+
+  /* Étiquette accrochée au paquet : elle pend et se balance. */
+  .tag { animation: tag-in 0.7s cubic-bezier(0.3, 1.7, 0.5, 1) 1.25s backwards, tag-swing 3.6s ease-in-out 1.95s infinite; transform-origin: 50% -90%; }
+
+  /* Bande qui vient caviarder un prénom. */
+  .censor { transform-origin: 0 50%; }
+  .secret-row .censor { transform: scaleX(0); }
+  .secret-row .secret-name { opacity: 0; transform: translateX(-22px); }
+  [data-seen] .secret-row .censor { transform: none; transition: transform 0.55s cubic-bezier(0.7, 0, 0.2, 1) calc(0.35s + var(--i) * 140ms); }
+  [data-seen] .secret-row .secret-name { opacity: 1; transform: none; transition: opacity 0.3s, transform 0.6s cubic-bezier(0.2, 1.2, 0.35, 1); transition-delay: calc(var(--i) * 140ms); }
+
+  /* Objets en velours : ils sautent en place, puis pivotent doucement sur leur socle. */
+  .toy { display: inline-block; perspective: 700px; }
+  .toy > * { transform-origin: 50% 100%; }
+  .toy:not([data-seen]) > * { opacity: 0; }
+  .toy[data-seen] > * { animation: toy-in 0.95s calc(var(--i, 0) * 130ms) backwards, toy-sway calc(4.6s + var(--i, 0) * 0.7s) ease-in-out calc(0.95s + var(--i, 0) * 130ms) infinite; }
+  .toy--hang > * { transform-origin: 50% 0; }
+  .toy--hang[data-seen] > * { animation: toy-hang 4.2s ease-in-out infinite; }
+
+  .pop { animation: pop 0.45s cubic-bezier(0.3, 1.8, 0.5, 1) backwards; }
+
+  /* Défilement : le cran des ciseaux glisse et les gros objets prennent du retard. */
+  @supports (animation-timeline: view()) {
+    .pinked { animation: pinked-slide linear both; animation-timeline: view(); }
+    .drift { animation: drift linear both; animation-timeline: view(); }
+  }
+}
+@keyframes tag-in { from { transform: rotate(-70deg) scale(0); } }
+@keyframes tag-swing { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(3.5deg); } 70% { transform: rotate(-3.5deg); } }
+@keyframes toy-in {
+  0% { opacity: 0; transform: translateY(70%) scale(0.7, 1.2); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  45% { opacity: 1; transform: translateY(-16%) scale(0.95, 1.06); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); }
+  68% { transform: scale(1.1, 0.87); }
+  84% { transform: scale(0.97, 1.04); }
+}
+@keyframes toy-sway { 0%, 100% { transform: none; } 25% { transform: rotateY(24deg) rotateZ(2.5deg); } 75% { transform: rotateY(-24deg) rotateZ(-2.5deg); } }
+@keyframes toy-hang { 0%, 100% { transform: rotateZ(-6deg) rotateY(-14deg); } 50% { transform: rotateZ(6deg) rotateY(14deg); } }
+@keyframes pop { from { opacity: 0; transform: scale(0.4) rotate(-6deg); } }
+@keyframes pinked-slide { from { -webkit-mask-position-x: 0; mask-position: 0 0; } to { -webkit-mask-position-x: 168px; mask-position: 168px 0; } }
+@keyframes drift { from { transform: translateY(46px); } to { transform: translateY(-46px); } }
+
+/* Questions : la réponse se déplie au lieu d'apparaître d'un coup. */
+@supports selector(::details-content) {
+  @media (prefers-reduced-motion: no-preference) {
+    details { interpolate-size: allow-keywords; }
+    details::details-content { height: 0; overflow: clip; transition: height 0.4s cubic-bezier(0.3, 1, 0.4, 1), content-visibility 0.4s allow-discrete; }
+    details[open]::details-content { height: auto; }
+  }
+}

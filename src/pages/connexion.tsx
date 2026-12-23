@@ -81,7 +81,7 @@ export default function Connexion() {
       </aside>
 
       <main className="flex justify-center bg-santa-cream px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-9 lg:items-center">
-        <div className="w-full max-w-md">
+        <div className="settle w-full max-w-md">
           {status === "loading" || (status === "authenticated" && !consentError) ? <Spinner /> : verify ? (
             <div className="rise">
               <h1 className="font-display text-[clamp(2.6rem,9vw,4rem)] leading-[0.95]">Regarde tes mails</h1>
