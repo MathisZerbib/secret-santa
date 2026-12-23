@@ -140,7 +140,7 @@ export class StoryScene {
     if (u < 0.4) this.lines(this.words.title, 128, 50, ink, 1 - u * 2.6);
     if (hush > 0.15) {
       const seen = smooth((hush - 0.15) / 0.3);
-      this.text(this.words.lead + (since < 0 ? "…" : ""), W / 2, 118 + (1 - seen) * 12, `700 25px ${this.fonts.sans}`, since > 0.12 ? ink : CREAM, seen);
+      this.text(`${this.words.lead}…`, W / 2, 118 + (1 - seen) * 12, `700 25px ${this.fonts.sans}`, since > 0.12 ? ink : CREAM, seen);
     }
     if (t > LEAP) this.shout(t - LEAP, mouth);
 
@@ -174,7 +174,7 @@ export class StoryScene {
     if (points) this.tag(points[LINKS], Math.atan2(points[LINKS].y - points[LINKS - 4].y, points[LINKS].x - points[LINKS - 4].x) - Math.PI / 2);
   }
 
-  /** L'étiquette « Tire » au bout du ruban. */
+  /** L'étiquette au bout du ruban. Pas « Tire » comme dans l'app : on ne peut pas toucher une vidéo. */
   private tag(at: { x: number; y: number }, turn: number) {
     const { c } = this;
     const [w, h] = [66, 50];
@@ -187,7 +187,7 @@ export class StoryScene {
     c.arc(0, 12, 4, 0, Math.PI * 2, true);
     c.fillStyle = CREAM;
     c.fill("evenodd");
-    this.text("Tire", 0, 39, `21px ${this.fonts.display}`, this.red);
+    this.text("?", 0, 42, `26px ${this.fonts.display}`, this.red);
     c.restore();
   }
 
@@ -298,7 +298,7 @@ export class StoryScene {
   private ending(t: number) {
     const { c, paper } = this;
     const sans = (px: number) => `700 ${px}px ${this.fonts.sans}`;
-    this.text("Le prénom reste secret.", W / 2, 246 + 10 * (1 - easeOut(t / 0.4)), sans(18), paper.ink, t / 0.3);
+    this.text("C'est un secret.", W / 2, 246 + 10 * (1 - easeOut(t / 0.4)), sans(18), paper.ink, t / 0.3);
     const late = t - 0.35;
     if (late <= 0) return;
     this.text(this.words.invite, W / 2, 474 + 12 * (1 - easeOut(late / 0.4)), sans(this.fit(this.words.invite, sans, 19, 316)), paper.ink, late / 0.3);

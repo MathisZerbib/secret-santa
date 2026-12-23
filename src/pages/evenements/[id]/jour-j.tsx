@@ -76,7 +76,7 @@ export default function JourJ() {
       paper={paper} name={santa?.name ?? "…"} avatar={santa?.avatar ?? null} back={back} again={false}
       note={!picked ? `Ton ${santaWord}, depuis le début.` : santa?.right ? "Bien vu, tu l'avais deviné." : `Tu pensais à ${picked.name}. Bien caché !`}
       words={{ title: "C'était qui ?", text: picked ? `Tu paries sur ${picked.name}. Tire sur le ruban.` : "Tire sur le ruban pour savoir.", lead: "C'était", next: "Dire merci" }}
-      story={{ title: ["Qui m'a", "gâté ?"], lead: "C'était" }}
+      story={{ title: ["Qui m'a offert", "mon cadeau ?"], lead: "C'était" }}
       onReveal={async () => {
         const r = await apiCall<{ name: string; avatar: string | null; right: boolean }>(api, { method: "POST", body: { action: "open", guessId: picked?.id } });
         if (r) { setSanta(r); void reload(); }
