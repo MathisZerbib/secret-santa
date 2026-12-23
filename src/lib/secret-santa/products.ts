@@ -126,11 +126,26 @@ function photosOf(p: PageReading): string[] {
   });
 }
 
-const words = (s: string) => new Set(s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w && !/^(a|de|du|la|le|les|et|pour|the)$/.test(w)));
+export const words = (s: string) => new Set(s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w && !/^(a|de|du|la|le|les|et|pour|the)$/.test(w)));
 /** « DJI O4 Pro » et « DJI O4 Air Unit Pro » : même objet, l'un des noms contient l'autre. */
 function sameProduct(a: string, b: string): boolean {
   const [small, big] = [words(a), words(b)].sort((x, y) => x.size - y.size);
   return small.size >= 2 && [...small].every((w) => big.has(w)) && big.size - small.size <= 3;
+}
+
+/** Mots de boutiques étrangères qui restent parfois dans un nom. */
+export const frenchName = (s: string) => s.replace(/\bdroh?nen?\b/gi, "Drone").replace(/\s*\b(?:kaufen|kopen|comprar|acquista|buy)\b/gi, "").trim();
+/** Une boutique étrangère donne parfois un résumé dans sa langue : mieux vaut rien. */
+const readsFrench = (s: string) => (s.match(/(?<!\p{L})(?:un|une|le|la|les|des|du|de|pour|avec|et|en|à|au|sans|qui)(?!\p{L})/giu)?.length ?? 0) >= 2 && !/\b(?:und|für|mit|der|das|the|and|with|para|con|voor|het)\b/i.test(s);
+
+/** Un budget demandé écarte les boutiques plus chères, sauf s'il ne resterait rien. */
+export function withinBudget(result: ProductResult, max: number | null): ProductResult {
+  if (!max) return result;
+  const options = result.options.flatMap((o) => {
+    const offers = o.offers.filter((x) => x.price === null || x.price <= max);
+    return offers.some((x) => x.price !== null) ? [{ ...o, offers }] : [];
+  });
+  return options.length ? { ...result, options } : result;
 }
 
 const shortName = (s: string) => (s.length > 80 ? s.slice(0, 80).replace(/\s+\S*$/, "") : s);
@@ -146,7 +161,7 @@ export function buildResult(pages: PageReading[], now = new Date()): ProductResu
   const near = (a: number | null, b: number | null) => a === null || b === null || Math.max(a, b) < 2 * Math.min(a, b);
   const groups: PageReading[][] = [];
   for (const p of kept) {
-    const group = groups.find((g) => sameProduct(String(g[0].answer!.name), String(p.answer!.name)) && g.every((q) => near(priceOf(q), priceOf(p))));
+    const group = groups.find((g) => sameProduct(frenchName(String(g[0].answer!.name)), frenchName(String(p.answer!.name))) && g.every((q) => near(priceOf(q), priceOf(p))));
     if (group) group.push(p); else groups.push([p]);
   }
   // D'abord ce que vendent le plus de boutiques, puis ce qui a une photo.
@@ -157,8 +172,8 @@ export function buildResult(pages: PageReading[], now = new Date()): ProductResu
     .map((g): ProductSheetData => {
       const category = String(g[0].answer!.category);
       return {
-        name: shortName(text(g[0].answer!.name, 150)),
-        summary: g.map((p) => text(p.answer!.summary, 400)).find(Boolean) ?? "",
+        name: shortName(frenchName(text(g[0].answer!.name, 150))),
+        summary: g.map((p) => text(p.answer!.summary, 400)).find(readsFrench) ?? "",
         category: PRODUCT_CATEGORIES.includes(category) ? category : "OTHER",
         // La première photo de chaque boutique d'abord, puis le reste.
         images: [...new Set([...g.flatMap((p) => photosOf(p).slice(0, 1)), ...g.flatMap(photosOf)])].slice(0, 5),

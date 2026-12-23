@@ -191,9 +191,10 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
     <dialog
       ref={ref} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      className="sheet max-h-[90dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-[32px] bg-santa-cream p-0 text-santa-ink sm:rounded-[32px]"
+      className="sheet w-full max-w-xl overflow-hidden rounded-t-[32px] bg-santa-cream p-0 text-santa-ink sm:rounded-[32px]"
     >
-      <div className="p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:p-8">
+      {/* C'est l'intérieur qui défile : la barre reste dans les coins arrondis. */}
+      <div data-scroll className="sheet-scroll max-h-[90dvh] overflow-y-auto overscroll-contain p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:p-8">
         <div className="mb-5 flex items-start justify-between gap-4">
           <h2 className="font-display text-[28px] leading-[1.05]">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Fermer" className="-mr-1 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-santa-ink/[0.07] hover:bg-santa-ink/15"><X className="h-5 w-5" /></button>
