@@ -62,6 +62,8 @@ test("tout tient dans un seul message", () => {
   assert.equal(reminderMessage(["echange"], event, false, at("2026-12-24T09:00:00Z")).target, "tirage");
   const ready = reminderMessage(["echange"], event, true, at("2026-12-24T09:00:00Z"));
   assert.equal(ready.target, "groupe");
-  assert.match(ready.lines[0], /demain/);
+  assert.match(ready.lines[0], /demain.*Ton cadeau est prêt \?/);
+  // On ne redemande pas à quelqu'un qui l'a déjà dit.
+  assert.doesNotMatch(reminderMessage(["echange"], event, true, at("2026-12-24T09:00:00Z"), true).lines[0], /prêt/);
   assert.equal(reminderMessage(["envies"], event, true, at("2026-12-15T09:00:00Z")).target, "envies");
 });

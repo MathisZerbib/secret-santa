@@ -16,7 +16,7 @@ async function loadPeople(now: Date) {
     orderBy: [{ event: { exchangeDate: "asc" } }, { id: "asc" }],
     include: {
       event: true,
-      giving: { select: { id: true, createdAt: true, revealedAt: true } },
+      giving: { select: { id: true, createdAt: true, revealedAt: true, readyAt: true } },
       reminders: { select: { key: true } },
       user: {
         select: {
@@ -61,7 +61,7 @@ export async function sendReminders(now = new Date()) {
     const claimed = await prisma.reminder.createManyAndReturn({ data: due.map((d) => ({ participantId: p.id, key: d.key })), skipDuplicates: true });
     if (!claimed.length) return;
     const keys = claimed.map((c) => c.key);
-    const m = reminderMessage(due.filter((d) => keys.includes(d.key)).map((d) => d.kind), p.event, !!p.giving?.revealedAt, now);
+    const m = reminderMessage(due.filter((d) => keys.includes(d.key)).map((d) => d.kind), p.event, !!p.giving?.revealedAt, now, !!p.giving?.readyAt);
     const path = memberPath(p.eventId, p.event.inviteCode, p.claimToken, m.target === "envies" ? "/wishlist" : m.target === "tirage" ? "/tirage" : m.target === "adresse" ? "#adresse" : "");
 
     if (hasPush && (await sendPush(p.userId!, { title: m.title, body: m.lines.join(" "), url: path }))) { result.push++; return; }

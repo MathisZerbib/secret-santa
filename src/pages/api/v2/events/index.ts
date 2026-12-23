@@ -17,7 +17,7 @@ export default api({
       include: {
         organizer: { select: { name: true, nickname: true } },
         _count: { select: { participants: { where: { status: { not: "DECLINED" } } } } },
-        participants: { where: { userId: user.id }, select: { id: true, status: true, giving: { select: { revealedAt: true, receiverId: true } }, receiving: { select: { giverId: true, unveiledAt: true } },
+        participants: { where: { userId: user.id }, select: { id: true, status: true, giving: { select: { revealedAt: true, readyAt: true, receiverId: true } }, receiving: { select: { giverId: true, unveiledAt: true } },
           questionsReceived: { where: { answeredAt: null }, select: { askerId: true } },
           questionsAsked: { where: { answeredAt: { not: null }, seenAt: null }, select: { targetId: true } } } },
       },
@@ -37,6 +37,7 @@ export default api({
       participantCount: e._count.participants,
       myStatus: e.participants[0]?.status ?? null,
       hasRevealed: !!e.participants[0]?.giving?.revealedAt,
+      giftReady: !!e.participants[0]?.giving?.readyAt,
       unveiled: isUnveiled(e),
       // Mon Secret Santa m'attend encore, une fois le secret levé.
       santaWaiting: isUnveiled(e) && !!e.participants[0]?.receiving && !e.participants[0].receiving.unveiledAt,

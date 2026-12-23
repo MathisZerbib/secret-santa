@@ -10,6 +10,7 @@ import { PaperPicker } from "@/components/pwa/PaperPicker";
 import { MyAddress } from "@/components/pwa/PostalAddress";
 import { ReminderCard } from "@/components/pwa/Reminders";
 import { QuestionBox, questionsUrl, type Questions } from "@/components/pwa/Questions";
+import { GiftsReady, MyGiftReady } from "@/components/pwa/GiftReady";
 import { ShareLink } from "@/components/pwa/ShareLink";
 import { Avatar, Btn, Card, Confirm, Field, Input, LoadError, Select, Sheet, Spinner, TextArea, Toggle, apiCall, btnClass, useApi } from "@/components/pwa/ui";
 import { toast } from "@/hooks/use-toast";
@@ -29,8 +30,10 @@ interface Detail {
     unveiled: boolean; canUnveil: boolean;
   };
   isOrganizer: boolean;
+  /** Pour l'organisateur, après le tirage. */
+  gifts?: { ready: number; total: number } | null;
   recipientCount?: number;
-  me: { id: string; status: string; giftPreferences: string | null; postalAddress: string | null; santaWaiting: boolean } | null;
+  me: { id: string; status: string; giftPreferences: string | null; postalAddress: string | null; santaWaiting: boolean; giftReady: boolean | null } | null;
   participants: Person[];
   exclusions: Array<[string, string]>;
 }
@@ -178,6 +181,8 @@ export default function EventPage() {
       <div className="mt-6 grid items-start gap-6 lg:mt-10 lg:grid-cols-[1.5fr_1fr] lg:gap-8">
         <div className="space-y-6">
           {me && questions.data && <QuestionBox eventId={e.id} data={questions.data} reload={questions.reload} />}
+          {me && me.giftReady !== null && !settled && <MyGiftReady eventId={e.id} ready={me.giftReady} reload={reload} />}
+          {data.gifts && data.gifts.total > 0 && !settled && <GiftsReady {...data.gifts} />}
           {me && e.isRemote && (me.postalAddress || !settled) && <MyAddress eventId={e.id} address={me.postalAddress} reload={reload} />}
           {me && !settled && <ReminderCard />}
           {isOrganizer && !me && open && (

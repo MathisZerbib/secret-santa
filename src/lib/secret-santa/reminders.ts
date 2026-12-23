@@ -48,14 +48,14 @@ export function dueReminders(s: ReminderState, now: Date): Due[] {
 export interface ReminderMessage { subject: string; title: string; lines: string[]; cta: string; target: "tirage" | "groupe" | "adresse" | "envies" }
 
 /** Un seul message par personne et par groupe, même avec plusieurs rappels. Ne contient JAMAIS le nom tiré. */
-export function reminderMessage(kinds: ReminderKind[], event: { name: string; exchangeDate: Date; location: string | null }, opened: boolean, now: Date): ReminderMessage {
+export function reminderMessage(kinds: ReminderKind[], event: { name: string; exchangeDate: Date; location: string | null }, opened: boolean, now: Date, ready = false): ReminderMessage {
   const left = daysBetween(now, event.exchangeDate);
   const when = left === 0 ? "aujourd'hui" : left === 1 ? "demain" : `dans ${left} jours`;
   const day = event.exchangeDate.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: TIME_ZONE });
   const soon = kinds.includes("echange");
   const closed = kinds.includes("paquet") || (soon && !opened);
   const lines: string[] = [];
-  if (soon) lines.push(`L'échange de « ${event.name} » a lieu ${when}, ${day}${event.location ? ` (${event.location})` : ""}.${closed ? "" : " Ton cadeau est prêt ?"}`);
+  if (soon) lines.push(`L'échange de « ${event.name} » a lieu ${when}, ${day}${event.location ? ` (${event.location})` : ""}.${closed || ready ? "" : " Ton cadeau est prêt ?"}`);
   if (closed) lines.push(`Ton paquet${soon ? "" : ` de « ${event.name} »`} n'est pas encore ouvert. Ouvre-le pour savoir à qui tu offres un cadeau.`);
   if (kinds.includes("adresse")) lines.push(`Ton Secret Santa a besoin de ton adresse pour t'envoyer ton cadeau${soon || closed ? "" : ` de « ${event.name} »`}. Personne d'autre ne la verra.`);
   if (kinds.includes("envies")) lines.push(`Ta liste d'envies est vide. Deux ou trois idées suffisent à aider ton Secret Santa${soon || closed || kinds.includes("adresse") ? "" : ` de « ${event.name} »`}.`);

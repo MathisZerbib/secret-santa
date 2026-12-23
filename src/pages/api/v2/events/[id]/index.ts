@@ -16,6 +16,12 @@ export default api({
     });
     // Dit seulement s'il me reste à découvrir qui m'a gâté, jamais qui.
     const santaWaiting = !!me && isUnveiled(event) && (await prisma.assignment.count({ where: { receiverId: me.id, unveiledAt: null } })) > 0;
+    const drawn = event.status !== "OPEN";
+    const mine = me && drawn ? await prisma.assignment.findUnique({ where: { giverId: me.id }, select: { revealedAt: true, readyAt: true } }) : null;
+    // Deux totaux, jamais de noms ni de dates : l'organisateur ne doit pas savoir qui est en retard.
+    const gifts = isOrganizer && drawn
+      ? await prisma.assignment.aggregate({ where: { eventId: event.id }, _count: { _all: true, readyAt: true } }).then(({ _count }) => ({ ready: _count.readyAt, total: _count._all }))
+      : null;
     const exclusions = isOrganizer ? await prisma.exclusion.findMany({ where: { eventId: event.id } }) : [];
     return {
       event: {
@@ -41,9 +47,10 @@ export default api({
       },
       isOrganizer,
       ...(isOrganizer ? {
+        gifts,
         recipientCount: participants.filter((p) => p.status !== "DECLINED" && reachable(p)).length,
       } : {}),
-      me: me ? { id: me.id, status: me.status, household: me.household, giftPreferences: me.giftPreferences, postalAddress: event.isRemote ? me.postalAddress : null, santaWaiting } : null,
+      me: me ? { id: me.id, status: me.status, household: me.household, giftPreferences: me.giftPreferences, postalAddress: event.isRemote ? me.postalAddress : null, santaWaiting, giftReady: mine?.revealedAt ? !!mine.readyAt : null } : null,
       // Jamais d'information sur le tirage ici.
       participants: participants.map((p) => ({
         id: p.id,

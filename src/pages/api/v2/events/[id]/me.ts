@@ -1,3 +1,4 @@
+import { isUnveiled } from "@/lib/secret-santa/unveil";
 import { withdraw } from "@/lib/secret-santa/withdraw";
 import { cleanAddress } from "@/lib/secret-santa/address";
 import { saveAddress } from "@/lib/secret-santa/postal";
@@ -29,6 +30,8 @@ export default api({
       myAddress: event.isRemote ? me.postalAddress : null,
       assignment: {
         revealedAt: a.revealedAt,
+        ready: !!a.readyAt,
+        canSetReady: !isUnveiled(event),
         // Paquet refait après le tirage, parce que quelqu'un s'est désisté.
         remade: !a.revealedAt && !!event.drawnAt && a.createdAt.getTime() > event.drawnAt.getTime() + 2000,
         receiver: {
@@ -60,7 +63,7 @@ export default api({
     };
   },
 
-  // reveal | reserve | preferences | address
+  // reveal | ready | reserve | preferences | address
   POST: async (req, res) => {
     const user = await requireUser(req, res);
     const { event, me } = await loadEventFor(String(req.query.id), user.id);
@@ -82,6 +85,14 @@ export default api({
     if (!a) throw new HttpError(409, "Le tirage n'a pas encore eu lieu.");
     if (b.action === "reveal") {
       if (!a.revealedAt) await prisma.assignment.update({ where: { id: a.id }, data: { revealedAt: new Date() } });
+      return { ok: true };
+    }
+    if (b.action === "ready") {
+      if (typeof b.ready !== "boolean") throw new HttpError(400, "Action inconnue.");
+      if (isUnveiled(event)) throw new HttpError(409, "L'échange est terminé.");
+      // Le paquet a pu être refait entre-temps : on ne marque que celui qui a été ouvert.
+      const { count } = await prisma.assignment.updateMany({ where: { id: a.id, revealedAt: { not: null } }, data: { readyAt: b.ready ? new Date() : null } });
+      if (!count) throw new HttpError(409, "Ouvre d'abord ton paquet pour savoir à qui tu offres.");
       return { ok: true };
     }
     if (b.action === "reserve") {

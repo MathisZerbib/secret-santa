@@ -19,6 +19,8 @@ export interface EventSummary {
   participantCount: number;
   myStatus: string | null;
   hasRevealed: boolean;
+  /** J'ai dit que mon cadeau est prêt. */
+  giftReady: boolean;
   /** Le secret est levé. */
   unveiled: boolean;
   /** Il me reste à découvrir qui m'a gâté. */
@@ -40,6 +42,7 @@ export function statusLine(e: EventSummary) {
   if (e.myStatus !== "JOINED") return "Tirage fait";
   if (e.questionCount) return "On te pose une question";
   if (e.answerCount) return "Tu as une réponse";
+  if (e.giftReady) return "Ton cadeau est prêt";
   return e.hasRevealed ? "Cadeau à préparer" : "Ton paquet t'attend";
 }
 
