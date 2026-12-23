@@ -3,6 +3,7 @@ import { ChevronDown, EyeOff } from "lucide-react";
 import { CREAM, isLight, type GiftPaper } from "@/lib/secret-santa/papers";
 import { graphemes, isCalm, leapLetters } from "@/lib/secret-santa/stage";
 import { BackLink } from "./AppShell";
+import { ShareStory, useStorySupport, type StoryText } from "./ShareStory";
 import { Avatar, Btn } from "./ui";
 import { useUnwrap } from "./useUnwrap";
 
@@ -20,7 +21,11 @@ interface Props {
   onWishes: () => void;
   /** Les mots de la scène, si le paquet ne cache pas la personne à gâter. */
   words?: Partial<typeof WORDS>;
+  /** Les mots de la vidéo à partager, qui ne montre jamais le prénom. */
+  story?: StoryText;
 }
+
+const STORY: StoryText = { title: ["J'ai pioché", "un prénom."], lead: "J'offre à" };
 
 const WORDS = {
   title: "C'est pour toi.",
@@ -30,10 +35,11 @@ const WORDS = {
 };
 
 /** Le grand moment : tirer sur le ruban, retenir son souffle, voir le prénom jaillir. */
-export function Unwrap({ paper, name, avatar, back, again, note, onReveal, onOpen, onWishes, words: custom }: Props) {
+export function Unwrap({ paper, name, avatar, back, again, note, onReveal, onOpen, onWishes, words: custom, story = STORY }: Props) {
   const say = { ...WORDS, ...custom };
   const [phase, setPhase] = useState<"closed" | "busy" | "open">("closed");
   const [landed, setLanded] = useState(false);
+  const filmable = useStorySupport();
   const block = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const light = isLight(paper);
@@ -126,7 +132,7 @@ export function Unwrap({ paper, name, avatar, back, again, note, onReveal, onOpe
                 {words.map((w, i) => <span key={i} aria-hidden>{i > 0 && (w.space ? " " : <wbr />)}<span className="inline-block whitespace-nowrap">{w.letters.map((l, j) => <span key={j} data-letter className="inline-block will-change-transform">{l}</span>)}</span></span>)}
               </h1>
               <p className="mt-4 text-[17px]" style={later(60)}>{note}</p>
-              <div className="mt-4" style={later(180)}><Btn size="sm" variant={light ? "primary" : "cream"} onClick={onWishes}>{say.next}<ChevronDown className="h-4 w-4" /></Btn></div>
+              <div className="mt-4 flex flex-wrap justify-center gap-2" style={later(180)}><Btn size="sm" variant={light ? "primary" : "cream"} onClick={onWishes}>{say.next}<ChevronDown className="h-4 w-4" /></Btn>{filmable && <ShareStory paper={paper} text={story} />}</div>
             </>
           )}
         </div>
