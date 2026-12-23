@@ -35,7 +35,7 @@ export function GiftIdeas({ name, hasAccount, about, budget, exchangeDate }: { n
   return (
     <div className="mt-5">
       <p className="max-w-[56ch] text-[17px] text-santa-ink/80">
-        {hasAccount ? "Sa liste est vide pour l'instant." : `${name} n'a pas encore rejoint le groupe avec son compte.`} Voici des idées{priced && <> dans le budget du groupe ({formatBudget(budget.min, budget.max, budget.currency)})</>}{soon && ", d'abord celles qui se trouvent sans attendre une livraison"}.
+        {hasAccount ? "Sa liste est vide pour l'instant." : `${name} n'a pas encore rejoint le groupe.`} Voici des idées{priced && <> dans le budget du groupe ({formatBudget(budget.min, budget.max, budget.currency)})</>}{soon && ", d'abord celles qui se trouvent sans attendre une livraison"}.
       </p>
       <label className="mt-6 block max-w-xl">
         <span className="mb-1.5 block text-[15px] font-bold">{name} aime quoi ?</span>

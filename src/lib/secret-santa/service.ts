@@ -7,6 +7,13 @@ export function personalPath(inviteCode: string, claimToken: string | null) {
   return `/rejoindre/${inviteCode}${claimToken ? `?p=${encodeURIComponent(claimToken)}` : ""}`;
 }
 
+/** Écran du groupe où arriver. Sans compte (`claimToken` présent), on passe par le lien personnel, qui rouvre la session. */
+export type MemberScreen = "" | "/tirage" | "/jour-j" | "#question" | "/wishlist";
+export function memberPath(eventId: string, inviteCode: string, claimToken: string | null, screen: MemberScreen = "") {
+  if (claimToken) return `${personalPath(inviteCode, claimToken)}${screen ? `&vers=${screen.slice(1)}` : ""}`;
+  return screen === "/wishlist" ? screen : `/evenements/${eventId}${screen}`;
+}
+
 export async function sendInvitation(eventId: string, participantId: string) {
   const p = await prisma.participant.findUnique({
     where: { id: participantId },
@@ -125,7 +132,7 @@ export async function runDraw(eventId: string, opts: { relax?: boolean } = {}) {
           body: `Le tirage au sort de <b>${escapeHtml(event.name)}</b> vient d'être effectué. Ouvre l'application pour découvrir à qui tu vas offrir un cadeau.`,
           cta: {
             label: "Découvrir mon tirage",
-            href: appUrl(p.userId ? `/evenements/${event.id}/tirage` : personalPath(event.inviteCode, p.claimToken)),
+            href: appUrl(memberPath(event.id, event.inviteCode, p.claimToken, "/tirage")),
           },
         })
       )
@@ -134,7 +141,7 @@ export async function runDraw(eventId: string, opts: { relax?: boolean } = {}) {
 }
 
 /** Écrit à tout le groupe, une personne à la fois, en respectant les préférences de chacun. */
-export async function mailGroup(eventId: string, mail: (p: { userId: string | null; inviteCode: string; claimToken: string | null }) => { subject: string; title: string; body: string; cta: { label: string; path: string } }, exceptUserId?: string) {
+export async function mailGroup(eventId: string, mail: (p: { inviteCode: string; claimToken: string | null }) => { subject: string; title: string; body: string; cta: { label: string; path: string } }, exceptUserId?: string) {
   const people = await prisma.participant.findMany({
     where: { eventId, status: { not: "DECLINED" }, email: { not: null } },
     include: { user: { select: { notifyEmail: true } }, event: { select: { inviteCode: true } } },
@@ -143,7 +150,7 @@ export async function mailGroup(eventId: string, mail: (p: { userId: string | nu
     people
       .filter((p) => (!p.userId || p.user?.notifyEmail) && (!p.userId || p.userId !== exceptUserId))
       .map((p) => {
-        const { cta, ...rest } = mail({ userId: p.userId, inviteCode: p.event.inviteCode, claimToken: p.claimToken });
+        const { cta, ...rest } = mail({ inviteCode: p.event.inviteCode, claimToken: p.claimToken });
         return sendMail({ to: p.email!, ...rest, cta: { label: cta.label, href: appUrl(cta.path) } });
       })
   );

@@ -49,6 +49,8 @@ model User {
   sessions      Session[]
 
   // PWA Secret Santa
+  // Joue avec son lien personnel, sans compte ni e-mail. Une seule participation : voir guest.ts.
+  guest           Boolean        @default(false)
   nickname        String?        @db.VarChar(60)
   avatar          String?
   birthDate       DateTime?
@@ -150,7 +152,7 @@ model Participant {
   displayName     String            @db.VarChar(100)
   email           String?           @db.VarChar(255)
   status          ParticipantStatus @default(INVITED)
-  // Lien personnel pour qu'un participant ajouté à la main rattache son compte.
+  // Lien personnel : ouvre la place sans compte, ou la rattache à un compte (il s'efface alors).
   claimToken      String?           @unique
   // Les membres d'un même foyer ne peuvent pas se tirer entre eux.
   household       String?           @db.VarChar(60)
