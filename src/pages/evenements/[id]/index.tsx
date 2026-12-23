@@ -8,8 +8,9 @@ import { DRAW_TIME, DrawCelebration } from "@/components/pwa/DrawCelebration";
 import { Leaving, PersonSheet, Unveil } from "@/components/pwa/GroupChanges";
 import { Gift3D } from "@/components/pwa/Gift3D";
 import { PaperPicker } from "@/components/pwa/PaperPicker";
+import { MyAddress } from "@/components/pwa/PostalAddress";
 import { QuestionBox, questionsUrl, type Questions } from "@/components/pwa/Questions";
-import { Avatar, Btn, Card, Confirm, Field, Input, LoadError, Select, Sheet, Spinner, TextArea, apiCall, btnClass, useApi } from "@/components/pwa/ui";
+import { Avatar, Btn, Card, Confirm, Field, Input, LoadError, Select, Sheet, Spinner, TextArea, Toggle, apiCall, btnClass, useApi } from "@/components/pwa/ui";
 import { toast } from "@/hooks/use-toast";
 import { downloadCalendar } from "@/lib/secret-santa/calendar";
 import { daysUntil, dodos, formatBudget, formatDate } from "@/lib/secret-santa/format";
@@ -17,7 +18,7 @@ import { paperFor } from "@/lib/secret-santa/papers";
 
 interface Person {
   id: string; displayName: string; status: "INVITED" | "JOINED" | "DECLINED"; avatar: string | null; isMe: boolean; hasAccount: boolean;
-  email?: string | null; household?: string | null; claimToken?: string | null;
+  email?: string | null; household?: string | null; claimToken?: string | null; addressMissing?: boolean;
 }
 interface Detail {
   event: {
@@ -28,7 +29,7 @@ interface Detail {
   };
   isOrganizer: boolean;
   emailRecipientCount?: number;
-  me: { id: string; status: string; giftPreferences: string | null; santaWaiting: boolean } | null;
+  me: { id: string; status: string; giftPreferences: string | null; postalAddress: string | null; santaWaiting: boolean } | null;
   participants: Person[];
   exclusions: Array<[string, string]>;
 }
@@ -176,6 +177,7 @@ export default function EventPage() {
       <div className="mt-6 grid items-start gap-6 lg:mt-10 lg:grid-cols-[1.5fr_1fr] lg:gap-8">
         <div className="space-y-6">
           {me && questions.data && <QuestionBox eventId={e.id} data={questions.data} reload={questions.reload} />}
+          {me && e.isRemote && (me.postalAddress || !settled) && <MyAddress eventId={e.id} address={me.postalAddress} reload={reload} />}
           {isOrganizer && !me && open && (
             <Card className="!bg-santa-butter">
               <p className="text-[19px] font-bold">{mine ? `« ${mine.displayName} », c'est toi ?` : "Et toi, tu joues ?"}</p>
@@ -197,7 +199,7 @@ export default function EventPage() {
                   <Avatar name={p.displayName} src={p.avatar} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[17px] font-bold">{p.displayName}{p.isMe && <span className="font-normal text-santa-ink/65"> (toi)</span>}</p>
-                    <p className={`text-[14px] ${p.status === "JOINED" ? "text-santa-green" : "text-santa-ink/65"}`}>{p.status === "JOINED" ? "A rejoint" : p.status === "DECLINED" ? "Ne participe pas" : "Pas encore rejoint"}</p>
+                    <p className={`text-[14px] ${p.status === "JOINED" ? "text-santa-green" : "text-santa-ink/65"}`}>{p.status === "JOINED" ? `A rejoint${p.addressMissing && !settled ? ", adresse à donner" : ""}` : p.status === "DECLINED" ? "Ne participe pas" : "Pas encore rejoint"}</p>
                   </div>
                   {isOrganizer && p.claimToken && p.status !== "DECLINED" && (
                     <Btn size="sm" variant="secondary" aria-label={`Envoyer son lien personnel à ${p.displayName}`} onClick={() => share(`${inviteUrl}?p=${encodeURIComponent(p.claimToken!)}`, `${p.displayName}, voici ta place dans le Secret Santa « ${e.name} »`)}>Son lien</Btn>
@@ -241,7 +243,7 @@ export default function EventPage() {
             <dl className="space-y-4 text-[17px]">
               <div><dt className="text-[14px] text-santa-ink/70">Échange</dt><dd className="font-bold first-letter:uppercase">{formatDate(e.exchangeDate, { weekday: "long", day: "numeric", month: "long" })}</dd></div>
               <div><dt className="text-[14px] text-santa-ink/70">Budget</dt><dd className="font-bold">{formatBudget(e.budgetMin, e.budgetMax, e.currency)}</dd></div>
-              <div><dt className="text-[14px] text-santa-ink/70">Lieu</dt><dd className="break-words font-bold">{e.isRemote ? "À distance" : e.location || "À décider"}</dd></div>
+              <div><dt className="text-[14px] text-santa-ink/70">Lieu</dt><dd className="break-words font-bold">{e.isRemote ? "À distance, par la poste" : e.location || "À décider"}</dd></div>
               <div><dt className="text-[14px] text-santa-ink/70">Organise</dt><dd className="font-bold">{isOrganizer ? "Toi" : e.organizerName}</dd></div>
               {e.signupDeadline && open && <div><dt className="text-[14px] text-santa-ink/70">Inscriptions jusqu&apos;au</dt><dd className="font-bold">{formatDate(e.signupDeadline)}</dd></div>}
             </dl>
@@ -372,7 +374,7 @@ function EditSheet({ onClose, event: e, drawn, busy, run }: { onClose: () => voi
   const earliest = [day(new Date()), day(new Date(e.exchangeDate))].sort()[0];
   const [f, setF] = useState({
     name: e.name, paper: paperFor(e).id, exchangeDate: day(new Date(e.exchangeDate)),
-    budgetMin: e.budgetMin?.toString() ?? "", budgetMax: e.budgetMax?.toString() ?? "", location: e.location ?? "", description: e.description ?? "",
+    budgetMin: e.budgetMin?.toString() ?? "", budgetMax: e.budgetMax?.toString() ?? "", location: e.location ?? "", isRemote: e.isRemote, description: e.description ?? "",
   });
   const bad = !!f.budgetMin && !!f.budgetMax && +f.budgetMin > +f.budgetMax;
   return (
@@ -389,7 +391,8 @@ function EditSheet({ onClose, event: e, drawn, busy, run }: { onClose: () => voi
             <Field label="Budget min"><Input inputMode="numeric" value={f.budgetMin} onChange={(ev) => setF({ ...f, budgetMin: digits(ev.target.value) })} /></Field>
             <Field label="Budget max" error={bad ? "Plus petit que le minimum." : null}><Input inputMode="numeric" value={f.budgetMax} onChange={(ev) => setF({ ...f, budgetMax: digits(ev.target.value) })} /></Field>
           </div>}
-          <Field label="Lieu"><Input maxLength={300} value={f.location} onChange={(ev) => setF({ ...f, location: ev.target.value })} placeholder="Chez Mamie, à 19 h" /></Field>
+          <Toggle label="Échange à distance" hint="Les cadeaux partent par la poste. Chacun donne son adresse, lue par son Secret Santa seulement." checked={f.isRemote} onChange={(isRemote) => setF({ ...f, isRemote })} />
+          {!f.isRemote && <Field label="Lieu"><Input maxLength={300} value={f.location} onChange={(ev) => setF({ ...f, location: ev.target.value })} placeholder="Chez Mamie, à 19 h" /></Field>}
           <Field label="Un mot pour le groupe"><TextArea maxLength={2000} value={f.description} onChange={(ev) => setF({ ...f, description: ev.target.value })} /></Field>
           {drawn && <p className="rounded-[20px] bg-santa-butter p-4">Le tirage ne bouge pas. Si tu changes la date ou le lieu, tout le groupe reçoit un e-mail. Le budget, lui, reste fixé : des cadeaux sont peut-être déjà achetés.</p>}
           <Btn type="submit" block loading={busy} disabled={bad || !f.name.trim() || !f.exchangeDate}>Enregistrer</Btn>

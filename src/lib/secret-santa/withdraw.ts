@@ -79,7 +79,7 @@ export async function withdraw(eventId: string, participantId: string, { replace
     // Avant le tirage, un prénom retiré par l'organisateur disparaît. Sinon on garde la trace du départ.
     if (byOrganizer && event.status === "OPEN") await tx.participant.delete({ where: { id: gone.id } });
     else {
-      await tx.participant.update({ where: { id: gone.id }, data: { status: "DECLINED", claimToken: null, giftPreferences: null } });
+      await tx.participant.update({ where: { id: gone.id }, data: { status: "DECLINED", claimToken: null, giftPreferences: null, postalAddress: null, postalAddressAt: null } });
       await tx.exclusion.deleteMany({ where: { eventId, OR: [{ aId: gone.id }, { bId: gone.id }] } });
     }
     return { affected, relaxed, newId, gone };

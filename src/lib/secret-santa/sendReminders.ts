@@ -47,6 +47,7 @@ export async function sendReminders(now = new Date()) {
       exchangeDate: p.event.exchangeDate,
       assignment: p.giving,
       emptyWishesSince: noWishes ? p.joinedAt ?? p.invitedAt : null,
+      noAddressSince: p.event.isRemote && p.userId && p.status === "JOINED" && !p.postalAddress ? p.joinedAt ?? p.invitedAt : null,
     }, now).filter((d) => !already.has(d.key) && !(d.kind === "envies" && askedForWishes.has(p.userId!)));
     if (!due.length || !(p.user?._count.pushSubscriptions || canEmail(p))) continue;
     if (due.some((d) => d.kind === "envies")) askedForWishes.add(p.userId!);
@@ -62,7 +63,7 @@ export async function sendReminders(now = new Date()) {
     const keys = claimed.map((c) => c.key);
     const m = reminderMessage(due.filter((d) => keys.includes(d.key)).map((d) => d.kind), p.event, !!p.giving?.revealedAt, now);
     const path = !p.userId ? personalPath(p.event.inviteCode, p.claimToken)
-      : m.target === "envies" ? "/wishlist" : `/evenements/${p.eventId}${m.target === "tirage" ? "/tirage" : ""}`;
+      : m.target === "envies" ? "/wishlist" : `/evenements/${p.eventId}${m.target === "tirage" ? "/tirage" : m.target === "adresse" ? "#adresse" : ""}`;
 
     if (hasPush && (await sendPush(p.userId!, { title: m.title, body: m.lines.join(" "), url: path }))) { result.push++; return; }
     if (canEmail(p) && emails < MAX_EMAILS) {

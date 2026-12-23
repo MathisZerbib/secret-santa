@@ -182,7 +182,7 @@ export default function Nouveau() {
             <details className="rounded-[24px] bg-white p-5">
               <summary className="cursor-pointer font-bold">Lieu, message, date limite</summary>
               <div className="mt-5 space-y-5">
-                <Toggle label="Échange à distance" hint="Les cadeaux partent par la poste." checked={f.isRemote} onChange={(v) => set("isRemote", v)} />
+                <Toggle label="Échange à distance" hint="Les cadeaux partent par la poste. Chacun donne son adresse, lue par son Secret Santa seulement." checked={f.isRemote} onChange={(v) => set("isRemote", v)} />
                 {!f.isRemote && <Field label="Lieu"><Input maxLength={300} value={f.location} onChange={(e) => set("location", e.target.value)} placeholder="Chez Mamie, à 19 h" /></Field>}
                 <Field label="Un mot pour le groupe"><TextArea maxLength={2000} value={f.description} onChange={(e) => set("description", e.target.value)} /></Field>
                 <Field label="Dernier jour pour rejoindre" error={badDeadline}><Input type="date" min={today} max={f.exchangeDate} value={f.signupDeadline} onChange={(e) => set("signupDeadline", e.target.value)} /></Field>
