@@ -3,7 +3,7 @@ import Head from "next/head";
 import Link from "next/link";
 import type { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth/next";
-import { Check, ExternalLink, Eye, Users } from "lucide-react";
+import { Cake, Check, ExternalLink, Eye, Users } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
 import { GroupProgress, GroupSheet } from "@/components/pwa/GiftGroup";
 import { Gift3D } from "@/components/pwa/Gift3D";
@@ -12,6 +12,7 @@ import { Seo } from "@/components/pwa/Seo";
 import { Btn, Empty, apiCall, btnClass } from "@/components/pwa/ui";
 import { WishItem, WishTag } from "@/components/pwa/Wishes";
 import { toast } from "@/hooks/use-toast";
+import { sayDay, type DayOfYear } from "@/lib/secret-santa/birthdays";
 import { isGroup, myShare, worthSharing } from "@/lib/secret-santa/giftGroup";
 import { listTitle } from "@/lib/secret-santa/listTitle";
 import { isLight, PAPERS, paperById } from "@/lib/secret-santa/papers";
@@ -20,19 +21,19 @@ import { shopLinks } from "@/lib/secret-santa/shops";
 import type { Taken } from "@/pages/api/v2/liste/[code]";
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
 
-interface PageProps { code: string; name: string | null; paper: string; items: WishItem[]; mine: boolean; image: string; invited: string | null }
+interface PageProps { code: string; name: string | null; paper: string; items: WishItem[]; mine: boolean; image: string; invited: string | null; birthday: DayOfYear | null }
 
 export const getServerSideProps: GetServerSideProps<PageProps> = async ({ params, query, req, res }) => {
   const code = String(params?.code ?? "");
   const list = await loadSharedList(code);
   if (!list) return { notFound: true };
   const session = await getServerSession(req, res, authOptions);
-  const { ownerId, name, paper, items } = list;
+  const { ownerId, name, paper, items, birthday } = list;
   return {
     props: {
       // Lien envoyé par un proche qui a lancé un groupe : la page ne dit rien de plus que ce que l'adresse contient déjà.
       invited: items.find((i) => i.id === query.groupe)?.id ?? null,
-      code, name, paper, items: items as unknown as WishItem[], mine: session?.user?.id === ownerId,
+      code, name, paper, birthday, items: items as unknown as WishItem[], mine: session?.user?.id === ownerId,
       image: `/api/og/${encodeURIComponent(code)}?liste=1&v=${listVersion(name, items.length, paper)}`,
     },
   };
@@ -53,7 +54,7 @@ function device(create: boolean): string | null {
 }
 
 /** Une liste d'envies ouverte par un lien, sans compte. */
-export default function Liste({ code, name, paper: paperId, items, mine, image, invited }: PageProps) {
+export default function Liste({ code, name, paper: paperId, items, mine, image, invited, birthday }: PageProps) {
   const paper = paperById(paperId) ?? PAPERS[0];
   const title = listTitle(name);
   const who = name ?? "Cette personne";
@@ -203,7 +204,16 @@ export default function Liste({ code, name, paper: paperId, items, mine, image, 
           </>
         )}
         {!mine && (
-          <section className="mt-12 rounded-[32px] bg-santa-pink p-6 sm:p-8">
+          <section className="mt-12 flex flex-col items-start gap-5 rounded-[32px] bg-santa-butter p-6 sm:flex-row sm:items-center sm:p-8">
+            <div className="flex-1">
+              <h2 className="font-display text-[clamp(1.8rem,6vw,2.6rem)] leading-none">{birthday ? `Son anniversaire, c'est le ${sayDay(birthday)}` : "Tu veux penser à son anniversaire ?"}</h2>
+              <p className="mt-3 max-w-[48ch] text-[17px]">{birthday ? "L'app peut te prévenir" : "Ajoute la date, et l'app te prévient"} deux semaines avant, avec le lien vers cette liste.</p>
+            </div>
+            <Link href={`/anniversaires?liste=${code}`} className={btnClass({ variant: "ink" })}><Cake aria-hidden className="h-5 w-5" />{birthday ? "Me le rappeler" : "Ajouter la date"}</Link>
+          </section>
+        )}
+        {!mine && (
+          <section className="mt-4 rounded-[32px] bg-santa-pink p-6 sm:p-8">
             <h2 className="font-display text-[clamp(1.8rem,6vw,2.6rem)] leading-none">Et toi, tu as envie de quoi ?</h2>
             <p className="mt-3 max-w-[48ch] text-[17px]">Écris ta liste en vrac, l&apos;app trouve les photos et les prix. C&apos;est gratuit.</p>
             <Link href="/wishlist" className={btnClass({}, "mt-5")}>Faire ma liste</Link>

@@ -1,4 +1,5 @@
 import { createHash } from "crypto";
+import { parseDay } from "./birthdays";
 import { listName } from "./listTitle";
 import { isOwnPhoto } from "./photo";
 import { seasonMood } from "./occasions";
@@ -10,7 +11,7 @@ export async function loadSharedList(code: string) {
   const owner = await prisma.user.findUnique({
     where: { listCode: code },
     select: {
-      id: true, name: true, nickname: true,
+      id: true, name: true, nickname: true, listBirthday: true,
       wishlistItems: {
         orderBy: { createdAt: "desc" },
         select: { id: true, title: true, description: true, url: true, imageUrl: true, category: true, priceMin: true, priceMax: true, offers: true },
@@ -21,7 +22,7 @@ export async function loadSharedList(code: string) {
   const name = listName(owner);
   const paper = paperFor({ id: owner.id, occasion: seasonMood() === "noel" ? "NOEL" : "FETE" }).id;
   const items = owner.wishlistItems.map((i) => ({ ...i, imageUrl: isOwnPhoto(i.imageUrl) ? `/api/v2/liste/${code}/photo/${i.id}?${i.imageUrl!.split("?")[1]}` : i.imageUrl }));
-  return { ownerId: owner.id, name, paper, items };
+  return { ownerId: owner.id, name, paper, items, birthday: parseDay(owner.listBirthday) };
 }
 
 /** L'adresse de l'image d'aperçu change avec ce qu'elle montre : les messageries la gardent en mémoire. */

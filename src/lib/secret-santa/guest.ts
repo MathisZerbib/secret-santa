@@ -42,10 +42,10 @@ export async function openAsGuest(req: NextApiRequest, res: NextApiResponse, eve
 /** L'invité prend un vrai compte : sa place, ses envies et ses appareils le suivent, puis l'invité disparaît. */
 export async function mergeGuest(tx: Prisma.TransactionClient, guestId: string, userId: string) {
   // Son lien de liste partagée le suit aussi, sauf si le compte a déjà des envies ou un lien : elles deviendraient visibles sans accord.
-  const guest = await tx.user.findUnique({ where: { id: guestId }, select: { listCode: true } });
+  const guest = await tx.user.findUnique({ where: { id: guestId }, select: { listCode: true, listBirthday: true } });
   if (guest?.listCode && !(await tx.wishlistItem.count({ where: { userId } }))) {
     await tx.user.update({ where: { id: guestId }, data: { listCode: null } });
-    await tx.user.updateMany({ where: { id: userId, listCode: null }, data: { listCode: guest.listCode } });
+    await tx.user.updateMany({ where: { id: userId, listCode: null }, data: { listCode: guest.listCode, listBirthday: guest.listBirthday } });
   }
   await tx.wishlistItem.updateMany({ where: { userId: guestId }, data: { userId } });
   await tx.pushSubscription.updateMany({ where: { userId: guestId }, data: { userId } });

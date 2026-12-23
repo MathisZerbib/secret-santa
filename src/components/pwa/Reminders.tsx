@@ -19,7 +19,7 @@ export function PushToggle() {
 const DISMISSED = "rappels-plus-tard";
 
 /** Proposition sur l'accueil et la page d'un groupe, tant que la personne n'a pas répondu. */
-export function ReminderCard() {
+export function ReminderCard({ title = "On te prévient tout de suite ?", text = "Une notification dès que le tirage est fait, qu'on écrit au groupe ou qu'on te pose une question. Et un rappel avant le jour J." }: { title?: string; text?: string }) {
   const { state, busy, enable } = usePush();
   const [hidden, setHidden] = useState(() => { try { return !!localStorage.getItem(DISMISSED); } catch { return false; } });
   if (hidden || (state !== "off" && state !== "install")) return null;
@@ -27,8 +27,8 @@ export function ReminderCard() {
   return (
     <section className="rounded-[28px] bg-white p-5 sm:flex sm:items-center sm:gap-6 sm:p-7">
       <div className="flex-1">
-        <h2 className="text-[19px] font-bold">On te prévient tout de suite ?</h2>
-        <p className="mt-1 max-w-[52ch] text-[16px]">{state === "install" ? HINTS.install : "Une notification dès que le tirage est fait, qu'on écrit au groupe ou qu'on te pose une question. Et un rappel avant le jour J."}</p>
+        <h2 className="text-[19px] font-bold">{title}</h2>
+        <p className="mt-1 max-w-[52ch] text-[16px]">{state === "install" ? HINTS.install : text}</p>
       </div>
       <div className="mt-4 flex flex-wrap gap-2 sm:mt-0">
         {state === "off" && <Btn size="sm" loading={busy} onClick={() => void enable()}>Me prévenir</Btn>}

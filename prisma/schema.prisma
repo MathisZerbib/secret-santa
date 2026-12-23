@@ -59,12 +59,15 @@ model User {
   termsAcceptedAt DateTime?
   // Lien public de la liste d'envies. Vide : la liste n'est pas partagée.
   listCode        String?        @unique
+  // « 03-12 » (mois-jour), montré sur la liste partagée. Donné exprès pour ça, effacé avec le lien.
+  listBirthday    String?        @db.VarChar(5)
   createdAt       DateTime       @default(now())
   organizedEvents Event[]        @relation("EventOrganizer")
   participations  Participant[]
   wishlistItems   WishlistItem[]
   productSearches ProductSearch[]
   pushSubscriptions PushSubscription[]
+  birthdays       Birthday[]
 }
 
 model VerificationToken {
@@ -337,4 +340,25 @@ model Reminder {
   sentAt        DateTime    @default(now())
 
   @@id([participantId, key])
+}
+
+// Le carnet d'anniversaires d'une personne, lu par elle seule. Ses proches n'ont pas besoin de compte.
+model Birthday {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name         String   @db.VarChar(60)
+  day          Int
+  month        Int
+  year         Int?
+  // Code de la liste partagée du proche. Gardé tel quel : s'il arrête le partage, le lien meurt ici aussi.
+  listCode     String?
+  // L'anniversaire (« 2027-03-12 ») dont le cadeau est prêt.
+  readyFor     String?  @db.VarChar(10)
+  // Dernier rappel parti, pour ne jamais l'envoyer deux fois. Clé : voir birthdays.ts.
+  lastReminder String?  @db.VarChar(20)
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+  @@index([month, day])
 }

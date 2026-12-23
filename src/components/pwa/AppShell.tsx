@@ -44,7 +44,7 @@ export default function AppShell({ title, back, publicPage, hideTabs, narrow, ac
   // Les onglets s'ouvrent sans attente : leurs données arrivent pendant que la page est calme.
   useEffect(() => {
     if (publicPage || status !== "authenticated") return;
-    const t = window.setTimeout(() => ["/api/v2/events", "/api/v2/wishlist", "/api/v2/me"].forEach(prefetchApi), 600);
+    const t = window.setTimeout(() => ["/api/v2/events", "/api/v2/wishlist", "/api/v2/me", "/api/v2/anniversaires"].forEach(prefetchApi), 600);
     return () => window.clearTimeout(t);
   }, [publicPage, status]);
 

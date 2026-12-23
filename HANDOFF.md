@@ -142,6 +142,16 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - `/api/agenda/<inviteCode>.ics` sert ce fichier sans session : l'iPhone n'ouvre pas un fichier fabriqué dans la page. N'y mettre que ce que montre déjà l'aperçu public de l'invitation, jamais un tirage ni une adresse postale.
 - L'événement est une copie : si la date du groupe change, il faut l'ajouter de nouveau.
 
+## Anniversaires des proches (23/12)
+- `/anniversaires` : un carnet privé (table `Birthday`), accessible depuis l'accueil. Un proche n'a pas besoin de compte. Règles et textes : `birthdays.ts` (testé) ; envoi : `sendBirthdays.ts`.
+- Trois rappels : 14 jours avant, 3 jours avant, le jour même. Ils partent avec les rappels quotidiens (`/api/cron/rappels`), après ceux des échanges et dans ce qui reste des 100 e-mails du passage. Plusieurs proches le même jour tiennent dans un seul message. « J'ai déjà son cadeau » (`readyFor`) coupe ceux d'avant le jour même, pour cette année seulement.
+- Pas de doublon : `lastReminder` est réservé avant l'envoi, et rendu si rien n'est parti. Une date notée à moins de 14 jours ne déclenche pas de rappel dans la foulée.
+- Le rappel ouvre la liste partagée du proche (`/liste/[code]`, liens affiliés) si elle existe et n'est pas vide, sinon `/anniversaires/[id]` : idées de cadeaux, et de quoi lui demander sa liste. Aucun lien de boutique dans un e-mail ni une notification.
+- `Birthday.listCode` garde le code de la liste, pas l'identifiant de la personne : si elle arrête le partage, le lien meurt aussi dans les carnets, et un nouveau lien n'y apparaît pas tout seul.
+- `User.listBirthday` (jour et mois, jamais l'année) : la personne l'ajoute elle-même à sa liste partagée, d'où ses proches se le font rappeler d'une touche (`?liste=<code>`). Effacé avec le lien. Ne pas montrer ailleurs une date venue d'un carnet, ni dire à un proche qu'on l'a noté.
+- Né un 29 février : fêté le 28 les autres années.
+- Un invité sans compte n'a pas de carnet : il serait effacé avec son groupe.
+
 ## Partager son déballage en vidéo (23/12)
 - Bouton « Créer une vidéo » une fois le paquet ouvert (tirage et jour J) : `ShareStory.tsx`. La vidéo (story verticale, 1080 × 1920, 8,4 s, MP4 H.264, bruitages de `sounds.ts` en AAC, avec `@mediabunny/aac-encoder` chargé seulement si l'appareil ne sait pas l'encoder) est fabriquée sur l'appareil par `story.ts` : dessin image par image dans un canvas, puis WebCodecs et `mediabunny` (gratuit, chargé seulement à ce moment). Rien ne passe par le serveur.
 - Règle à garder : `story.ts` ne reçoit jamais le prénom tiré, ni le nom du groupe. À la place du prénom, la vidéo écrit « Chut ! ».

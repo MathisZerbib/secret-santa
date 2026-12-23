@@ -5,7 +5,7 @@ import { memberPath } from "./service";
 import { dueReminders, reminderMessage, type Due } from "./reminders";
 
 /** Par passage. Gmail accepte environ 500 e-mails par jour : il en reste pour les connexions et les invitations. */
-const MAX_EMAILS = 100;
+export const MAX_EMAILS = 100;
 /** Vercel coupe à 60 s : on ne commence plus rien après ce délai, le passage suivant prend la suite. */
 const TIME_BUDGET_MS = 35_000;
 const PARALLEL = 5;
