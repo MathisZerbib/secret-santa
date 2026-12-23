@@ -37,9 +37,10 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
   - `lib/secret-santa/giftRenderer.ts` : petit moteur WebGL sans dépendance (boîte, couvercle, nœud en velours). Un seul contexte partagé, copié dans chaque `<canvas>`. Sans WebGL, l'image `cadeau.webp` s'affiche.
   - `useGiftMotion.ts` : arrivée, inertie, balancement, souplesse du nœud. La boucle s'arrête hors écran, image fixe si l'appareil demande moins d'animations.
 - Tirage (23/12) : deux scènes, chacune avec une seule boucle d'animation.
-  - `useUnwrap.ts` + `Unwrap.tsx` : ouverture du paquet. On tire sur le ruban (glisser, toucher ou bouton), le nœud se défait, le rideau rond se ferme, silence, le couvercle s'envole et le prénom sort lettre par lettre. L'explosion attend la réponse de l'API ; si elle échoue, le paquet se referme.
+  - `useUnwrap.ts` + `Unwrap.tsx` : ouverture du paquet. On tire sur le ruban (glisser, toucher ou bouton), le nœud se défait, le rideau rond se ferme, roulement, le couvercle s'envole et le prénom sort lettre par lettre. L'explosion attend la réponse de l'API ; si elle échoue, le paquet se referme.
   - `DrawCelebration.tsx` : tirage de l'organisateur. Les prénoms dansent, plongent, on mélange, puis un petit paquet par personne (12 au plus, le reste est compté). Son paquet grandit jusqu'à `restingPlace()`, la place exacte du paquet sur l'écran suivant : si la hauteur du texte de `Unwrap` change, changer aussi `COPY`.
   - `lib/secret-santa/stage.ts` : papiers (`PaperStorm`), rideau (`iris`), lettres (`leapLetters`), vibrations (Android seulement). `giftRenderer.paint()` dessine plusieurs paquets et un ruban dans un même canvas.
+  - Son (23/12) : `sounds.ts` fabrique tout avec Web Audio, sans fichier (ruban, nœud, roulement, papier, clochettes). Chaque son prend son heure de départ, donc `soundKit(ctx, sortie)` marche aussi dans un `OfflineAudioContext`. `audio.ts` : un seul contexte, réveillé au premier geste (`_app`), en pause hors des deux scènes ou si l'app passe derrière. `play()` ne fait rien si le son est coupé. `SoundToggle` : réglage gardé sur l'appareil. Le nombre de notes avant le prénom est fixe : ne pas en jouer une par lettre, la longueur du prénom s'entendrait. Sur iPhone, le mode silencieux coupe ces sons, c'est voulu.
   - Animations réduites : pas de rideau, de papiers ni de secousse, le prénom s'affiche directement.
 - `pageTransitions.ts` : fondu entre les pages (View Transitions). Il enveloppe `router.change` de Next, à vérifier après une mise à jour de Next. L'ancienne page reste affichée jusqu'aux données de la suivante ; `useApi` garde les réponses en mémoire, vidées à chaque écriture.
 - `Spinner.tsx` : chargement plein écran avec le paquet 3D.
@@ -140,6 +141,13 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - `AddToCalendar.tsx`, `calendar.ts` (testé) : un choix par agenda, car aucun format ne s'ouvre partout. Google, Outlook, Microsoft 365 et Yahoo ont leur page déjà remplie ; Apple et les autres passent par un fichier `.ics`.
 - `/api/agenda/<inviteCode>.ics` sert ce fichier sans session : l'iPhone n'ouvre pas un fichier fabriqué dans la page. N'y mettre que ce que montre déjà l'aperçu public de l'invitation, jamais un tirage ni une adresse postale.
 - L'événement est une copie : si la date du groupe change, il faut l'ajouter de nouveau.
+
+## Partager son déballage en vidéo (23/12)
+- Bouton « Créer une vidéo » une fois le paquet ouvert (tirage et jour J) : `ShareStory.tsx`. La vidéo (story verticale, 1080 × 1920, 8,4 s, MP4 H.264, sans son) est fabriquée sur l'appareil par `story.ts` : dessin image par image dans un canvas, puis WebCodecs et `mediabunny` (gratuit, chargé seulement à ce moment). Rien ne passe par le serveur.
+- Règle à garder : `story.ts` ne reçoit jamais le prénom tiré, ni le nom du groupe. À la place du prénom, la vidéo écrit « Chut ! ».
+- `story.ts` rejoue la scène de `useUnwrap.ts` à partir du temps, sans la partager : si l'ouverture change beaucoup d'allure, la vidéo est à revoir aussi. Textes entre 90 et 530 sur 640 de haut, le reste est couvert par les applis de story.
+- On partage le fichier seul, sans texte ni lien joint, pour rester compatible avec les stories ; l'adresse est écrite dans la vidéo et le bouton « Lien de l'app » la copie, pour l'autocollant de lien des stories. Textes relus pour quelqu'un qui ne connaît pas l'app : à garder clairs sans contexte.
+- Le bouton n'apparaît pas si l'appareil n'encode pas le H.264 (WebCodecs) ou n'a pas WebGL.
 
 ## Points d'attention connus
 - Supprimer un compte supprime aussi les événements qu'il organise (cascade) ; à revoir si on veut transférer l'organisation.

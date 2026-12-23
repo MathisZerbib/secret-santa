@@ -1,6 +1,8 @@
 import { useEffect, useRef, type PointerEvent } from "react";
 import { GiftRenderer, giftRenderer, type GiftPose } from "@/lib/secret-santa/giftRenderer";
+import { hush as silence, openSoundStage, play } from "@/lib/secret-santa/audio";
 import { festive, type GiftPaper } from "@/lib/secret-santa/papers";
+import type { RibbonVoice, RollVoice } from "@/lib/secret-santa/sounds";
 import { PaperStorm, buzz, clamp, easeOut, fitCanvas, iris, isCalm, mix, smooth } from "@/lib/secret-santa/stage";
 import { giftIntro } from "./useGiftMotion";
 
@@ -10,7 +12,7 @@ const LINKS = 15;
 /** Longueur du ruban au repos et une fois le nœud défait, en largeurs de boîte. */
 const SLACK = 1.22;
 const PULL = 0.92;
-/** Silence entre le nœud qui lâche et l'explosion, en secondes. */
+/** Attente entre le nœud qui lâche et l'explosion, en secondes. */
 const HUSH = 0.95;
 
 interface Place { x: number; y: number; size: number }
@@ -32,11 +34,11 @@ interface Options {
 }
 type Act = "closed" | "hush" | "open";
 
-interface Scene { auto(): void; reset(): void; settle(place: Place): void; mouth(): { x: number; y: number }; cheer(x: number, y: number, width: number): void; down(e: PointerEvent): void; move(e: PointerEvent): void; up(e: PointerEvent): void }
+interface Scene { auto(): void; reset(): void; /** Les clochettes du prénom, qui se pose dans `ms`. */ sing(ms: number): void; settle(place: Place): void; mouth(): { x: number; y: number }; cheer(x: number, y: number, width: number): void; down(e: PointerEvent): void; move(e: PointerEvent): void; up(e: PointerEvent): void }
 
 /**
  * Ouverture du paquet : on tire sur le ruban, le nœud se défait, la lumière se referme sur la boîte,
- * un silence, puis le couvercle s'envole. Une seule boucle anime paquet, ruban, rideau et papiers.
+ * un roulement, puis le couvercle s'envole. Une seule boucle anime paquet, ruban, rideau et papiers.
  */
 export function useUnwrap(options: Options) {
   const stage = useRef<HTMLDivElement>(null);
@@ -60,6 +62,10 @@ export function useUnwrap(options: Options) {
     const { paper } = opts.current;
     const papers = new PaperStorm(fx, paper);
     const calm = isCalm();
+    const leaveStage = openSoundStage();
+    let satin: RibbonVoice | null = null;
+    let drum: RollVoice | null = null;
+    let heardU = 0;
     let [raf, last, W, H] = [0, 0, 1, 1];
     let visible = true;
     let act: Act = "closed";
@@ -95,6 +101,8 @@ export function useUnwrap(options: Options) {
       // Le ruban libéré claque vers le doigt.
       rope.forEach((p, i) => { const k = 1 - i / LINKS; p.ox = p.x - (Math.sin(i) * 5 + 6 * k); p.oy = p.y - 9 * k; });
       buzz(45);
+      satin = silence(satin);
+      play((k, at) => k.snap(at));
       void opts.current.onSnap().then((ok) => { if (ok) allowed = true; else reset(); wake(); });
     };
     const boom = (now: number) => {
@@ -109,10 +117,14 @@ export function useUnwrap(options: Options) {
         papers.burst(m.x, m.y, { count: 36, speed: force * 0.7, spread: 1.7 });
       }
       buzz([30, 40, 110]);
+      drum = silence(drum);
+      play((k, at) => k.boom(at));
       sun.dataset.on = "";
       opts.current.onBoom();
     };
     const reset = () => {
+      drum = silence(drum);
+      play((k, at) => k.thud(at + 0.42, 0.7));
       act = "closed";
       u = 0; autoFrom = 0; drag = null; openAt = null; boomAt = 0;
       Object.assign(st, { y: 0, vy: 0, sq: 0, vsq: 0, ry: ANGLE, vry: 0, flex: 0, vflex: 0, vpx: 0, vpy: 0, vs: 0 });
@@ -133,7 +145,7 @@ export function useUnwrap(options: Options) {
         if (drag) goal = clamp(Math.hypot(drag.dx, drag.dy) / (S * PULL));
         else if (autoFrom) goal = calm ? 1 : smooth((now - autoFrom) / 1.25) * 1.02;
         u = clamp(calm && goal ? 1 : u + (goal - u) * (1 - Math.exp(-dt * (goal > u ? 20 : 9))));
-        if (Math.floor(u * 9) > notch) buzz(7);
+        if (Math.floor(u * 9) > notch) { buzz(7); play((k, at) => k.notch(at, u)); }
         notch = Math.floor(u * 9);
         if (u > 0.97) snap();
       }
@@ -255,6 +267,19 @@ export function useUnwrap(options: Options) {
       if (act === "open") Object.assign(pose, { bow: 0.001, lidY: 0.1 + 7 * since, lidX: 0.75 * since, lidTilt: -3.4 * since, lidTurn: -5.5 * since, lidOff: calm || since > 0.75 });
     };
 
+    /** Le satin suit le doigt, le tambour suit l'attente. */
+    const listen = (dt: number, now: number) => {
+      if (act === "closed") {
+        const speed = (u - heardU) / Math.max(dt, 0.008);
+        if (!satin && u > 0.002) satin = play((k, at) => k.ribbon(at));
+        if (satin) play((_, at) => satin?.move(at, speed, u));
+      } else if (act === "hush") {
+        drum ??= play((k, at) => k.roll(at));
+        if (drum) play((_, at) => drum?.swell(at, clamp((now - snapAt) / HUSH)));
+      }
+      heardU = u;
+    };
+
     const tick = (ms: number) => {
       raf = 0;
       const now = ms / 1000;
@@ -265,10 +290,11 @@ export function useUnwrap(options: Options) {
       const n = full > 0.02 ? 3 : 2;
       for (let i = 0; i < n; i++) step(full / n, now);
       compose(now);
+      listen(full, now);
       const knot = swing(Math.max(full, 0.001), now);
       if (act === "hush") {
         const h = now - snapAt;
-        if (thumps < 2 && h > [0.22, 0.58][thumps]) { thumps++; buzz(35); }
+        if (thumps < 2 && h > [0.22, 0.58][thumps]) { thumps++; buzz(35); play((k, at) => k.heart(at)); }
         if (allowed && h > (calm ? 0 : HUSH)) { boom(now); compose(now); }
       }
       if (act === "open" && !calm && now - boomAt < 14 && Math.random() < full * 7) { const m = mouth(); papers.ember(m.x + (Math.random() - 0.5) * st.size * 0.6, m.y); }
@@ -281,6 +307,7 @@ export function useUnwrap(options: Options) {
     scene.current = {
       auto: () => { if (act === "closed" && !autoFrom) { drag = null; autoFrom = performance.now() / 1000; wake(); } },
       reset, mouth: () => { const [m, r] = [mouth(), root.getBoundingClientRect()]; return { x: m.x + r.left, y: m.y + r.top }; },
+      sing: (ms) => { if (act === "open") play((k, at) => k.reveal(at, at + ms / 1000)); },
       settle: (place) => { openAt = place; wake(); },
       cheer: (x, y, width) => {
         if (calm || act !== "open") return;
@@ -310,9 +337,9 @@ export function useUnwrap(options: Options) {
     if (giftRenderer()?.ready(paper) !== false) tick(performance.now());
     const ro = new ResizeObserver(() => { measure(); wake(); });
     ro.observe(root);
-    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) wake(); });
+    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) wake(); else { satin = silence(satin); drum = silence(drum); } });
     io.observe(root);
-    return () => { ro.disconnect(); io.disconnect(); cancelAnimationFrame(raf); giftRenderer()?.onPaper.delete(wake); scene.current = null; };
+    return () => { silence(satin); silence(drum); leaveStage(); ro.disconnect(); io.disconnect(); cancelAnimationFrame(raf); giftRenderer()?.onPaper.delete(wake); scene.current = null; };
   }, []);
 
   const pull = {
