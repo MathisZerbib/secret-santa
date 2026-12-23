@@ -617,6 +617,11 @@
   resolved "https://registry.npmjs.org/@keyv/serialize/-/serialize-1.1.1.tgz"
   integrity sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==
 
+"@mediabunny/aac-encoder@1.66.8":
+  version "1.66.8"
+  resolved "https://registry.yarnpkg.com/@mediabunny/aac-encoder/-/aac-encoder-1.66.8.tgz#00b5fc02511146b055c8c737c361a59a210f315e"
+  integrity sha512-5hmiSA0KRHbQh8K+xvVBIjzfLQUckiNPpv8Kw9DQ7tbj0xZlTHsx9VMblF11afxnHjcsYdIHQRh+MV5djPbFCA==
+
 "@mlc-ai/web-llm@0.2.89":
   version "0.2.89"
   resolved "https://registry.yarnpkg.com/@mlc-ai/web-llm/-/web-llm-0.2.89.tgz#d98cd9852327857bed7cbe1747f0e3c8b71ecc16"

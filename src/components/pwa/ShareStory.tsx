@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Clapperboard, Copy, Download, Share2 } from "lucide-react";
+import { Clapperboard, Copy, Download, Share2, Volume2, VolumeX } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { WORDS } from "@/lib/secret-santa/occasions";
 import { CREAM, type GiftPaper } from "@/lib/secret-santa/papers";
@@ -16,23 +16,24 @@ export function useStorySupport() {
 }
 
 export interface StoryText { title: string[]; lead: string }
+interface Story { file: File; url: string; sound: boolean }
 
 /** « Créer une vidéo » : le déballage en vidéo verticale, fabriquée sur l'appareil, sans le prénom. */
 export function ShareStory({ paper, text }: { paper: GiftPaper; text: StoryText }) {
   const [open, setOpen] = useState(false);
-  const [film, setFilm] = useState<{ file: File; url: string } | null>(null);
+  const [film, setFilm] = useState<Story | null>(null);
   useEffect(() => () => { if (film) URL.revokeObjectURL(film.url); }, [film]);
   return (
     <div className="text-left">
       <Btn size="sm" variant={paper.ink === CREAM ? "cream" : "primary"} aria-haspopup="dialog" onClick={() => setOpen(true)}><Clapperboard className="h-4 w-4" />Créer une vidéo</Btn>
       <Sheet open={open} onClose={() => setOpen(false)} title="Ta vidéo à partager">
-        <Film paper={paper} text={text} film={film} onReady={(file) => setFilm({ file, url: URL.createObjectURL(file) })} />
+        <Film paper={paper} text={text} film={film} onReady={(made) => setFilm({ ...made, url: URL.createObjectURL(made.file) })} />
       </Sheet>
     </div>
   );
 }
 
-function Film({ paper, text, film, onReady }: { paper: GiftPaper; text: StoryText; film: { file: File; url: string } | null; onReady: (file: File) => void }) {
+function Film({ paper, text, film, onReady }: { paper: GiftPaper; text: StoryText; film: Story | null; onReady: (made: Omit<Story, "url">) => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
   const [round, setRound] = useState(0);
@@ -46,7 +47,7 @@ function Film({ paper, text, film, onReady }: { paper: GiftPaper; text: StoryTex
     const cv = canvas.current;
     void import("@/lib/secret-santa/story")
       .then((m) => m.makeStory(cv, paper, { title, lead, invite: `Organise ton ${WORDS[paper.mood].game} gratuitement :`, link: SITE.replace(/^https?:\/\//, "") }, stop.signal))
-      .then((file) => { if (!stop.signal.aborted) ready.current(file); })
+      .then((made) => { if (!stop.signal.aborted) ready.current(made); })
       .catch((e) => { if (stop.signal.aborted) return; console.warn("Vidéo", e); setFailed(true); });
     return () => stop.abort();
     // Le texte ne change pas pendant que la fenêtre est ouverte.
@@ -67,7 +68,7 @@ function Film({ paper, text, film, onReady }: { paper: GiftPaper; text: StoryTex
   return (
     <div className="text-center">
       {film
-        ? <video key={film.url} src={film.url} className={frame} style={{ background: paper.ground }} autoPlay={!isCalm()} controls={isCalm()} loop muted playsInline aria-label="Aperçu de ta vidéo" />
+        ? <Preview film={film} className={frame} ground={paper.ground} />
         : failed
           ? <div className={cn(frame, "flex items-center justify-center p-6 font-bold")} style={{ background: paper.ground, color: paper.ink }}>La création de la vidéo a échoué.</div>
           : <canvas ref={canvas} width={9} height={16} aria-label="Ta vidéo se dessine" role="img" className={frame} style={{ background: paper.ground }} />}
@@ -83,6 +84,26 @@ function Film({ paper, text, film, onReady }: { paper: GiftPaper; text: StoryTex
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** L'aperçu tourne en silence, comme dans une story ; un bouton fait entendre le son. */
+function Preview({ film, className, ground }: { film: Story; className: string; ground: string }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [loud, setLoud] = useState(false);
+  const calm = isCalm();
+  const toggle = () => {
+    const v = video.current;
+    if (!v) return;
+    v.muted = loud;
+    if (!loud) { v.currentTime = 0; void v.play().catch(() => {}); }
+    setLoud(!loud);
+  };
+  return (
+    <div className="relative mx-auto w-fit">
+      <video ref={video} src={film.url} className={className} style={{ background: ground }} autoPlay={!calm} controls={calm} loop muted playsInline aria-label="Aperçu de ta vidéo" />
+      {film.sound && !calm && <button type="button" onClick={toggle} aria-label={loud ? "Couper le son" : "Écouter avec le son"} className="absolute bottom-2 right-2 flex h-11 w-11 items-center justify-center rounded-full bg-santa-cream text-santa-ink">{loud ? <Volume2 className="h-5 w-5" /> : <VolumeX className="h-5 w-5" />}</button>}
     </div>
   );
 }
