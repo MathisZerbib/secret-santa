@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { Check, MessageCircleQuestion } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
+import { GiftIdeas } from "@/components/pwa/GiftIdeas";
 import { Answers, AskQuestion, questionsUrl, type Questions } from "@/components/pwa/Questions";
 import { Unwrap } from "@/components/pwa/Unwrap";
 import { Btn, Empty, LoadError, Spinner, apiCall, useApi } from "@/components/pwa/ui";
@@ -64,9 +65,9 @@ export default function Tirage() {
           <h2 className="font-display text-[clamp(2rem,6vw,3.25rem)] leading-none">De quoi {name} a envie</h2>
           {a.receiver.giftPreferences && <blockquote className="mt-5 max-w-[60ch] whitespace-pre-wrap rounded-[28px] bg-santa-pink p-5 text-[18px] leading-relaxed">{a.receiver.giftPreferences}</blockquote>}
           {questions.data && <Answers eventId={data.event.id} name={name} data={questions.data} reload={questions.reload} />}
-          {questions.data?.open && a.wishlist.length > 2 && <Btn variant="secondary" size="sm" className="mt-5" onClick={() => ask.current?.scrollIntoView({ behavior: "smooth", block: "start" })}><MessageCircleQuestion className="h-4 w-4" />Lui poser une question</Btn>}
+          {questions.data?.open && (a.wishlist.length === 0 || a.wishlist.length > 2) && <Btn variant="secondary" size="sm" className="mt-5" onClick={() => ask.current?.scrollIntoView({ behavior: "smooth", block: "start" })}><MessageCircleQuestion className="h-4 w-4" />Lui poser une question</Btn>}
           {a.wishlist.length === 0 ? (
-            !a.receiver.giftPreferences && <Empty art="moufle" title="Pas encore d'idées" text={a.receiver.hasAccount ? "Sa liste est vide pour l'instant. Repasse plus tard, ou improvise." : "Cette personne n'a pas encore rejoint le groupe avec son compte."} />
+            <GiftIdeas name={name} hasAccount={a.receiver.hasAccount} about={a.receiver.giftPreferences} budget={budget} exchangeDate={data.event.exchangeDate} />
           ) : (
             <>
               <p className="mt-4 max-w-[56ch] text-[17px] text-santa-ink/80">Réserve ce que tu prends, pour éviter les doublons. {name} n&apos;en saura rien.</p>

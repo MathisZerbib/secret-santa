@@ -57,7 +57,7 @@ export function Ideas({ wish, ideas, more, disabled, narrow, onPick }: { wish: P
 }
 
 /** La place de la photo ne bouge pas : un reflet doux en attendant, l'emoji du rayon s'il n'y en a pas. */
-function IdeaPhoto({ image, more, category, className }: { image?: string | null; more: boolean; category: string; className: string }) {
+export function IdeaPhoto({ image, more, category, className }: { image?: string | null; more: boolean; category: string; className: string }) {
   const [state, setState] = useState<{ image: string; ok: boolean } | null>(null);
   const known = state?.image === image ? state : null;
   const waiting = known ? false : image ? true : image === undefined && more;
