@@ -81,7 +81,8 @@ export function ProductSheet({ wishes, onAdded, onClose }: { wishes: ParsedWish[
   const images = (sheet?.images ?? []).filter((u) => !broken.includes(u));
   const shown = Math.min(photo, Math.max(0, images.length - 1));
   const range = offerRange(sheet?.offers ?? []);
-  const cheapest = (sheet?.offers.filter((o) => o.price !== null).length ?? 0) > 1 ? sheet!.offers[0].url : null;
+  const [first, second] = sheet?.offers ?? [];
+  const cheapest = first?.price != null && second?.price != null && first.price < second.price ? first.url : null;
   const category = sheet?.category ?? wish.category;
   const cat = CATEGORIES[category] ?? CATEGORIES.OTHER;
   const miss = hunt.state === "none" || hunt.state === "limit" || hunt.state === "error" ? MISS[hunt.state] : null;
