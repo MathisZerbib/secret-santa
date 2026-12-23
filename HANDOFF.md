@@ -45,10 +45,10 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - UI dans `ui.tsx`, sans Mantine : `Btn`, `Field`, `Input`, `Select`, `Toggle`, `Sheet` (dialog natif), `Confirm`, `useApi` (garde l'écran pendant un rechargement, signale les erreurs).
 - Animations : une seule scène forte par écran ; `prefers-reduced-motion` respecté.
 - React Bits : `ClickSpark` reste utilisé (ouverture des paquets) ; les autres composants ont laissé la place au paquet 3D.
-- Fiches produit (`/wishlist` et accueil) : « Trouver ce cadeau » ouvre `ProductSheet.tsx` (photo, résumé, prix, boutiques), à valider avant l'ajout. Une demande vague propose plusieurs modèles.
+- Fiches produit (`/wishlist` et accueil) : chaque envie est cherchée toute seule 1,1 s après la dernière frappe (`useHunts.ts`, TanStack Query : dédoublonnage, annulation, deux recherches à la fois). Sa chip passe en skeleton puis montre photo, prix et boutiques ; la toucher ouvre `ProductSheet.tsx`, à valider avant l'ajout. Une demande vague propose plusieurs modèles.
   - `productSearch.ts` : recherche web puis lecture des pages par IA avec **Keenable**, sans compte ni carte (Mathis a refusé Exa et Vercel AI Gateway). Limite par adresse IP ; si elle gêne, ajouter une clé gratuite dans `KEENABLE_API_KEY` suffit.
   - `products.ts` (testé) : un prix n'est affiché que s'il est écrit sur la page de la boutique ; boutiques françaises d'abord ; codes d'affiliation des autres retirés.
-  - `ProductSearch` : résultats gardés 2 jours, 40 recherches par jour et par personne. `WishlistItem.offers` : boutiques montrées aussi au Secret Santa.
+  - `ProductSearch` : cache partagé entre tous (clé `searchKey`), frais 2 jours, puis en secours jusqu'à 14 jours si Keenable ne répond plus. 40 recherches hors cache par jour et par personne, résultats vides compris. `WishlistItem.offers` : boutiques montrées aussi au Secret Santa.
 - Envies en langage naturel : `wishes.ts` (tri local, testé) et, en option, `wishAI.ts` (WebLLM sur l'appareil si WebGPU ; non testé sur un vrai GPU).
 
 ## Reste à faire (ordre conseillé pour Noël)

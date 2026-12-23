@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ExternalLink, Search } from "lucide-react";
 import { CATEGORIES, formatDate, formatPrice } from "@/lib/secret-santa/format";
 import { paperById, PAPERS } from "@/lib/secret-santa/papers";
-import { euros, offerRange, type ProductResult } from "@/lib/secret-santa/products";
+import { euros, offerRange } from "@/lib/secret-santa/products";
 import type { ParsedWish } from "@/lib/secret-santa/wishes";
 import { cn } from "@/lib/utils";
 import { Gift3D, Scraps } from "./Gift3D";
 import { TONE } from "./tones";
 import { Btn, Input, Sheet, apiCall } from "./ui";
+import type { Hunt, Hunts } from "./useHunts";
 
-type Hunt = { state: "searching" } | { state: "found"; result: ProductResult } | { state: "none" | "limit" | "error" };
 const paper = paperById("pois") ?? PAPERS[0];
 const STEPS = ["On fait les vitrines", "On ouvre les boutiques", "On compare les prix", "On choisit la bonne photo", "On vérifie tout"];
 const MISS = {
@@ -19,37 +19,27 @@ const MISS = {
 };
 
 /** Une fiche par envie, à valider avant l'ajout. `onClose` rend les envies qui n'ont pas été ajoutées. */
-export function ProductSheet({ wishes, onAdded, onClose }: { wishes: ParsedWish[]; onAdded: () => void; onClose: (left: ParsedWish[]) => void }) {
+export function ProductSheet({ wishes, hunts, onAdded, onClose }: { wishes: ParsedWish[]; hunts: Hunts; onAdded: () => void; onClose: (left: ParsedWish[]) => void }) {
   const [queue, setQueue] = useState(wishes);
   const [i, setI] = useState(0);
-  const [hunts, setHunts] = useState<Record<number, Hunt>>({});
   const [option, setOption] = useState(0);
   const [photo, setPhoto] = useState(0);
   const [broken, setBroken] = useState<string[]>([]);
   const [refining, setRefining] = useState(false);
   const [saving, setSaving] = useState(false);
-  const asked = useRef<Record<number, number>>({});
   const skipped = useRef<ParsedWish[]>([]);
   const top = useRef<HTMLDivElement>(null);
   const wish = queue[i];
-  const hunt: Hunt = hunts[i] ?? { state: "searching" };
+  const hunt: Hunt = hunts.of(wish) ?? { state: "searching" };
   const result = hunt.state === "found" ? hunt.result : null;
   const options = result?.options ?? [];
   const sheet = options[option] ?? null;
 
-  const search = useCallback(async (n: number, w: ParsedWish) => {
-    const turn = (asked.current[n] ?? 0) + 1;
-    asked.current[n] = turn;
-    setHunts((h) => ({ ...h, [n]: { state: "searching" } }));
-    let status = 0;
-    const found = await apiCall<ProductResult>("/api/v2/products", { method: "POST", quiet: true, body: { title: w.title, url: w.url, priceMax: w.priceMax }, onStatus: (s) => { status = s; } });
-    if (asked.current[n] !== turn) return; // une recherche plus récente est partie
-    setHunts((h) => ({ ...h, [n]: found ? { state: "found", result: found } : { state: status === 404 ? "none" : status === 429 ? "limit" : "error" } }));
-  }, []);
+  const { search } = hunts;
 
   // La fiche affichée et la suivante : on n'attend qu'une fois.
   useEffect(() => {
-    for (const n of [i, i + 1]) if (queue[n] && !asked.current[n]) void search(n, queue[n]);
+    for (const n of [i, i + 1]) if (queue[n]) search(queue[n]);
   }, [i, queue, search]);
 
   const leave = () => onClose([...skipped.current, ...queue.slice(i)]);
@@ -75,7 +65,7 @@ export function ProductSheet({ wishes, onAdded, onClose }: { wishes: ParsedWish[
     const better = { ...wish, title, url: null };
     setQueue((q) => q.map((w, n) => (n === i ? better : w)));
     setOption(0); setPhoto(0); setBroken([]); setRefining(false);
-    void search(i, better);
+    search(better);
   };
 
   const images = (sheet?.images ?? []).filter((u) => !broken.includes(u));
@@ -172,7 +162,7 @@ export function ProductSheet({ wishes, onAdded, onClose }: { wishes: ParsedWish[
 
         {hunt.state !== "searching" && (
           <div className="mt-6 flex flex-col gap-2">
-            {hunt.state === "error" && <Btn block onClick={() => void search(i, wish)}>Réessayer</Btn>}
+            {hunt.state === "error" && <Btn block onClick={() => search(wish, true)}>Réessayer</Btn>}
             <Btn block variant={miss ? "secondary" : "primary"} loading={saving} onClick={add}>{sheet ? "Oui, je l'ajoute" : "Ajouter telle quelle"}</Btn>
             <div className="flex flex-wrap justify-center gap-x-2">
               {sheet && !refining && <Btn size="sm" variant="ghost" disabled={saving} onClick={() => setRefining(true)}>Non, chercher autre chose</Btn>}

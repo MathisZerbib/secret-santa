@@ -31,7 +31,7 @@ export default function Wishlist() {
   return (
     <AppShell title="Tes envies">
       <section className="rounded-[32px] bg-santa-pink p-5 sm:p-8">
-        <p className="mb-4 max-w-[54ch] text-[17px]">Écris en vrac, avec des virgules. L&apos;app retrouve chaque cadeau avec sa photo, son prix et où l&apos;acheter. Tu n&apos;as plus qu&apos;à valider.</p>
+        <p className="mb-4 max-w-[54ch] text-[17px]">Écris en vrac, avec des virgules. Dès que tu fais une pause, l&apos;app cherche chaque cadeau : photo, prix et boutiques. Touche-le pour valider.</p>
         <QuickWishes onSaved={reload} />
       </section>
       {loading ? <Spinner /> : failed ? <LoadError onRetry={reload} /> : !data?.length ? (

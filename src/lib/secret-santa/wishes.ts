@@ -50,6 +50,18 @@ const INTRO = /^(?:et |puis |aussi |sinon |ou |j['’]aimerais(?: bien| avoir)*|
 const ONLY_DET = new RegExp(`^${DET}$`, "i");
 const DANGLING = /\s+(?:et|ou|puis|à|de|du|des|un|une|pour|avec|en|d['’])$/i;
 
+/** Clé du cache des recherches, partagé entre tous : « DJI O4 Pro » et « dji  o4 pro » n'en font qu'une. */
+export function searchKey({ title, priceMax, url }: Pick<ParsedWish, "title" | "priceMax" | "url">): string {
+  const words = fold(title).replace(/[^\p{L}\p{N}+&.]+/gu, " ").trim();
+  return [words || title.trim(), priceMax ?? "", url ?? ""].join("|").slice(0, 300);
+}
+
+/** L'inverse de parseWishes : réécrit une envie sans perdre son prix ni son lien. */
+export function wishText({ title, priceMin: min, priceMax: max, url }: ParsedWish): string {
+  const price = min !== null && max !== null ? (min === max ? `à ${min} €` : `entre ${min} et ${max} €`) : max !== null ? `à moins de ${max} €` : min !== null ? `à plus de ${min} €` : "";
+  return [title.replace(/[,;\n•]+/g, " "), price, url].filter(Boolean).join(" ");
+}
+
 /** Nombre d'envies déjà terminées dans la phrase : la dernière est peut-être encore en train de s'écrire. */
 export function closedWishes(input: string, total: number): number {
   const end = Math.max(...[...",;\n•"].map((c) => input.lastIndexOf(c)));
