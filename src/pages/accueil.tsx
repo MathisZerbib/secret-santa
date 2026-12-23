@@ -4,12 +4,17 @@ import AppShell from "@/components/pwa/AppShell";
 import EventGift, { EventSummary, isPast } from "@/components/pwa/EventGift";
 import { Gift3D } from "@/components/pwa/Gift3D";
 import { LoadError, Spinner, btnClass, useApi } from "@/components/pwa/ui";
+import { ReminderCard } from "@/components/pwa/Reminders";
 import { QuickWishes, WishItem, WishTag } from "@/components/pwa/Wishes";
 import { dodos, daysUntil, formatDate } from "@/lib/secret-santa/format";
 import { PAPERS, paperFor } from "@/lib/secret-santa/papers";
 
 /** La seule chose à faire maintenant pour ce groupe. */
 function nextAction(e: EventSummary): { label: string; href: string } {
+  if (e.status === "DRAWN" && e.myStatus === "JOINED" && e.hasRevealed) {
+    if (e.questionCount) return { label: "Répondre à mon Secret Santa", href: `/evenements/${e.id}#question` };
+    if (e.answerCount) return { label: "Lire sa réponse", href: `/evenements/${e.id}/tirage` };
+  }
   if (e.status === "DRAWN" && e.myStatus === "JOINED") return { label: e.hasRevealed ? "Revoir à qui j'offre" : "Ouvrir mon paquet", href: `/evenements/${e.id}/tirage` };
   if (e.isOrganizer && e.status === "OPEN") return { label: e.participantCount < 3 ? "Inviter du monde" : "Préparer le tirage", href: `/evenements/${e.id}` };
   return { label: "Voir le groupe", href: `/evenements/${e.id}` };
@@ -25,8 +30,8 @@ export default function Accueil() {
   if (events.failed) return <AppShell><LoadError onRetry={events.reload} /></AppShell>;
 
   const active = (events.data ?? []).filter((e) => !isPast(e));
-  // Un paquet jamais ouvert passe avant tout, puis l'échange le plus proche.
-  const main = active.find((e) => e.status === "DRAWN" && e.myStatus === "JOINED" && !e.hasRevealed) ?? active[0];
+  // Un paquet jamais ouvert passe avant tout, puis une question en attente, puis l'échange le plus proche.
+  const main = active.find((e) => e.status === "DRAWN" && e.myStatus === "JOINED" && !e.hasRevealed) ?? active.find((e) => e.questionCount || e.answerCount) ?? active[0];
   const others = active.filter((e) => e !== main);
   const first = me.data?.displayName.split(" ")[0];
   const paper = main ? paperFor(main) : PAPERS[0];
@@ -65,6 +70,7 @@ export default function Accueil() {
           <div className="settle grid gap-4 md:grid-cols-2">{[main, ...others].filter(Boolean).slice(0, 4).map((e) => <EventGift key={e!.id} e={e!} />)}</div>
         </section>
       )}
+      {main && <ReminderCard />}
       {!wishes.loading && !wishes.failed && (
         <section className="mt-12">
           <div className="mb-4 flex items-end justify-between gap-4">
