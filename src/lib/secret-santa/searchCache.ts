@@ -5,7 +5,13 @@ const DAY = 86_400_000;
 const KEPT = 14 * DAY; // sert encore si la recherche est indisponible
 
 /** Les pistes partagent la table des fiches, sous une clé que `searchKey` ne peut pas produire. */
-export const IDEAS = "idees:";
+const IDEAS = "idees:";
+/** Le numéro change avec le classement des pistes, pour ne pas resservir l'ancien. */
+export const ideasKey = (key: string) => `${IDEAS}2:${key}`;
+
+/** Complète un résultat déjà gardé. */
+export const amendSearch = (key: string, result: unknown) =>
+  prisma.productSearch.updateMany({ where: { query: key.slice(0, 300) }, data: { result: result as Prisma.InputJsonObject } });
 
 /** Cache partagé entre tous les utilisateurs, avec une limite par jour et par personne pour les recherches hors cache. */
 export async function cachedSearch<T>({ userId, key, fresh, perDay, isEmpty, run }: { userId: string; key: string; fresh: number; perDay: number; isEmpty: (r: T) => boolean; run: () => Promise<T> }): Promise<T> {

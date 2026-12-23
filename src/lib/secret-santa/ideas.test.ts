@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { close, findIdeas, type SearchHit } from "./ideas";
+import { close, findIdeas, likeness, type SearchHit } from "./ideas";
 import { parseWishes, wishText } from "./wishes";
 
 const hit = (url: string, title: string, snippet = ""): SearchHit => ({ url, title, snippet });
@@ -18,7 +18,7 @@ test("« drone gerpc » propose des modèles nommés, avec le prix du tableau d'
     hit("https://www.studiosport.fr/drone-geprc-cinelog35.html", "Drone GEPRC CineLog35 V2 | StudioSport", "En stock 611 €"),
     hit("https://exemple.fr/c/drones", "Tous les drones FPV", "Pas de lien ici"),
   ]);
-  assert.deepEqual(r.ideas, [{ name: "GEPRC Racer FPV Racing Drone PNP", price: 299 }, { name: "Drone GEPRC CineLog35 V2", price: 611, url: "https://www.studiosport.fr/drone-geprc-cinelog35.html" }]);
+  assert.deepEqual(r.ideas, [{ name: "GEPRC Racer FPV Racing Drone PNP", price: 299, shop: "Shop" }, { name: "Drone GEPRC CineLog35 V2", price: 611, url: "https://www.studiosport.fr/drone-geprc-cinelog35.html" }]);
   assert.equal(r.precise, false);
 });
 
@@ -54,4 +54,22 @@ test("les pièces détachées sont écartées, sauf si on les demande", () => {
   const hits = [hit("https://a.fr/p/1", "Récepteur GEPRC ELRS Nano"), hit("https://b.fr/p/2", "GEPRC Cinebot35 ELRS")];
   assert.deepEqual(names("Drone geprc elrs", hits), ["GEPRC Cinebot35 ELRS"]);
   assert.ok(names("Récepteur geprc elrs", hits).includes("Récepteur GEPRC ELRS Nano"));
+});
+
+test("la taille demandée est respectée, même collée à son unité", () => {
+  const hits = [
+    hit("https://a.fr/p/1", "Drone GEPRC Cinebot35 O4 Pro", "Cinewhoop 3.5\" livré monté"),
+    hit("https://a.fr/p/2", "Drone GEPRC TriPro6 O4 Pro", "En stock"),
+    hit("https://b.com/p/3", "Drone GEPRC Mark5 O4 Pro", "Dans la catégorie des 5\""),
+    hit("https://c.com/p/4", "Drone GEPRC Racer O4 Pro", "En stock"),
+  ];
+  assert.deepEqual(names("Drone gerpc 5pouces o4 pro", hits), ["Drone GEPRC Mark5 O4 Pro", "Drone GEPRC Racer O4 Pro"]);
+  // Rien à la bonne taille : mieux vaut montrer ce qui existe.
+  assert.deepEqual(names("Drone gerpc 5pouces o4 pro", hits.slice(0, 1)), ["Drone GEPRC Cinebot35 O4 Pro"]);
+  assert.deepEqual(names("Ssd samsung 1to", [hit("https://a.fr/p/1", "SSD Samsung 990 Pro 2 To"), hit("https://b.fr/p/2", "SSD Samsung 990 Evo 1 To")]), ["SSD Samsung 990 Evo 1 To"]);
+});
+
+test("une annonce ressemble à un produit si sa référence y est", () => {
+  assert.equal(likeness("Casque Sony WH-1000XM5", { url: "https://a.fr/p/1", title: "Casque Sony WH-1000XM4" }), 0);
+  assert.equal(likeness("Casque Sony WH-1000XM5", { url: "https://a.fr/casque-sony-wh-1000xm5", title: "Offre" }), 1);
 });

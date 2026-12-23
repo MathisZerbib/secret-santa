@@ -1,6 +1,7 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { searchProduct } from "./productSearch";
+import { addPhotos, searchProduct } from "./productSearch";
+import type { Idea } from "./ideas";
 import type { ProductResult } from "./products";
 
 const real = globalThis.fetch;
@@ -46,4 +47,23 @@ test("tout en panne : une erreur, pas « rien trouvé »", async () => {
   await assert.rejects(searchProduct("casque", null, null));
   fake([], {}, true);
   await assert.rejects(searchProduct("casque", null, null));
+});
+
+test("les photos des pistes : celle de la page, sinon une autre annonce du même produit, jamais une bannière", async () => {
+  const images: Record<string, object> = {
+    [a]: { image: "https://a.fr/xm5.jpg" },
+    [b]: { images: [{ url: "https://b.fr/promo-noel.jpg" }] },
+    "https://d.fr/casque-sony-ch720": { image: "https://d.fr/ch720.jpg" },
+  };
+  globalThis.fetch = (async (at: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    if (at.includes("/search")) return Response.json({ results: [{ url: "https://d.fr/casque-sony-ch720", title: "Casque Sony CH720" }, { url: c, title: "Casque Sony XM4" }] });
+    return Response.json({ results: [{ url: body.urls[0], status: "ok", ...images[body.urls[0]] }] });
+  }) as typeof fetch;
+  const ideas: Idea[] = [{ name: "Casque Sony XM5", price: null, url: a }, { name: "Casque Sony CH720", price: null, url: b }, { name: "Enceinte JBL Flip6", price: null }, { name: "Quatrième", price: null, url: a }];
+  let sent = 0;
+  assert.equal(await addPhotos(ideas, () => { sent++; }), true);
+  assert.deepEqual(ideas.map((i) => i.image), ["https://a.fr/xm5.jpg", "https://d.fr/ch720.jpg", null, undefined]);
+  assert.equal(sent, 3);
+  assert.equal(await addPhotos(ideas, () => { sent++; }), false); // déjà cherchées
 });

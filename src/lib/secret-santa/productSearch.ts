@@ -3,9 +3,9 @@
  * `KEENABLE_API_KEY` est facultative : une clé gratuite donne à l'app son propre quota
  * au lieu de celui, partagé, de l'adresse IP du serveur.
  */
-import { findIdeas, type IdeaResult, type SearchHit } from "./ideas";
+import { findIdeas, likeness, mentions, TOP, type Idea, type IdeaResult, type SearchHit } from "./ideas";
 import { splitNot } from "./refine";
-import { buildResult, isFrench, PRODUCT_CATEGORIES, webUrl, withinBudget, type PageReading, type ProductResult } from "./products";
+import { buildResult, isFrench, photosOf, PRODUCT_CATEGORIES, webUrl, withinBudget, type PageReading, type ProductResult } from "./products";
 
 const PAGES = 7;
 const SKIP = /(^|\.)(keenable\.ai|youtube\.com|reddit\.com|facebook\.com|instagram\.com|tiktok\.com|pinterest\.\w+|wikipedia\.org|ebay\.\w+|leboncoin\.fr|vinted\.\w+|backmarket\.\w+|idealo\.\w+|ledenicheur\.fr|dealabs\.com|quechoisir\.org)$/;
@@ -65,6 +65,54 @@ export async function searchIdeas({ title, wants, max, min }: { title: string; w
   const found = await call<Found>("search", { query: shopping(all, max, min), max_results: 15, snippet_max_length: 900 }, 8_000);
   const base = splitNot(title);
   return findIdeas(base.text || title, found.results ?? [], { max, min, not: splitNot(all).not, wants: splitNot(wants).text });
+}
+
+const PATIENCE = 9_000; // au-delà, la piste reste sans photo jusqu'à la prochaine visite
+const SLOW = 2_500; // une page plus lente que ça : on cherche la photo ailleurs en même temps
+
+const NO_PHOTO = /(^|\.)(keenable\.ai|youtube\.com|reddit\.com|facebook\.com|instagram\.com|tiktok\.com)$/;
+
+/** La photo d'une page, sans lecture par IA : une à deux secondes. */
+async function pagePhoto(url: string, name: string): Promise<string | null> {
+  const got = await call<Read>("fetch", { urls: [url], content: { max_chars: 100, images: 6 } }, 6_000);
+  const r = got.results?.[0];
+  if (r?.status !== "ok") return null;
+  // Si la page ne déclare pas sa photo, une bannière peut venir en premier : l'adresse doit parler du produit.
+  const [declared] = photosOf({ url, text: "", image: r.image });
+  return declared ?? photosOf({ url, text: "", images: (r.images ?? []).map((x) => x.url) }).find((u) => mentions(name, new URL(u).pathname)) ?? null;
+}
+
+type Photo = { image: string; url: string };
+async function photoOf(idea: Idea): Promise<Photo | null> {
+  const from = async (url: string): Promise<Photo> => {
+    const image = await pagePhoto(url, idea.name);
+    if (!image) throw new Error("page sans photo");
+    return { image, url };
+  };
+  const elsewhere = async () => {
+    const found = await call<Found>("search", { query: `${idea.name} ${idea.shop ?? ""}`.trim(), max_results: 10, snippet_max_length: 180 }, 6_000);
+    const same = (found.results ?? []).map((h) => ({ url: h.url, like: likeness(idea.name, h) })).filter((h) => h.like >= 0.5 && h.url !== idea.url && !NO_PHOTO.test(webUrl(h.url)?.hostname ?? "keenable.ai")).sort((a, b) => b.like - a.like);
+    return Promise.any(same.slice(0, 4).map((h) => from(h.url)));
+  };
+  const own = idea.url ? from(idea.url) : Promise.reject(new Error("piste sans page"));
+  const late = new Promise<null>((resolve) => { setTimeout(() => resolve(null), SLOW); });
+  const first = await Promise.race([own.catch(() => null), late]);
+  // Une lecture bloquée passe souvent au deuxième essai.
+  return first ?? Promise.any([own, elsewhere(), ...(idea.url ? [from(idea.url)] : [])]).catch(() => null);
+}
+
+/** Complète les premières pistes avec leur photo. `onPhoto` est appelé à chaque réponse. Rend vrai si quelque chose a changé. */
+export async function addPhotos(ideas: Idea[], onPhoto: () => void): Promise<boolean> {
+  const missing = ideas.slice(0, TOP).filter((i) => i.image === undefined);
+  await Promise.all(missing.map(async (idea) => {
+    const photo = await Promise.race([photoOf(idea), new Promise<undefined>((resolve) => { setTimeout(() => resolve(undefined), PATIENCE); })]);
+    if (photo === undefined) return;
+    // Deux produits avec la même photo : c'est l'image du site, pas celle du produit.
+    idea.image = photo && !ideas.some((i) => i.image === photo.image) ? photo.image : null;
+    if (idea.image) idea.url ??= photo?.url;
+    onPhoto();
+  }));
+  return missing.length > 0;
 }
 
 const ENOUGH = 11_000; // après ce délai, deux boutiques suffisent : on n'attend plus les pages lentes

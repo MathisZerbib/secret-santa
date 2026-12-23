@@ -132,7 +132,7 @@ export function QuickWishes({ onSaved, autoFocus }: { onSaved: () => void; autoF
             const origin = before[searchKey(w)];
             const locked = busy || !!aiStep;
             return hunt?.state === "ideas" ? (
-              <li key={i} className="col-span-full min-w-0"><IdeasCard wish={w} ideas={hunt.ideas} disabled={locked} onPick={(c, from) => pick(i, c, from)} /></li>
+              <li key={i} className="col-span-full min-w-0"><IdeasCard wish={w} ideas={hunt.ideas} more={hunt.more} disabled={locked} onPick={(c, from) => pick(i, c, from)} /></li>
             ) : (
               <li key={i} className="relative min-w-0">
                 <HuntChip wish={w} hunt={hunt} disabled={locked} inset={!!origin} onOpen={() => setOpen({ list: [w], rest: wishes.filter((_, n) => n !== i) })} />
@@ -169,7 +169,7 @@ export function QuickWishes({ onSaved, autoFocus }: { onSaved: () => void; autoF
 }
 
 /** Trop vague pour chercher un prix : l'app propose d'abord des produits précis. */
-function IdeasCard({ wish, ideas, disabled, onPick }: { wish: ParsedWish; ideas: Idea[]; disabled?: boolean; onPick: (w: ParsedWish, from?: { wish: ParsedWish; idea: Idea }) => void }) {
+function IdeasCard({ wish, ideas, more, disabled, onPick }: { wish: ParsedWish; ideas: Idea[]; more: boolean; disabled?: boolean; onPick: (w: ParsedWish, from?: { wish: ParsedWish; idea: Idea }) => void }) {
   return (
     <div className="unfold rounded-[24px] bg-white">
       <div className="min-h-0 overflow-hidden p-2">
@@ -180,7 +180,7 @@ function IdeasCard({ wish, ideas, disabled, onPick }: { wish: ParsedWish; ideas:
             <span className="mt-1 block text-[14px] text-santa-ink/70">Tu penses à quoi ?</span>
           </p>
         </div>
-        <div className="mt-2"><Ideas wish={wish} ideas={ideas} disabled={disabled} onPick={onPick} /></div>
+        <div className="mt-2"><Ideas wish={wish} ideas={ideas} more={more} disabled={disabled} onPick={onPick} /></div>
       </div>
     </div>
   );
@@ -192,9 +192,9 @@ function HuntChip({ wish, hunt, disabled, inset, onOpen }: { wish: ParsedWish; h
   const [loaded, setLoaded] = useState<string | null>(null);
   const options = hunt?.state === "found" ? hunt.result.options : [];
   const searching = hunt?.state === "searching";
-  const image = options[0]?.images.find((u) => !broken.includes(u));
   const category = options[0]?.category ?? wish.category;
   const idea = hunt?.state === "searching" ? hunt.idea : undefined;
+  const image = (options[0]?.images ?? (idea?.image ? [idea.image] : [])).find((u) => !broken.includes(u));
   const asked = formatPrice(wish.priceMin, wish.priceMax);
   const range = offerRange(options.flatMap((o) => o.offers));
   const price = range.min === null ? "Prix sur le site" : options.length > 1 ? `dès ${euros(range.min)}` : formatPrice(range.min, range.max);

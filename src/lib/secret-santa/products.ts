@@ -113,7 +113,7 @@ export function cleanOffers(v: unknown): Offer[] {
 }
 
 const NOT_A_PHOTO = /logo|icon|decline|placeholder|sprite|banner|badge|payment|no-?(image|photo)|fr-default|\.(svg|gif)$/i;
-function photosOf(p: PageReading): string[] {
+export function photosOf(p: PageReading): string[] {
   const listed = new Set(p.images ?? []);
   const read = webUrl(p.answer?.image);
   const ok = read && (listed.has(String(p.answer?.image)) || /\.(jpe?g|png|webp|avif)$/i.test(read.pathname)) ? read : null;
