@@ -49,6 +49,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
   - `productSearch.ts` : recherche web puis lecture des pages par IA avec **Keenable**, sans compte ni carte (Mathis a refusé Exa et Vercel AI Gateway). Limite par adresse IP ; si elle gêne, ajouter une clé gratuite dans `KEENABLE_API_KEY` suffit.
   - `products.ts` (testé) : un prix n'est affiché que s'il est écrit sur la page de la boutique ; boutiques françaises d'abord ; codes d'affiliation des autres retirés.
   - `ProductSearch` : cache partagé entre tous (clé `searchKey`), frais 2 jours, puis en secours jusqu'à 14 jours si Keenable ne répond plus. 40 recherches hors cache par jour et par personne, résultats vides compris. `WishlistItem.offers` : boutiques montrées aussi au Secret Santa.
+  - Photos : `PhotoPicker.tsx` (photos trouvées, la sienne, lien ou collage), ouvert en touchant la photo dans la fiche, la liste ou « Modifier ». Une photo importée est réduite sur l'appareil (200 Ko max, `photo.ts`) et gardée dans Neon (`WishPhoto`), servie par `/api/v2/wishlist/[id]/photo` à son propriétaire et à son Secret Santa seulement. `WishlistItem.photos` garde les photos trouvées.
 - Envies en langage naturel : `wishes.ts` (tri local, testé) et, en option, `wishAI.ts` (WebLLM sur l'appareil si WebGPU ; non testé sur un vrai GPU).
 
 ## Reste à faire (ordre conseillé pour Noël)

@@ -205,6 +205,9 @@ model WishlistItem {
   priceMax     Int?
   // Boutiques trouvées par la recherche : [{ shop, url, price }].
   offers       Json?
+  // Autres photos trouvées par la recherche, pour en changer d'un geste : [url].
+  photos       Json?
+  ownPhoto     WishPhoto?
   // Réservation discrète par le Secret Santa, invisible pour le propriétaire.
   reservedById String?
   reservedBy   Participant? @relation("Reservation", fields: [reservedById], references: [id], onDelete: SetNull)
@@ -212,6 +215,14 @@ model WishlistItem {
   updatedAt    DateTime     @updatedAt
 
   @@index([userId])
+}
+
+// Photo prise ou importée par la personne. À part, pour ne pas alourdir les listes.
+model WishPhoto {
+  itemId String       @id
+  item   WishlistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  type   String       @db.VarChar(20)
+  data   Bytes
 }
 
 // Fiches produit déjà cherchées : évite de repayer la même recherche et limite le nombre par jour.
