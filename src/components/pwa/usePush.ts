@@ -67,7 +67,7 @@ export function usePush() {
       if (permission !== "granted") { setState(permission === "denied" ? "denied" : "off"); return; }
       const ok = await subscribe(false);
       setState(ok ? "on" : "off");
-      if (ok) toast({ title: "Rappels activés sur cet appareil" });
+      if (ok) toast({ title: "Notifications activées sur cet appareil" });
     } catch (e) {
       console.warn("Notifications", e);
       setState("off");

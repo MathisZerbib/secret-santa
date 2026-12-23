@@ -52,7 +52,6 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
-// Prêt pour l'étape 3 (notifications push).
 self.addEventListener("push", (event) => {
   const data = event.data ? event.data.json() : {};
   event.waitUntil(

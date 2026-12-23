@@ -152,7 +152,7 @@ export const AskQuestion = forwardRef<HTMLElement, Props & { name: string; hasAc
     setText("");
     await reload();
     setState(undefined);
-    toast({ title: "Question envoyée", description: r.notified ? `${name} reçoit un e-mail, sans ton nom.` : `${name} la verra en ouvrant le groupe.` });
+    toast({ title: "Question envoyée", description: r.notified ? `On prévient ${name} tout de suite, sans dire ton nom.` : `${name} la verra en ouvrant le groupe.` });
   };
 
   return (

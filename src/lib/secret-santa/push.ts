@@ -32,14 +32,18 @@ export function isPushEndpoint(v: unknown): v is string {
   }
 }
 
-/** Notifie tous les appareils d'une personne. Vrai si au moins un service a accepté le message. */
-export async function sendPush(userId: string, message: { title: string; body: string; url: string }): Promise<boolean> {
+/**
+ * Notifie tous les appareils d'une personne. Vrai si au moins un service a accepté le message.
+ * `now` : réveille un téléphone en veille, et attend trois jours un téléphone éteint.
+ */
+export async function sendPush(userId: string, message: { title: string; body: string; url: string }, { now = false } = {}): Promise<boolean> {
   const devices = await prisma.pushSubscription.findMany({ where: { userId } });
   const base = appUrl();
   const sent = await Promise.all(devices.map(async (d) => {
     try {
       await sendNotification({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, JSON.stringify(message), {
-        TTL: 86_400,
+        TTL: now ? 3 * 86_400 : 86_400,
+        urgency: now ? "high" : "normal",
         timeout: 10_000,
         vapidDetails: { subject: base.startsWith("https:") ? base : "https://example.com", ...vapidKeys() },
       });
