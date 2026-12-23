@@ -7,6 +7,7 @@ import { DRAW_TIME, DrawCelebration } from "@/components/pwa/DrawCelebration";
 import { Leaving, PersonSheet, Unveil } from "@/components/pwa/GroupChanges";
 import { Gift3D } from "@/components/pwa/Gift3D";
 import { PaperPicker } from "@/components/pwa/PaperPicker";
+import { ReminderCard } from "@/components/pwa/Reminders";
 import { QuestionBox, questionsUrl, type Questions } from "@/components/pwa/Questions";
 import { ShareLink } from "@/components/pwa/ShareLink";
 import { Avatar, Btn, Card, Confirm, Field, Input, LoadError, Select, Sheet, Spinner, TextArea, apiCall, btnClass, useApi } from "@/components/pwa/ui";
@@ -27,7 +28,7 @@ interface Detail {
     unveiled: boolean; canUnveil: boolean;
   };
   isOrganizer: boolean;
-  emailRecipientCount?: number;
+  recipientCount?: number;
   me: { id: string; status: string; giftPreferences: string | null; santaWaiting: boolean } | null;
   participants: Person[];
   exclusions: Array<[string, string]>;
@@ -176,6 +177,7 @@ export default function EventPage() {
       <div className="mt-6 grid items-start gap-6 lg:mt-10 lg:grid-cols-[1.5fr_1fr] lg:gap-8">
         <div className="space-y-6">
           {me && questions.data && <QuestionBox eventId={e.id} data={questions.data} reload={questions.reload} />}
+          {me && !settled && <ReminderCard />}
           {isOrganizer && !me && open && (
             <Card className="!bg-santa-butter">
               <p className="text-[19px] font-bold">{mine ? `« ${mine.displayName} », c'est toi ?` : "Et toi, tu joues ?"}</p>
@@ -283,7 +285,7 @@ export default function EventPage() {
       </Sheet>
 
       {sheet === "rules" && <RulesSheet onClose={() => setSheet(null)} people={active} exclusions={data.exclusions} pName={pName} busy={busy} check={check.data} run={run} />}
-      {sheet === "message" && <MessageSheet onClose={() => setSheet(null)} api={api} count={data.emailRecipientCount ?? 0} />}
+      {sheet === "message" && <MessageSheet onClose={() => setSheet(null)} api={api} count={data.recipientCount ?? 0} />}
       {sheet === "edit" && <EditSheet onClose={() => setSheet(null)} event={e} drawn={!open} busy={busy} run={run} />}
       <Confirm open={sheet === "delete"} onClose={() => setSheet(null)} title="Supprimer le groupe ?" text="Le groupe, la liste des participants et le tirage seront effacés pour tout le monde." action="Supprimer"
         onConfirm={async () => { if (await apiCall(api, { method: "DELETE" })) await router.replace("/evenements"); }} />
@@ -341,14 +343,14 @@ function MessageSheet({ onClose, api, count }: { onClose: () => void; api: strin
     const r = await apiCall<{ sent: number; failed: number }>(`${api}/announcements`, { method: "POST", body: { message: text } });
     setBusy(false);
     if (!r) return;
-    toast(r.sent ? { title: `Envoyé à ${r.sent} personne${r.sent > 1 ? "s" : ""}`, description: r.failed ? `${r.failed} e-mail${r.failed > 1 ? "s" : ""} en échec.` : undefined } : { title: "Aucun e-mail n'est parti", variant: "destructive" });
+    toast(r.sent ? { title: `Envoyé à ${r.sent} personne${r.sent > 1 ? "s" : ""}`, description: r.failed ? `${r.failed} envoi${r.failed > 1 ? "s" : ""} en échec.` : undefined } : { title: "Le message n'est pas parti", variant: "destructive" });
     if (r.sent) onClose();
   };
   return (
     <Sheet open onClose={onClose} title="Écrire au groupe">
       {count ? (
         <>
-          <Field label="Ton message" hint={`Part par e-mail à ${count} personne${count > 1 ? "s" : ""}, chacune séparément.`}><TextArea rows={5} maxLength={1200} value={text} onChange={(e) => setText(e.target.value)} placeholder="On se retrouve à 18 h chez Mamie. N'oubliez pas vos cadeaux !" /></Field>
+          <Field label="Ton message" hint={`Part à ${count} personne${count > 1 ? "s" : ""}, par e-mail et en notification sur les téléphones qui l'acceptent.`}><TextArea rows={5} maxLength={1200} value={text} onChange={(e) => setText(e.target.value)} placeholder="On se retrouve à 18 h chez Mamie. N'oubliez pas vos cadeaux !" /></Field>
           <Btn block className="mt-5" loading={busy} disabled={!text.trim()} onClick={send}><Send className="h-5 w-5" />Envoyer</Btn>
         </>
       ) : <p className="text-[17px]">Personne n&apos;a encore d&apos;adresse e-mail dans ce groupe. Les adresses arrivent quand les participants rejoignent avec leur compte.</p>}
@@ -381,7 +383,7 @@ function EditSheet({ onClose, event: e, drawn, busy, run }: { onClose: () => voi
           </div>}
           <Field label="Lieu"><Input maxLength={300} value={f.location} onChange={(ev) => setF({ ...f, location: ev.target.value })} placeholder="Chez Mamie, à 19 h" /></Field>
           <Field label="Un mot pour le groupe"><TextArea maxLength={2000} value={f.description} onChange={(ev) => setF({ ...f, description: ev.target.value })} /></Field>
-          {drawn && <p className="rounded-[20px] bg-santa-butter p-4">Le tirage ne bouge pas. Si tu changes la date ou le lieu, tout le groupe reçoit un e-mail. Le budget, lui, reste fixé : des cadeaux sont peut-être déjà achetés.</p>}
+          {drawn && <p className="rounded-[20px] bg-santa-butter p-4">Le tirage ne bouge pas. Si tu changes la date ou le lieu, tout le groupe est prévenu. Le budget, lui, reste fixé : des cadeaux sont peut-être déjà achetés.</p>}
           <Btn type="submit" block loading={busy} disabled={bad || !f.name.trim() || !f.exchangeDate}>Enregistrer</Btn>
         </form>
     </Sheet>
