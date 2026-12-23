@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/router";
-import { Check } from "lucide-react";
+import { Check, MessageCircleQuestion } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
+import { Answers, AskQuestion, questionsUrl, type Questions } from "@/components/pwa/Questions";
 import { Unwrap } from "@/components/pwa/Unwrap";
 import { Btn, Empty, LoadError, Spinner, apiCall, useApi } from "@/components/pwa/ui";
 import { WishItem, WishTag } from "@/components/pwa/Wishes";
@@ -27,6 +28,8 @@ export default function Tirage() {
   const [open, setOpen] = useState(false);
   const [busyItem, setBusyItem] = useState<string | null>(null);
   const wishes = useRef<HTMLElement>(null);
+  const ask = useRef<HTMLElement>(null);
+  const questions = useApi<Questions>(id ? questionsUrl(id) : null);
 
   const back = `/evenements/${id}`;
   if (loading) return <AppShell back={back}><Spinner /></AppShell>;
@@ -60,6 +63,8 @@ export default function Tirage() {
         <section ref={wishes} className="scroll-mt-6 pt-10 md:scroll-mt-20">
           <h2 className="font-display text-[clamp(2rem,6vw,3.25rem)] leading-none">De quoi {name} a envie</h2>
           {a.receiver.giftPreferences && <blockquote className="mt-5 max-w-[60ch] whitespace-pre-wrap rounded-[28px] bg-santa-pink p-5 text-[18px] leading-relaxed">{a.receiver.giftPreferences}</blockquote>}
+          {questions.data && <Answers eventId={data.event.id} name={name} data={questions.data} reload={questions.reload} />}
+          {questions.data?.open && a.wishlist.length > 2 && <Btn variant="secondary" size="sm" className="mt-5" onClick={() => ask.current?.scrollIntoView({ behavior: "smooth", block: "start" })}><MessageCircleQuestion className="h-4 w-4" />Lui poser une question</Btn>}
           {a.wishlist.length === 0 ? (
             !a.receiver.giftPreferences && <Empty art="moufle" title="Pas encore d'idées" text={a.receiver.hasAccount ? "Sa liste est vide pour l'instant. Repasse plus tard, ou improvise." : "Cette personne n'a pas encore rejoint le groupe avec son compte."} />
           ) : (
@@ -74,6 +79,7 @@ export default function Tirage() {
               </div>
             </>
           )}
+          {questions.data?.open && <AskQuestion ref={ask} eventId={data.event.id} name={name} hasAccount={a.receiver.hasAccount} data={questions.data} reload={questions.reload} />}
         </section>
       )}
     </AppShell>

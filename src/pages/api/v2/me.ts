@@ -55,6 +55,8 @@ export default api({
     await prisma.$transaction([
       prisma.giftPhoto.deleteMany({ where: { assignment: { receiver: { userId: u.id } } } }),
       prisma.assignment.updateMany({ where: { receiver: { userId: u.id } }, data: { thanks: null } }),
+      // Avant de délier le compte : ses questions et ses réponses sont des textes personnels.
+      prisma.question.deleteMany({ where: { OR: [{ asker: { userId: u.id } }, { target: { userId: u.id } }] } }),
       // Participations anonymisées (pour ne pas casser les tirages des autres).
       prisma.participant.updateMany({ where: { userId: u.id }, data: { email: null, giftPreferences: null, displayName: "Compte supprimé" } }),
       prisma.user.delete({ where: { id: u.id } }),

@@ -11,6 +11,10 @@ import { PAPERS, paperFor } from "@/lib/secret-santa/papers";
 /** La seule chose à faire maintenant pour ce groupe. */
 function nextAction(e: EventSummary): { label: string; href: string } {
   if (e.santaWaiting) return { label: "Découvrir mon Secret Santa", href: `/evenements/${e.id}/jour-j` };
+  if (e.status === "DRAWN" && e.myStatus === "JOINED" && e.hasRevealed) {
+    if (e.questionCount) return { label: "Répondre à mon Secret Santa", href: `/evenements/${e.id}#question` };
+    if (e.answerCount) return { label: "Lire sa réponse", href: `/evenements/${e.id}/tirage` };
+  }
   if (e.status === "DRAWN" && e.myStatus === "JOINED") return { label: e.hasRevealed ? "Revoir à qui j'offre" : "Ouvrir mon paquet", href: `/evenements/${e.id}/tirage` };
   if (e.isOrganizer && e.status === "OPEN") return { label: e.participantCount < 3 ? "Inviter du monde" : "Préparer le tirage", href: `/evenements/${e.id}` };
   return { label: "Voir le groupe", href: `/evenements/${e.id}` };
@@ -26,8 +30,8 @@ export default function Accueil() {
   if (events.failed) return <AppShell><LoadError onRetry={events.reload} /></AppShell>;
 
   const active = (events.data ?? []).filter((e) => !isPast(e));
-  // Un secret levé passe avant tout, puis un paquet jamais ouvert, puis l'échange le plus proche.
-  const main = active.find((e) => e.santaWaiting) ?? active.find((e) => e.status === "DRAWN" && e.myStatus === "JOINED" && !e.hasRevealed) ?? active[0];
+  // Un secret levé passe avant tout, puis un paquet jamais ouvert, puis une question en attente, puis l'échange le plus proche.
+  const main = active.find((e) => e.santaWaiting) ?? active.find((e) => e.status === "DRAWN" && e.myStatus === "JOINED" && !e.hasRevealed) ?? active.find((e) => e.questionCount || e.answerCount) ?? active[0];
   const others = active.filter((e) => e !== main);
   const first = me.data?.displayName.split(" ")[0];
   const paper = main ? paperFor(main) : PAPERS[0];

@@ -131,6 +131,7 @@ model Event {
   participants         Participant[]
   exclusions           Exclusion[]
   assignments          Assignment[]
+  questions            Question[]
   createdAt            DateTime      @default(now())
   updatedAt            DateTime      @updatedAt
 
@@ -158,6 +159,8 @@ model Participant {
   exclusionsA     Exclusion[]       @relation("ExclusionA")
   exclusionsB     Exclusion[]       @relation("ExclusionB")
   reservations    WishlistItem[]    @relation("Reservation")
+  questionsAsked    Question[]      @relation("Asker")
+  questionsReceived Question[]      @relation("Target")
 
   @@unique([eventId, userId])
   @@unique([eventId, email])
@@ -205,6 +208,27 @@ model GiftPhoto {
   type         String     @db.VarChar(20)
   data         Bytes
   updatedAt    DateTime   @updatedAt
+}
+
+// Question anonyme d'un Secret Santa à la personne qu'il a tirée. `askerId` ne sort jamais de l'API.
+model Question {
+  id         String       @id @default(cuid())
+  eventId    String
+  event      Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  askerId    String?
+  asker      Participant? @relation("Asker", fields: [askerId], references: [id], onDelete: SetNull)
+  targetId   String
+  target     Participant  @relation("Target", fields: [targetId], references: [id], onDelete: Cascade)
+  text       String       @db.VarChar(300)
+  // Vide alors que `answeredAt` est rempli : la personne a préféré ne pas répondre.
+  answer     String?      @db.VarChar(600)
+  answeredAt DateTime?
+  seenAt     DateTime?
+  createdAt  DateTime     @default(now())
+
+  @@index([eventId])
+  @@index([askerId])
+  @@index([targetId])
 }
 
 model WishlistItem {
