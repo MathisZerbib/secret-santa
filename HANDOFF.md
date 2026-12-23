@@ -135,6 +135,11 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - Hors Noël, la personne qui offre s'appelle « ami secret » (`WORDS`) ; « Secret Santa » reste le nom de l'app. Les objets en velours laissent la place à des paquets (`Toy`), la neige à des confettis.
 - `DayField.tsx` remplace `<input type="date">` : passer de décembre à janvier y gardait l'année en cours, donc une date passée, refusée.
 
+## Mettre dans mon agenda (23/12)
+- `AddToCalendar.tsx`, `calendar.ts` (testé) : un choix par agenda, car aucun format ne s'ouvre partout. Google, Outlook, Microsoft 365 et Yahoo ont leur page déjà remplie ; Apple et les autres passent par un fichier `.ics`.
+- `/api/agenda/<inviteCode>.ics` sert ce fichier sans session : l'iPhone n'ouvre pas un fichier fabriqué dans la page. N'y mettre que ce que montre déjà l'aperçu public de l'invitation, jamais un tirage ni une adresse postale.
+- L'événement est une copie : si la date du groupe change, il faut l'ajouter de nouveau.
+
 ## Points d'attention connus
 - Supprimer un compte supprime aussi les événements qu'il organise (cascade) ; à revoir si on veut transférer l'organisation.
 - Pas encore de tests d'API/E2E (seul l'algorithme est testé).

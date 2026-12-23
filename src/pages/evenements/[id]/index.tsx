@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { CalendarPlus, Copy, LogOut, Mail, MessageCircle, Pencil, Plus, Send, Settings2, Share2, Trash2, X } from "lucide-react";
+import { Copy, LogOut, Mail, MessageCircle, Pencil, Plus, Send, Settings2, Share2, Trash2, X } from "lucide-react";
+import { AddToCalendar } from "@/components/pwa/AddToCalendar";
 import AppShell, { BackLink } from "@/components/pwa/AppShell";
 import { DRAW_TIME, DrawCelebration } from "@/components/pwa/DrawCelebration";
 import { Leaving, PersonSheet, Unveil } from "@/components/pwa/GroupChanges";
@@ -14,7 +15,6 @@ import { GiftsReady, MyGiftReady } from "@/components/pwa/GiftReady";
 import { ShareLink } from "@/components/pwa/ShareLink";
 import { Avatar, Btn, Card, Confirm, Field, Input, LoadError, Select, Sheet, Spinner, TextArea, Toggle, apiCall, btnClass, useApi } from "@/components/pwa/ui";
 import { toast } from "@/hooks/use-toast";
-import { downloadCalendar } from "@/lib/secret-santa/calendar";
 import { daysUntil, dodos, formatBudget, formatDate } from "@/lib/secret-santa/format";
 import { isLight, paperFor } from "@/lib/secret-santa/papers";
 import { moodOf, OCCASION, WORDS, type Occasion } from "@/lib/secret-santa/occasions";
@@ -263,7 +263,7 @@ export default function EventPage() {
               {e.signupDeadline && open && <div><dt className="text-[14px] text-santa-ink/70">Inscriptions jusqu&apos;au</dt><dd className="font-bold">{formatDate(e.signupDeadline)}</dd></div>}
             </dl>
             {(e.description || e.rules) && <p className="mt-4 whitespace-pre-wrap break-words border-t-2 border-dashed border-santa-ink/15 pt-4">{[e.description, e.rules].filter(Boolean).join("\n\n")}</p>}
-            {!settled && !missed && <Btn size="sm" variant="secondary" className="mt-5" onClick={() => downloadCalendar(e, inviteUrl)}><CalendarPlus className="h-4 w-4" />Mettre dans mon agenda</Btn>}
+            {!settled && !missed && <AddToCalendar event={e} url={inviteUrl} />}
           </Card>
           {(isOrganizer || (me && !settled)) && (
             <div className="flex flex-col items-start gap-1">
