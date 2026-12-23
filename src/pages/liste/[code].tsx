@@ -3,14 +3,16 @@ import Head from "next/head";
 import Link from "next/link";
 import type { GetServerSideProps } from "next";
 import { getServerSession } from "next-auth/next";
-import { Check, ExternalLink, Eye } from "lucide-react";
+import { Check, ExternalLink, Eye, Users } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
+import { GroupProgress, GroupSheet } from "@/components/pwa/GiftGroup";
 import { Gift3D } from "@/components/pwa/Gift3D";
 import { PaidNote } from "@/components/pwa/PaidNote";
 import { Seo } from "@/components/pwa/Seo";
 import { Btn, Empty, apiCall, btnClass } from "@/components/pwa/ui";
 import { WishItem, WishTag } from "@/components/pwa/Wishes";
 import { toast } from "@/hooks/use-toast";
+import { isGroup, myShare, worthSharing } from "@/lib/secret-santa/giftGroup";
 import { listTitle } from "@/lib/secret-santa/listTitle";
 import { isLight, PAPERS, paperById } from "@/lib/secret-santa/papers";
 import { listVersion, loadSharedList } from "@/lib/secret-santa/sharedList";
@@ -18,9 +20,9 @@ import { shopLinks } from "@/lib/secret-santa/shops";
 import type { Taken } from "@/pages/api/v2/liste/[code]";
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
 
-interface PageProps { code: string; name: string | null; paper: string; items: WishItem[]; mine: boolean; image: string }
+interface PageProps { code: string; name: string | null; paper: string; items: WishItem[]; mine: boolean; image: string; invited: string | null }
 
-export const getServerSideProps: GetServerSideProps<PageProps> = async ({ params, req, res }) => {
+export const getServerSideProps: GetServerSideProps<PageProps> = async ({ params, query, req, res }) => {
   const code = String(params?.code ?? "");
   const list = await loadSharedList(code);
   if (!list) return { notFound: true };
@@ -28,6 +30,8 @@ export const getServerSideProps: GetServerSideProps<PageProps> = async ({ params
   const { ownerId, name, paper, items } = list;
   return {
     props: {
+      // Lien envoyé par un proche qui a lancé un groupe : la page ne dit rien de plus que ce que l'adresse contient déjà.
+      invited: items.find((i) => i.id === query.groupe)?.id ?? null,
       code, name, paper, items: items as unknown as WishItem[], mine: session?.user?.id === ownerId,
       image: `/api/og/${encodeURIComponent(code)}?liste=1&v=${listVersion(name, items.length, paper)}`,
     },
@@ -49,7 +53,7 @@ function device(create: boolean): string | null {
 }
 
 /** Une liste d'envies ouverte par un lien, sans compte. */
-export default function Liste({ code, name, paper: paperId, items, mine, image }: PageProps) {
+export default function Liste({ code, name, paper: paperId, items, mine, image, invited }: PageProps) {
   const paper = paperById(paperId) ?? PAPERS[0];
   const title = listTitle(name);
   const who = name ?? "Cette personne";
@@ -57,9 +61,11 @@ export default function Liste({ code, name, paper: paperId, items, mine, image }
   // Rien n'est montré d'office : la personne à qui est la liste ouvre souvent son propre lien sans être connectée.
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  // L'envie dont le groupe est ouvert à l'écran.
+  const [sharing, setSharing] = useState<WishItem | null>(null);
   const seen = `ss-liste-${code}`;
 
-  const send = useCallback(async (body: { action: "look" | "take" | "leave"; itemId?: string; all?: boolean }, quiet = false) => {
+  const send = useCallback(async (body: { action: "look" | "take" | "leave" | "join" | "buy"; itemId?: string; all?: boolean; name?: string; amount?: string; goal?: string }, quiet = false) => {
     const key = device(!quiet);
     if (!key) {
       if (!quiet) toast({ title: "Réservation impossible", description: "Ton navigateur bloque la mémoire du site. Essaie hors navigation privée.", variant: "destructive" });
@@ -82,20 +88,33 @@ export default function Liste({ code, name, paper: paperId, items, mine, image }
       setTaken(r);
       setAll(true);
       try { localStorage.setItem(seen, "1"); } catch { /* sera redemandé */ }
-      if (!Object.values(r).includes("other")) toast({ title: "Personne d'autre n'a encore réservé" });
+      if (!Object.values(r).some((t) => t === "other" || (isGroup(t) && !myShare(t)))) toast({ title: "Personne d'autre n'a encore réservé" });
     }
     setBusy(null);
+  };
+  /** Une action sur une envie. Renvoie son nouvel état, `undefined` si elle est libre, `null` en cas d'échec. */
+  const act = async (w: WishItem, body: Parameters<typeof send>[0]) => {
+    const r = await send({ ...body, itemId: w.id });
+    if (!r) return null;
+    setTaken((t) => { const next = { ...t }; delete next[w.id]; return { ...next, ...r }; });
+    if (r[w.id] === "other") toast({ title: "Quelqu'un l'offre déjà", description: "Choisis une autre envie." });
+    return r[w.id];
   };
   const toggle = async (w: WishItem) => {
-    const leaving = taken[w.id] === "me";
     setBusy(w.id);
-    const r = await send({ action: leaving ? "leave" : "take", itemId: w.id });
-    if (r) {
-      setTaken((t) => { const next = { ...t }; delete next[w.id]; return { ...next, ...r }; });
-      if (r[w.id] === "other") toast({ title: "Quelqu'un l'offre déjà", description: "Choisis une autre envie." });
-    }
+    const t = await act(w, { action: taken[w.id] === "me" ? "leave" : "take" });
+    // Des proches se groupent déjà : on propose de les rejoindre.
+    if (t && isGroup(t)) setSharing(w);
     setBusy(null);
   };
+  const openGroup = async (w: WishItem) => {
+    setBusy(`groupe-${w.id}`);
+    const t = await act(w, { action: "look" });
+    if (t !== null && t !== "other") setSharing(w);
+    setBusy(null);
+  };
+  const invitedItem = !mine && items.find((w) => w.id === invited);
+  const joined = (w: WishItem) => { const t = taken[w.id]; return isGroup(t) && !!myShare(t); };
 
   const cards = items.map((w) => ({ w, shops: shopLinks(w.title, w.category, undefined, [w.url ?? "", ...(w.offers ?? []).map((o) => o.url)]).slice(0, 2) }));
   const count = `${items.length} idée${items.length > 1 ? "s" : ""}`;
@@ -127,6 +146,15 @@ export default function Liste({ code, name, paper: paperId, items, mine, image }
       }>
         {!items.length ? <div className="mt-6"><Empty art="botte" title="Rien pour l'instant" text={mine ? "Ajoute tes envies, elles apparaîtront ici." : `${who} n'a pas encore noté d'envie. Garde le lien et repasse plus tard.`} /></div> : (
           <>
+            {invitedItem && !joined(invitedItem) && (
+              <section className="mt-6 flex flex-col gap-4 rounded-[28px] bg-santa-butter p-5 sm:flex-row sm:items-center sm:p-6">
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-[19px] font-bold">On t&apos;invite à un cadeau commun</h2>
+                  <p className="mt-1 max-w-[56ch] break-words">Des proches veulent offrir «&nbsp;{invitedItem.title}&nbsp;» à {name ?? "cette personne"}. Regarde qui participe, et ajoute ton montant si tu veux.</p>
+                </div>
+                <Btn variant="ink" loading={busy === `groupe-${invitedItem.id}`} onClick={() => openGroup(invitedItem)}><Users aria-hidden className="h-5 w-5" />Voir qui participe</Btn>
+              </section>
+            )}
             {!mine && !all && (
               <div className="mt-6 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
                 <Btn variant="secondary" loading={busy === "all"} onClick={showAll}><Eye aria-hidden className="h-5 w-5" />Voir ce qui est déjà pris</Btn>
@@ -135,23 +163,43 @@ export default function Liste({ code, name, paper: paperId, items, mine, image }
             )}
             <PaidNote shops={cards.flatMap((c) => c.shops)} className="mt-6 max-w-[70ch]" />
             <div className="settle mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {cards.map(({ w, shops }) => (
-                <WishTag key={w.id} item={w}
-                  extra={shops.length > 0 && taken[w.id] !== "other" && (
-                    <p className="flex flex-wrap items-center gap-x-4 px-4 pb-3 text-[14px]">
+              {cards.map(({ w, shops }) => {
+                const state = taken[w.id];
+                const group = isGroup(state) ? state : null;
+                const share = group && myShare(group);
+                return <WishTag key={w.id} item={w}
+                  extra={<>
+                    {shops.length > 0 && state !== "other" && <p className="flex flex-wrap items-center gap-x-4 px-4 pb-3 text-[14px]">
                       <span className="text-santa-ink/70">Chercher sur</span>
                       {shops.map((s) => (
                         <a key={s.shop} href={s.url} target="_blank" rel={`noopener nofollow${s.paid ? " sponsored" : ""}`} className="inline-flex min-h-11 items-center gap-1.5 font-bold underline-offset-4 hover:underline">
                           {s.shop}{s.paid && <span className="font-normal">(rémunéré)</span>}<ExternalLink aria-hidden className="h-3.5 w-3.5" />
                         </a>
                       ))}
-                    </p>
-                  )}
-                  footer={mine ? undefined : taken[w.id] === "other"
+                    </p>}
+                    {group && <GroupProgress group={group} className="px-4 pb-4" />}
+                  </>}
+                  footer={mine ? undefined : state === "other"
                     ? <span className="ml-auto flex min-h-11 items-center font-bold text-santa-ink/65">Déjà pris</span>
-                    : <Btn size="sm" className="ml-auto" loading={busy === w.id} variant={taken[w.id] ? "green" : "secondary"} aria-pressed={!!taken[w.id]} aria-label={`${taken[w.id] ? "Je l'offre" : "Je m'en occupe"} : ${w.title}`} onClick={() => toggle(w)}>{taken[w.id] ? <><Check aria-hidden className="h-4 w-4" />Je l&apos;offre</> : "Je m'en occupe"}</Btn>} />
-              ))}
+                    : group
+                    ? <Btn size="sm" className="ml-auto" loading={busy === `groupe-${w.id}`} variant={share ? "green" : "secondary"} aria-label={`${share ? `Je participe, ${share.amount} €` : "Participer"} : ${w.title}`} onClick={() => openGroup(w)}><Users aria-hidden className="h-4 w-4" />{share ? `Je participe : ${share.amount} €` : "Participer"}</Btn>
+                    : <div className="ml-auto flex flex-wrap justify-end gap-2">
+                        {worthSharing(w) && <Btn size="sm" variant="ghost" loading={busy === `groupe-${w.id}`} aria-label={`L'offrir à plusieurs : ${w.title}`} onClick={() => openGroup(w)}><Users aria-hidden className="h-4 w-4" />L&apos;offrir à plusieurs</Btn>}
+                        <Btn size="sm" loading={busy === w.id} variant={state ? "green" : "secondary"} aria-pressed={!!state} aria-label={`${state ? "Réservé par toi" : "Je l'offre"} : ${w.title}`} onClick={() => toggle(w)}>{state ? <><Check aria-hidden className="h-4 w-4" />Réservé par toi</> : "Je l'offre"}</Btn>
+                      </div>} />;
+              })}
             </div>
+            {sharing && (
+              <GroupSheet key={sharing.id} item={sharing} state={taken[sharing.id]} who={name ?? "cette personne"}
+                url={`${window.location.origin}/liste/${code}?groupe=${sharing.id}`} onClose={() => setSharing(null)}
+                onJoin={async (b) => {
+                  const t = await act(sharing, { action: "join", ...b });
+                  if (t === "other") setSharing(null);
+                  return !!t && isGroup(t);
+                }}
+                onBuy={() => act(sharing, { action: "buy" })}
+                onLeave={async () => { if ((await act(sharing, { action: "leave" })) !== null) setSharing(null); }} />
+            )}
           </>
         )}
         {!mine && (

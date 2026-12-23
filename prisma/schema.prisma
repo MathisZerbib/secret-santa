@@ -273,10 +273,26 @@ model WishlistItem {
   reservedBy   Participant? @relation("Reservation", fields: [reservedById], references: [id], onDelete: SetNull)
   // Prise par un proche depuis la liste partagée : empreinte du code de son appareil. Invisible pour le propriétaire.
   takenKey     String?      @db.VarChar(64)
+  // Cadeau à plusieurs : prix visé. `takenKey` est alors l'appareil de la personne qui achète. Invisible pour le propriétaire.
+  groupGoal    Int?
+  shares       GiftShare[]
   createdAt    DateTime     @default(now())
   updatedAt    DateTime     @updatedAt
 
   @@index([userId])
+}
+
+// La part annoncée par un proche dans un cadeau à plusieurs. Rien n'est payé dans l'app. Invisible pour le propriétaire de la liste.
+model GiftShare {
+  itemId    String
+  item      WishlistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  // Empreinte du code de l'appareil, comme `takenKey` : ne sort jamais de l'API.
+  key       String       @db.VarChar(64)
+  name      String       @db.VarChar(40)
+  amount    Int
+  createdAt DateTime     @default(now())
+
+  @@id([itemId, key])
 }
 
 // Photo prise ou importée par la personne. À part, pour ne pas alourdir les listes.
