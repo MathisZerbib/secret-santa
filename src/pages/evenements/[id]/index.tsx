@@ -152,8 +152,8 @@ export default function EventPage() {
             {main.cta && <div className="mt-6 flex flex-wrap gap-3">{main.cta}</div>}
           </div>
           <div className="order-1 -mt-5 flex justify-center md:order-2 md:m-0">
-            <Gift3D paper={paper} size={150} className="md:hidden" />
-            <Gift3D paper={paper} size={230} turnable className="hidden md:block" />
+            <Gift3D hero paper={paper} size={150} className="md:hidden" />
+            <Gift3D hero paper={paper} size={230} turnable className="hidden md:block" />
           </div>
         </div>
       </div>

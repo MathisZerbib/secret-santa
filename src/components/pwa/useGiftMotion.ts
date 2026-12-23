@@ -64,6 +64,7 @@ export function useGiftMotion(options: Options) {
     const render = (pose: GiftPose) => {
       const gift = giftRenderer();
       if (!gift) { el.dataset.flat = ""; return; }
+      el.dataset.in = "";
       const W = opts.current.size;
       const next = opts.current.open || s.current.lid > 0.01 ? OPENED : CLOSED;
       if (next !== view || W !== drawnSize) {
@@ -88,14 +89,15 @@ export function useGiftMotion(options: Options) {
       raf = 0;
       const st = s.current;
       const p = opts.current;
+      if (giftRenderer()?.ready(p.paper) === false) return; // onPaper relancera
       if (still.matches) {
         if (!st.drag) st.ry = p.angle;
         st.lid = p.open ? 1 : 0;
-        el.dataset.in = "";
         render({ ry: st.ry * RAD, rx: TILT * RAD, y: 0, squash: 0, lid: st.lid, lidY: 0, lidTilt: 0, bow: 1, twist: 0, flex: 0 });
         return;
       }
-      if (!born) { born = now; el.dataset.in = ""; }
+      // L'arrivée animée ne se joue que sur la première page ; ensuite le paquet est déjà posé.
+      if (!born) born = "moved" in document.documentElement.dataset ? now - INTRO * 1000 : now;
       // Deux petits pas par image : les ressorts restent stables si le téléphone rame.
       const dt = Math.min(0.04, (now - (last || now)) / 1000) / 2;
       last = now;
@@ -138,7 +140,10 @@ export function useGiftMotion(options: Options) {
     };
     const start = () => { if (visible && !raf) { last = 0; raf = requestAnimationFrame(tick); } };
     wake.current = start;
-    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) { giftRenderer()?.onPaper.add(start); start(); } }, { threshold: 0.2 });
+    giftRenderer()?.onPaper.add(start);
+    // Première image tout de suite, avant même que la page soit montrée.
+    if ("moved" in document.documentElement.dataset && el.offsetParent) tick(performance.now());
+    const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) start(); }, { threshold: 0.2 });
     io.observe(el);
     return () => { io.disconnect(); cancelAnimationFrame(raf); giftRenderer()?.onPaper.delete(start); wake.current = () => {}; };
   }, []);

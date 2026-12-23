@@ -88,8 +88,8 @@ function Hero({ authed }: { authed: boolean }) {
           </form>
         </div>
         <div className="relative mt-4 flex justify-center lg:mt-0">
-          <Gift3D paper={paper} size={210} turnable move="spin" className="lg:hidden" />
-          <Gift3D paper={paper} size={350} turnable move="spin" className="hidden lg:block" />
+          <Gift3D hero paper={paper} size={210} turnable move="spin" className="lg:hidden" />
+          <Gift3D hero paper={paper} size={350} turnable move="spin" className="hidden lg:block" />
           <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-[24%] flex justify-center"><div className="tag max-w-[74%]"><p className={`rotate-[-5deg] truncate rounded-[14px] px-5 py-3 font-display text-[22px] shadow-[0_10px_24px_-10px_rgba(61,5,17,.6)] lg:text-[28px] ${light ? "bg-santa-ink text-santa-cream" : "bg-santa-cream text-santa-ink"}`}>{name.trim() || "Noël chez Mamie"}</p></div></div>
         </div>
       </div>

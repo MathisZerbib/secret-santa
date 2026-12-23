@@ -5,7 +5,7 @@ import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
 import { ChevronLeft, Gift, Heart, Home, User } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Spinner } from "./ui";
+import { Spinner, prefetchApi } from "./ui";
 
 const TABS = [
   { href: "/accueil", label: "Accueil", icon: Home },
@@ -35,6 +35,13 @@ export default function AppShell({ title, back, publicPage, hideTabs, narrow, ac
     if (!publicPage && status === "unauthenticated") router.replace(`/connexion?callbackUrl=${encodeURIComponent(router.asPath)}`);
   }, [publicPage, status, router]);
 
+  // Les onglets s'ouvrent sans attente : leurs données arrivent pendant que la page est calme.
+  useEffect(() => {
+    if (publicPage || status !== "authenticated") return;
+    const t = window.setTimeout(() => ["/api/v2/events", "/api/v2/wishlist", "/api/v2/me"].forEach(prefetchApi), 600);
+    return () => window.clearTimeout(t);
+  }, [publicPage, status]);
+
   const ready = publicPage || status === "authenticated";
   const tabs = !hideTabs && !publicPage;
   const width = narrow ? "max-w-2xl" : "max-w-6xl";
@@ -43,7 +50,7 @@ export default function AppShell({ title, back, publicPage, hideTabs, narrow, ac
     <div className="flex min-h-[100dvh] flex-col bg-santa-blush text-santa-ink">
       {title && <Head><title>{`${title} · Secret Santa`}</title></Head>}
       {tabs && (
-        <nav aria-label="Navigation principale" className="fixed inset-x-0 bottom-0 z-40 bg-santa-ink pb-[env(safe-area-inset-bottom)] text-santa-cream md:sticky md:inset-auto md:top-0 md:w-full md:pb-0">
+        <nav aria-label="Navigation principale" style={{ viewTransitionName: "onglets" }} className="fixed inset-x-0 bottom-0 z-40 bg-santa-ink pb-[env(safe-area-inset-bottom)] text-santa-cream md:sticky md:inset-auto md:top-0 md:w-full md:pb-0">
           <div className="mx-auto flex max-w-6xl items-center md:h-[68px] md:gap-2 md:px-8">
             <Link href="/accueil" className="mr-auto hidden font-display text-[24px] md:block">Secret Santa</Link>
             {TABS.map(({ href, label, icon: Icon }) => {

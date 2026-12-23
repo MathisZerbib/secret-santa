@@ -75,14 +75,14 @@ export default function Connexion() {
       <aside className="relative flex flex-col overflow-hidden bg-santa-pink px-5 pt-[calc(1rem+env(safe-area-inset-top))] lg:p-10">
         <Link href="/" className="relative z-10 inline-flex min-h-11 items-center self-start font-display text-[24px]">Secret Santa</Link>
         <div className="flex flex-1 items-center justify-center">
-          <Gift3D paper={paper} size={118} className="-mt-5 lg:hidden" />
-          <Gift3D paper={paper} size={320} turnable className="hidden lg:block" />
+          <Gift3D hero paper={paper} size={118} className="-mt-5 lg:hidden" />
+          <Gift3D hero paper={paper} size={320} turnable className="hidden lg:block" />
         </div>
       </aside>
 
       <main className="flex justify-center bg-santa-cream px-5 pb-[calc(2rem+env(safe-area-inset-bottom))] pt-9 lg:items-center">
         <div className="settle w-full max-w-md">
-          {status === "loading" || (status === "authenticated" && !consentError) ? <Spinner /> : verify ? (
+          {status === "loading" || (status === "authenticated" && !consentError) ? <Spinner inline /> : verify ? (
             <div className="rise">
               <h1 className="font-display text-[clamp(2.6rem,9vw,4rem)] leading-[0.95]">Regarde tes mails</h1>
               <p className="mt-4 text-[18px]">Le lien de connexion vient de partir. Il marche pendant 24 heures. Rien reçu ? Jette un œil aux indésirables.</p>

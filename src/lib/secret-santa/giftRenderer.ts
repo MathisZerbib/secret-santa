@@ -1,4 +1,4 @@
-import type { GiftPaper } from "./papers";
+import { PAPERS, type GiftPaper } from "./papers";
 
 /**
  * Rendu WebGL des paquets cadeaux. Un seul contexte est partagé par tous les paquets de la page
@@ -195,7 +195,7 @@ class GiftRenderer {
   gl: WebGLRenderingContext;
   private parts: Record<string, [number, number]>;
   private u: Record<string, WebGLUniformLocation | null> = {};
-  private papers = new Map<string, { tex: WebGLTexture; aspect: number }>();
+  private papers = new Map<string, { tex: WebGLTexture; aspect: number; ready: boolean }>();
   /** Papiers arrivés après coup : les paquets immobiles doivent se redessiner. */
   onPaper = new Set<() => void>();
 
@@ -227,13 +227,15 @@ class GiftRenderer {
     });
     for (const name of ["uModel", "uRoom", "uView", "uSoft", "uBow", "uMat", "uTex", "uTile", "uCam"]) this.u[name] = gl.getUniformLocation(prog, name);
     gl.enable(gl.DEPTH_TEST);
+    // Tous les motifs d'un coup : aucun paquet n'apparaît d'abord uni.
+    PAPERS.forEach((p) => this.paper(p));
   }
 
   private paper(p: GiftPaper) {
     const known = this.papers.get(p.id);
     if (known) return known;
     const gl = this.gl;
-    const entry = { tex: gl.createTexture()!, aspect: 1 };
+    const entry = { tex: gl.createTexture()!, aspect: 1, ready: false };
     this.papers.set(p.id, entry);
     const rgb = [1, 3, 5].map((k) => parseInt(p.base.slice(k, k + 2), 16));
     gl.bindTexture(gl.TEXTURE_2D, entry.tex);
@@ -249,11 +251,14 @@ class GiftRenderer {
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, tile);
       gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      entry.ready = true;
       this.onPaper.forEach((f) => f());
     };
     img.src = p.image.slice(5, -2); // url("…")
     return entry;
   }
+
+  ready(p: GiftPaper) { return this.paper(p).ready; }
 
   draw(target: HTMLCanvasElement, p: GiftPaper, pose: GiftPose, view: GiftView) {
     const gl = this.gl;
