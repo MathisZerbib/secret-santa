@@ -20,7 +20,20 @@ export interface GiftPose {
   /** Souplesse du nœud : retard en rotation et affaissement. */
   twist: number;
   flex: number;
+  /** Ruban tiré : 0 nœud entier, 1 boucles entièrement défaites. */
+  untie?: number;
+  /** Lumière qui sort de la boîte, de 0 à 1. */
+  glow?: number;
+  /** Couvercle projeté : bascule vers l'arrière et dérive latérale. */
+  lidTurn?: number;
+  lidX?: number;
+  /** Couvercle parti, on ne le dessine plus. */
+  lidOff?: boolean;
 }
+/** Un paquet dans une scène : centre et largeur en pixels CSS. */
+export interface GiftSprite { paper: GiftPaper; pose: GiftPose; x: number; y: number; size: number }
+/** Ruban libre : points en pixels, profondeur z et vrille en radians. */
+export interface GiftRibbon { points: Array<{ x: number; y: number; z: number; roll: number }>; width: number; x: number; y: number; size: number }
 /** Zone dessinée autour du centre du paquet, en largeurs de boîte. */
 export interface GiftView { x: number; top: number; bottom: number }
 
@@ -85,11 +98,13 @@ class Mesh {
 
 const VERT = `
 attribute vec3 aPos; attribute vec3 aNor; attribute vec2 aUv;
-uniform mat4 uModel, uRoom; uniform vec3 uView; uniform vec2 uSoft; uniform float uBow;
+uniform mat4 uModel, uRoom; uniform vec3 uView; uniform vec2 uSoft; uniform float uBow, uShift, uUntie;
 varying vec3 vNor, vPos, vEye; varying vec2 vUv;
 void main() {
   vec3 p = aPos; vec3 n = aNor;
   float r = length(p.xz);
+  // Les boucles rentrent dans le cœur du nœud, les pans retombent.
+  if (aUv.x > 1.5) p.y -= uUntie * r * 0.25; else p *= 1.0 - uUntie * 0.9;
   p *= uBow;
   float a = uSoft.x * r; float c = cos(a), s = sin(a);
   p.xz = mat2(c, -s, s, c) * p.xz; n.xz = mat2(c, -s, s, c) * n.xz;
@@ -99,16 +114,17 @@ void main() {
   vNor = mat3(uRoom[0].xyz, uRoom[1].xyz, uRoom[2].xyz) * (mat3(uModel[0].xyz, uModel[1].xyz, uModel[2].xyz) * n);
   vPos = p; vEye = q.xyz; vUv = aUv;
   float w = 1.0 - q.z / ${CAMERA.toFixed(1)};
-  gl_Position = vec4(q.x / uView.x, (q.y - uView.y * w) / uView.z, -q.z * 0.3, w);
+  gl_Position = vec4((q.x - uShift * w) / uView.x, (q.y - uView.y * w) / uView.z, -q.z * 0.3, w);
 }`;
 
 const FRAG = `
 precision highp float;
 varying vec3 vNor, vPos, vEye; varying vec2 vUv;
-uniform int uMat; uniform sampler2D uTex; uniform vec2 uTile; uniform vec3 uCam;
+uniform int uMat; uniform sampler2D uTex; uniform vec2 uTile; uniform vec3 uCam; uniform float uGlow;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
   vec3 N = normalize(vNor); if (!gl_FrontFacing && uMat == 3) N = -N;
+  if (uMat == 4 && N.z < 0.0) N = -N;
   vec3 V = normalize(vec3(0.0, 0.0, ${CAMERA.toFixed(1)}) - vEye);
   vec3 L = normalize(vec3(-0.5, 0.75, 0.62));
   float nd = dot(N, L); float nv = max(dot(N, V), 0.0);
@@ -123,20 +139,21 @@ void main() {
     float depth = (hit.y + half_.y) / (2.0 * half_.y);
     float side = t.x < t.z ? 0.82 : 1.0;
     col = mix(vec3(0.17, 0.01, 0.04), vec3(0.64, 0.06, 0.14), smoothstep(-0.1, 1.05, depth)) * side;
-  } else if (uMat == 3 || uMat == 1) {
+    col = mix(col, mix(vec3(1.0, 0.95, 0.76), vec3(0.98, 0.70, 0.22), depth) * (0.4 + 0.6 * side), uGlow);
+  } else if (uMat == 3 || uMat == 1 || uMat == 4) {
     // Velours : ombre douce, reflet rasant, grain, et une couture le long des bords.
     float wrap = clamp(nd * 0.62 + 0.38, 0.0, 1.0);
     vec3 deep = vec3(0.30, 0.012, 0.055), body = vec3(0.80, 0.055, 0.145), sheen = vec3(1.0, 0.46, 0.50);
     col = mix(deep, body, smoothstep(0.0, 0.85, wrap));
     col += sheen * (pow(1.0 - nv, 3.0) * 0.30 * wrap + pow(max(nd, 0.0), 6.0) * 0.13);
     col *= 0.965 + 0.07 * hash(floor(vPos.xz * 420.0) + floor(vPos.y * 420.0));
-    if (uMat == 3) {
+    if (uMat >= 3) {
       bool tail = vUv.x > 1.5; float s = tail ? vUv.x - 2.0 : vUv.x; float e = abs(vUv.y - 0.5);
       if (tail && s > 0.80 + 0.40 * e) discard;
       float line = smoothstep(0.022, 0.008, abs(e - 0.425)) * step(0.35, fract(s * (tail ? 15.0 : 26.0)));
       col = mix(col, col * 1.35 + 0.05, line * 0.7);
       // Creux près du cœur du nœud.
-      col *= mix(0.45, 1.0, smoothstep(0.05, 0.26, length(vPos.xz)));
+      if (uMat == 3) col *= mix(0.45, 1.0, smoothstep(0.05, 0.26, length(vPos.xz)));
     }
   } else {
     vec3 paper = texture2D(uTex, vUv / uTile + 0.5).rgb;
@@ -149,6 +166,9 @@ void main() {
   // Ombres portées simples : couvercle sur la boîte, nœud sur le couvercle.
   if (uCam.y < 90.0 && uMat != 2) col *= mix(0.55, 1.0, smoothstep(0.0, 0.16, ${(H / 2 - 0.05).toFixed(3)} - vPos.y));
   if (uCam.y > 95.0 && uMat != 3 && vPos.y > ${(LH / 2 - 0.02).toFixed(3)}) col *= mix(0.42, 1.0, smoothstep(0.05, 0.52, length(vPos.xz)));
+  // Lumière qui fuit entre la boîte et le couvercle.
+  if (uCam.y < 90.0 && uMat != 2) col += vec3(1.0, 0.62, 0.22) * uGlow * 0.75 * smoothstep(0.24, 0.0, ${(H / 2).toFixed(3)} - vPos.y);
+  if (uCam.y > 95.0 && uMat != 3) col += vec3(1.0, 0.62, 0.22) * uGlow * 0.7 * smoothstep(0.02, -0.11, vPos.y);
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -190,10 +210,14 @@ function build() {
   return { v: new Float32Array(m.v), i: new Uint16Array(m.i), parts };
 }
 
-class GiftRenderer {
+export class GiftRenderer {
   canvas = document.createElement("canvas");
   gl: WebGLRenderingContext;
   private parts: Record<string, [number, number]>;
+  /** Sommets des paquets, et ceux du ruban libre recalculés à chaque image. */
+  private fixed: [WebGLBuffer, WebGLBuffer];
+  private loose: [WebGLBuffer, WebGLBuffer];
+  private attribs: Array<[number, number, number]>;
   private u: Record<string, WebGLUniformLocation | null> = {};
   private papers = new Map<string, { tex: WebGLTexture; aspect: number; ready: boolean }>();
   /** Papiers arrivés après coup : les paquets immobiles doivent se redessiner. */
@@ -216,19 +240,24 @@ class GiftRenderer {
     gl.useProgram(prog);
     const { v, i, parts } = build();
     this.parts = parts;
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    this.fixed = [gl.createBuffer()!, gl.createBuffer()!];
+    this.loose = [gl.createBuffer()!, gl.createBuffer()!];
+    this.attribs = ([["aPos", 3, 0], ["aNor", 3, 12], ["aUv", 2, 24]] as const).map(([name, size, offset]) => [gl.getAttribLocation(prog, name), size, offset]);
+    this.attribs.forEach(([loc]) => gl.enableVertexAttribArray(loc));
+    this.use(this.fixed);
     gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, i, gl.STATIC_DRAW);
-    ([["aPos", 3, 0], ["aNor", 3, 12], ["aUv", 2, 24]] as const).forEach(([name, size, offset]) => {
-      const loc = gl.getAttribLocation(prog, name);
-      gl.enableVertexAttribArray(loc);
-      gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 32, offset);
-    });
-    for (const name of ["uModel", "uRoom", "uView", "uSoft", "uBow", "uMat", "uTex", "uTile", "uCam"]) this.u[name] = gl.getUniformLocation(prog, name);
+    for (const name of ["uModel", "uRoom", "uView", "uSoft", "uBow", "uShift", "uUntie", "uGlow", "uMat", "uTex", "uTile", "uCam"]) this.u[name] = gl.getUniformLocation(prog, name);
     gl.enable(gl.DEPTH_TEST);
     // Tous les motifs d'un coup : aucun paquet n'apparaît d'abord uni.
     PAPERS.forEach((p) => this.paper(p));
+  }
+
+  private use([vertices, indices]: [WebGLBuffer, WebGLBuffer]) {
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, vertices);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, indices);
+    this.attribs.forEach(([loc, size, offset]) => gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 32, offset));
   }
 
   private paper(p: GiftPaper) {
@@ -260,18 +289,101 @@ class GiftRenderer {
 
   ready(p: GiftPaper) { return this.paper(p).ready; }
 
+  /** Un paquet seul, dans sa propre zone. */
   draw(target: HTMLCanvasElement, p: GiftPaper, pose: GiftPose, view: GiftView) {
+    this.begin(target);
+    this.gift(p, pose, view, 0);
+    this.copy(target);
+  }
+
+  /** Une scène entière : plusieurs paquets et un ruban, dans un canvas de w × h pixels CSS. */
+  paint(target: HTMLCanvasElement, w: number, h: number, gifts: GiftSprite[], ribbon?: GiftRibbon | null) {
+    const gl = this.gl;
+    this.begin(target);
+    const frame = (g: { x: number; y: number; size: number }): [GiftView, number] => [{ x: w / 2 / g.size, top: g.y / g.size, bottom: (h - g.y) / g.size }, (w / 2 - g.x) / g.size];
+    gifts.forEach((g, i) => {
+      if (g.size < 1) return;
+      if (i) gl.clear(gl.DEPTH_BUFFER_BIT); // du fond vers l'avant
+      this.gift(g.paper, g.pose, ...frame(g));
+    });
+    if (ribbon) this.ribbon(ribbon, ...frame(ribbon));
+    this.copy(target);
+  }
+
+  /** Où tombe un point de la boîte (repère de la boîte), en largeurs de boîte autour du centre, y vers le bas. */
+  static project(pose: GiftPose, [x, y, z]: V3): { x: number; y: number; z: number } {
+    const m = mul(turnX(pose.rx), turnY(pose.ry));
+    const at = (k: number) => m[k] * x + m[k + 4] * (y + pose.y) + m[k + 8] * z;
+    const w = 1 - at(2) / CAMERA;
+    return { x: at(0) / w, y: -at(1) / w, z: at(2) };
+  }
+
+  private begin(target: HTMLCanvasElement) {
     const gl = this.gl;
     const { width: w, height: h } = target;
     if (this.canvas.width < w) this.canvas.width = w;
     if (this.canvas.height < h) this.canvas.height = h;
     gl.viewport(0, 0, w, h);
+    // Seule la zone utile est effacée : le canvas partagé garde la taille du plus grand.
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, 0, w, h);
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  }
+
+  private copy(target: HTMLCanvasElement) {
+    const { width: w, height: h } = target;
+    const ctx = target.getContext("2d")!;
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(this.canvas, 0, this.canvas.height - h, w, h, 0, 0, w, h);
+  }
+
+  private frame(view: GiftView, shift: number) {
+    this.gl.uniform3f(this.u.uView, view.x, (view.top - view.bottom) / 2, (view.top + view.bottom) / 2);
+    this.gl.uniform1f(this.u.uShift, shift);
+  }
+
+  private ribbon(r: GiftRibbon, view: GiftView, shift: number) {
+    const gl = this.gl;
+    const n = r.points.length - 1;
+    const pts = r.points.map((p) => { const w = 1 - p.z / CAMERA; return [((p.x - r.x) / r.size) * w, (-(p.y - r.y) / r.size) * w, p.z] as V3; });
+    const m = new Mesh();
+    m.grid(n, 4, (a, b) => {
+      const k = Math.round(a * n);
+      const [p, q] = [pts[Math.max(0, k - 1)], pts[Math.min(n, k + 1)]];
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      const [tx, ty] = [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
+      const [c, s] = [Math.cos(r.points[k].roll), Math.sin(r.points[k].roll)];
+      const side: V3 = [-ty * c, tx * c, s];
+      const bulge = (b * 2 - 1) * 0.45;
+      const front: V3 = [ty * s, -tx * s, c];
+      const o = (b - 0.5) * r.width * Math.min(1, 0.6 + k * 0.14);
+      return [pts[k].map((v, d) => v + side[d] * o) as V3, front.map((v, d) => v + side[d] * bulge) as V3, 2 + a * 0.79, b]; // sous 0.8 : pas d'encoche
+    });
+    this.use(this.loose);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(m.v), gl.DYNAMIC_DRAW);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(m.i), gl.DYNAMIC_DRAW);
+    this.frame(view, shift);
+    const still = move(0, 0, 0);
+    gl.uniformMatrix4fv(this.u.uRoom, false, still);
+    gl.uniformMatrix4fv(this.u.uModel, false, still);
+    gl.uniform1i(this.u.uMat, 4);
+    gl.uniform3f(this.u.uCam, 0, 92, 0);
+    gl.uniform2f(this.u.uSoft, 0, 0);
+    gl.uniform1f(this.u.uBow, 1);
+    gl.uniform1f(this.u.uUntie, 0);
+    gl.uniform1f(this.u.uGlow, 0);
+    gl.drawElements(gl.TRIANGLES, m.i.length, gl.UNSIGNED_SHORT, 0);
+    this.use(this.fixed);
+  }
+
+  private gift(p: GiftPaper, pose: GiftPose, view: GiftView, shift: number) {
+    const gl = this.gl;
     const { tex, aspect } = this.paper(p);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.uniform2f(this.u.uTile, p.scale, p.scale * aspect);
-    gl.uniform3f(this.u.uView, view.x, (view.top - view.bottom) / 2, (view.top + view.bottom) / 2);
+    this.frame(view, shift);
+    gl.uniform1f(this.u.uGlow, pose.glow ?? 0);
 
     const wide = 1 + pose.squash * 0.5;
     const spin = mul(turnX(pose.rx), turnY(pose.ry));
@@ -285,6 +397,7 @@ class GiftRenderer {
       gl.uniform3f(this.u.uCam, ...cam);
       gl.uniform2f(this.u.uSoft, soft ? pose.twist : 0, soft ? pose.flex : 0);
       gl.uniform1f(this.u.uBow, soft ? pose.bow : 1);
+      gl.uniform1f(this.u.uUntie, soft && mat === 3 ? pose.untie ?? 0 : 0);
       gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, from * 2);
     };
     // Position de l'œil dans le repère de la boîte.
@@ -293,19 +406,19 @@ class GiftRenderer {
     draw("boxRibbon", base, 1, cam);
     if (pose.lid > 0.001 || pose.lidY > 0.02) draw("hole", base, 2, cam);
 
+    if (pose.lidOff) return;
+    // En s'envolant, le couvercle quitte la lumière.
+    if (pose.lidX) gl.uniform1f(this.u.uGlow, (pose.glow ?? 0) * Math.max(0, 0.5 - pose.lidX * 2));
     const k = pose.lid;
     const lift = LID_Y + pose.lidY + 1.02 * k + 0.25 * Math.sin(Math.PI * Math.min(1, Math.max(0, k)));
-    const lid = [move(0.34 * k, lift, -0.55 * k), turnZ(-0.42 * k + pose.lidTilt), turnX(0.31 * k)].reduce(mul, base);
+    const lid = [move(0.34 * k + (pose.lidX ?? 0), lift, -0.55 * k), turnZ(-0.42 * k + pose.lidTilt), turnX(0.31 * k + (pose.lidTurn ?? 0))].reduce(mul, base);
     const above: V3 = [0, 99, 0];
     draw("lid", lid, 0, above);
     draw("lidRibbon", lid, 1, above);
     const top = mul(lid, move(0, LH / 2 + 0.075, 0));
+    if (pose.bow < 0.002) return;
     draw("bow", top, 3, above, true);
     draw("knot", mul(top, move(0, 0.045, 0)), 1, above, true);
-
-    const ctx = target.getContext("2d")!;
-    ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(this.canvas, 0, this.canvas.height - h, w, h, 0, 0, w, h);
   }
 }
 

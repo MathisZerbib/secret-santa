@@ -178,6 +178,23 @@ html:not([data-moved]) .gift[data-in] .gift__shadow { animation: page-in 0.15s; 
   100% { transform: translate(calc(var(--x) * 1.25), calc(var(--y) + 90vh)) rotate(var(--r)); opacity: 0; }
 }
 
+/* Tirage : rayons découpés qui jaillissent de la boîte, étiquette au bout du ruban, visage qui sort. */
+.rays--burst { transform: scale(0); animation: none; }
+.rays--burst[data-on] { animation: rays-burst 0.75s cubic-bezier(0.15, 0.9, 0.3, 1) both, rays 70s linear 0.75s infinite; }
+@keyframes rays-burst { from { transform: rotate(-50deg) scale(0); } to { transform: rotate(0) scale(1); } }
+.gift-sign { opacity: 0; transform: translateX(-50%) scale(0.3); }
+.gift-sign[data-in="1"] { opacity: 1; transform: translateX(-50%); transition: opacity 0.12s, transform 0.45s cubic-bezier(0.3, 1.9, 0.5, 1); }
+.pull-tag { transform-origin: 50% 6px; }
+.pull-tag span {
+  display: block; padding: 21px 15px 10px; font-family: var(--font-display); font-size: 19px; line-height: 1; color: #cf1129; background: #fff7ea;
+  clip-path: polygon(24% 0, 76% 0, 100% 26%, 100% 100%, 0 100%, 0 26%);
+  -webkit-mask: radial-gradient(circle at 50% 12px, #0000 4px, #000 4.6px); mask: radial-gradient(circle at 50% 12px, #0000 4px, #000 4.6px);
+}
+.face { transform: translate(-50%, -50%) scale(var(--face-size)); animation: face-out 0.85s cubic-bezier(0.2, 1.5, 0.35, 1) 0.5s backwards; }
+.face__bob { display: block; animation: face-bob 3.4s ease-in-out 1.4s infinite; }
+@keyframes face-out { from { opacity: 0; transform: translate(-50%, 90%) scale(0.1) rotate(-50deg); } 20% { opacity: 1; } }
+@keyframes face-bob { 0%, 100% { transform: none; } 50% { transform: translateY(-7px) rotate(3deg); } }
+
 .rise { animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 

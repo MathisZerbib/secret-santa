@@ -12,7 +12,7 @@ const INTRO = 2.2;
 interface Options { paper: GiftPaper; size: number; angle: number; move: GiftMove; open?: boolean; shake?: boolean; turnable?: boolean; landed?: boolean }
 
 /** Arrivée : la boîte tombe et s'écrase un peu, le couvercle se pose, le nœud se gonfle. */
-function intro(t: number) {
+export function giftIntro(t: number) {
   const fall = Math.min(1, t / 0.4);
   const hit = Math.max(0, t - 0.4);
   const cap = Math.min(1, Math.max(0, (t - 0.42) / 0.42));
@@ -131,7 +131,7 @@ export function useGiftMotion(options: Options) {
         st.flex += st.vflex * dt;
       }
       const age = (now - born) / 1000;
-      const a = age < INTRO && !p.open ? intro(age) : { y: 0, squash: 0, lidY: 0, lidTilt: 0, bow: 1, twist: 0 };
+      const a = age < INTRO && !p.open ? giftIntro(age) : { y: 0, squash: 0, lidY: 0, lidTilt: 0, bow: 1, twist: 0 };
       const rattle = p.shake ? Math.abs(Math.sin(now / 45)) : 0;
       render({
         ry: st.ry * RAD, rx: (TILT + (p.open ? 0 : 3 * Math.sin(t * 0.7))) * RAD,

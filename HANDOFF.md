@@ -36,6 +36,11 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - `Gift3D.tsx` : paquet 3D (s'ouvre, tremble, tourne au doigt). `Scraps` : chutes de papier à l'ouverture.
   - `lib/secret-santa/giftRenderer.ts` : petit moteur WebGL sans dépendance (boîte, couvercle, nœud en velours). Un seul contexte partagé, copié dans chaque `<canvas>`. Sans WebGL, l'image `cadeau.webp` s'affiche.
   - `useGiftMotion.ts` : arrivée, inertie, balancement, souplesse du nœud. La boucle s'arrête hors écran, image fixe si l'appareil demande moins d'animations.
+- Tirage (23/12) : deux scènes, chacune avec une seule boucle d'animation.
+  - `useUnwrap.ts` + `Unwrap.tsx` : ouverture du paquet. On tire sur le ruban (glisser, toucher ou bouton), le nœud se défait, le rideau rond se ferme, silence, le couvercle s'envole et le prénom sort lettre par lettre. L'explosion attend la réponse de l'API ; si elle échoue, le paquet se referme.
+  - `DrawCelebration.tsx` : tirage de l'organisateur. Les prénoms dansent, plongent, on mélange, puis un petit paquet par personne (12 au plus, le reste est compté). Son paquet grandit jusqu'à `restingPlace()`, la place exacte du paquet sur l'écran suivant : si la hauteur du texte de `Unwrap` change, changer aussi `COPY`.
+  - `lib/secret-santa/stage.ts` : papiers (`PaperStorm`), rideau (`iris`), lettres (`leapLetters`), vibrations (Android seulement). `giftRenderer.paint()` dessine plusieurs paquets et un ruban dans un même canvas.
+  - Animations réduites : pas de rideau, de papiers ni de secousse, le prénom s'affiche directement.
 - `pageTransitions.ts` : fondu entre les pages (View Transitions). Il enveloppe `router.change` de Next, à vérifier après une mise à jour de Next. L'ancienne page reste affichée jusqu'aux données de la suivante ; `useApi` garde les réponses en mémoire, vidées à chaque écriture.
 - `Spinner.tsx` : chargement plein écran avec le paquet 3D.
 - `api/v2/entree` : retour de Google ou du lien e-mail. Enregistre l'accord et redirige aussitôt, sans repasser par `/connexion`.
@@ -44,7 +49,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - Aplats francs, pas de verre dépoli ni de dégradé décoratif. Boutons « cousus » (`.stitch`), bords crantés (`.pinked`). Typo : Caprasimo (titres) + Figtree (texte). Tokens Tailwind `santa.*`.
 - UI dans `ui.tsx`, sans Mantine : `Btn`, `Field`, `Input`, `Select`, `Toggle`, `Sheet` (dialog natif), `Confirm`, `useApi` (garde l'écran pendant un rechargement, signale les erreurs).
 - Animations : une seule scène forte par écran ; `prefers-reduced-motion` respecté.
-- React Bits : `ClickSpark` reste utilisé (ouverture des paquets) ; les autres composants ont laissé la place au paquet 3D.
+- React Bits : `ClickSpark` reste utilisé (page d'accueil publique) ; les autres composants ont laissé la place au paquet 3D.
 - Fiches produit (`/wishlist` et accueil) : chaque envie est cherchée toute seule 1,1 s après la dernière frappe (`useHunts.ts`, TanStack Query : dédoublonnage, annulation, deux recherches à la fois). Sa chip passe en skeleton puis montre photo, prix et boutiques ; la toucher ouvre `ProductSheet.tsx`, à valider avant l'ajout. Une demande vague propose plusieurs modèles.
   - `productSearch.ts` : recherche web puis lecture des pages par IA avec **Keenable**, sans compte ni carte (Mathis a refusé Exa et Vercel AI Gateway). Limite par adresse IP ; si elle gêne, ajouter une clé gratuite dans `KEENABLE_API_KEY` suffit.
   - `products.ts` (testé) : un prix n'est affiché que s'il est écrit sur la page de la boutique ; boutiques françaises d'abord ; codes d'affiliation des autres retirés.
