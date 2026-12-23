@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import { getProviders, signIn, signOut, useSession } from "next-auth/react";
 import { Gift3D } from "@/components/pwa/Gift3D";
+import { AmazonNote } from "@/components/pwa/PaidNote";
 import { Btn, Field, Input, Spinner } from "@/components/pwa/ui";
 import { localPath } from "@/lib/secret-santa/format";
 import { paperById, papersOf } from "@/lib/secret-santa/papers";
@@ -133,6 +134,7 @@ export default function Connexion() {
               )}
             </>
           )}
+          <AmazonNote className="mt-8 text-santa-ink/80" />
         </div>
       </main>
     </div>

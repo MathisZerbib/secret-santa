@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { shopLinks, withPartner } from "./shops";
+import { amazonNotice, shopLinks, withPartner } from "./shops";
 
 test("sans code configuré, les liens restent simples et rien n'est annoncé comme rémunéré", () => {
   for (const s of shopLinks("Puzzle 1000 pièces", "CULTURE", {})) assert.ok(!s.paid && !/tag=|awin/.test(s.url), s.url);
@@ -21,6 +21,11 @@ test("les marchands Awin passent par le lien de suivi, les autres non", () => {
 test("un code mal recopié est ignoré plutôt que de casser le lien", () => {
   assert.equal(withPartner("https://www.amazon.fr/s?k=a", { amazon: "mon site" }).paid, false);
   assert.equal(withPartner("https://www.fnac.com/", { awin: "12", awinShops: "fnac.com:abc" }).paid, false);
+});
+
+test("la phrase imposée par Amazon est exacte, et absente sans identifiant valable", () => {
+  assert.equal(amazonNotice({ amazon: "monsite-21" }), "En tant que Partenaire Amazon, je réalise un bénéfice sur les achats remplissant les conditions requises.");
+  assert.equal(amazonNotice({}), "");
 });
 
 test("une boutique déjà montrée à côté n'est pas proposée une deuxième fois", () => {

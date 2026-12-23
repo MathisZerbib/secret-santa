@@ -8,6 +8,7 @@ import ClickSpark, { type ClickSparkHandle } from "@/components/bits/ClickSpark"
 import { Gift3D, Scraps } from "@/components/pwa/Gift3D";
 import { Rising, Stagger, useSeen } from "@/components/pwa/motion";
 import { ServerMood, useMood, useSetMood } from "@/components/pwa/mood";
+import { AmazonNote } from "@/components/pwa/PaidNote";
 import { PaperPicker } from "@/components/pwa/PaperPicker";
 import { Btn, Input, TextArea, btnClass } from "@/components/pwa/ui";
 import { Toy } from "@/components/pwa/Velvet";
@@ -239,7 +240,8 @@ function Final({ authed }: { authed: boolean }) {
         <div aria-hidden className="mt-14 flex items-end justify-center gap-3 md:gap-14">
           <Toy name="pain-epices" width={78} /><Toy name="sapin" width={140} delay={1} /><Toy name="bonhomme-neige" width={92} delay={2} />
         </div>
-        <Link href="/confidentialite" className="mt-10 inline-flex min-h-11 items-center underline underline-offset-4">Conditions et confidentialité</Link>
+        <AmazonNote className="mx-auto mt-12 max-w-[56ch] text-[16px]" />
+        <Link href="/confidentialite" className="mt-4 inline-flex min-h-11 items-center underline underline-offset-4">Conditions et confidentialité</Link>
       </div>
     </footer>
   );
