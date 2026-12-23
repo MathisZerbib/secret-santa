@@ -4,7 +4,7 @@ import { useRouter } from "next/router";
 import QRCode from "react-qr-code";
 import { CalendarPlus, Copy, Mail, MessageCircle, Pencil, Plus, QrCode, Send, Settings2, Share2, Trash2, X } from "lucide-react";
 import AppShell, { BackLink } from "@/components/pwa/AppShell";
-import { DrawCelebration } from "@/components/pwa/DrawCelebration";
+import { DRAW_TIME, DrawCelebration } from "@/components/pwa/DrawCelebration";
 import { Gift3D } from "@/components/pwa/Gift3D";
 import { PaperPicker } from "@/components/pwa/PaperPicker";
 import { Avatar, Btn, Card, Confirm, Field, Input, LoadError, Select, Sheet, Spinner, TextArea, apiCall, btnClass, useApi } from "@/components/pwa/ui";
@@ -106,7 +106,7 @@ export default function EventPage() {
     setDraw("drawing");
     const [r] = await Promise.all([
       apiCall<{ count: number; relaxed?: string[] }>(`${api}/draw`, { method: "POST", body: { relax: blocked } }),
-      new Promise((res) => setTimeout(res, 5200)),
+      new Promise((res) => setTimeout(res, DRAW_TIME)),
     ]);
     if (!r) return setDraw(null);
     await reload();
@@ -151,9 +151,10 @@ export default function EventPage() {
             <p className="mt-4 max-w-[40ch] text-[18px]">{main.text}</p>
             {main.cta && <div className="mt-6 flex flex-wrap gap-3">{main.cta}</div>}
           </div>
-          <div className="order-1 -mt-5 flex justify-center md:order-2 md:m-0">
-            <Gift3D hero paper={paper} size={150} className="md:hidden" />
-            <Gift3D hero paper={paper} size={230} turnable className="hidden md:block" />
+          <div className="order-1 -mt-5 flex min-h-[261px] justify-center md:order-2 md:m-0 md:min-h-[400px]">
+            {/* Pendant le tirage, la scène a son propre paquet. */}
+            {!draw && <Gift3D hero paper={paper} size={150} className="md:hidden" />}
+            {!draw && <Gift3D hero paper={paper} size={230} turnable className="hidden md:block" />}
           </div>
         </div>
       </div>
@@ -292,8 +293,8 @@ export default function EventPage() {
       <Confirm open={!!removing} onClose={() => setRemoving(null)} title={`Retirer ${removing?.displayName} ?`} text="Cette personne ne fera plus partie du tirage." action="Retirer"
         onConfirm={() => run("DELETE", `/participants?participantId=${removing?.id}`)} />
 
-      {draw && <DrawCelebration paper={paper} names={active.map((p) => p.displayName)} done={draw === "done"} continueLabel={me ? "Ouvrir mon paquet" : "Revenir au groupe"}
-        onContinue={() => { setDraw(null); if (me) void router.push(`/evenements/${e.id}/tirage`); }} />}
+      {draw && <DrawCelebration paper={paper} people={active.map((p) => ({ name: p.displayName, me: p.id === me?.id }))} done={draw === "done"} continueLabel={me ? "Ouvrir mon paquet" : "Revenir au groupe"}
+        onContinue={() => { if (me) void router.push(`/evenements/${e.id}/tirage`); else setDraw(null); }} />}
     </AppShell>
   );
 }
