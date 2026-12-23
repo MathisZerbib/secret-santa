@@ -42,6 +42,19 @@ export function daysUntil(d: string | Date) {
   return Math.round(ms / 86_400_000);
 }
 
+/** « 2 dodos » : le compte à rebours comme le font les enfants. */
+export function dodos(d: string | Date) {
+  const n = daysUntil(d);
+  if (n < 0) return "C'est passé";
+  if (n === 0) return "C'est le jour J";
+  return `${n} dodo${n > 1 ? "s" : ""}`;
+}
+
+/** Prix d'une envie, ou null s'il n'est pas renseigné. */
+export function formatPrice(min?: number | null, max?: number | null) {
+  return min == null && max == null ? null : formatBudget(min, max);
+}
+
 export function countdownLabel(d: string | Date) {
   const n = daysUntil(d);
   if (n > 1) return `J-${n}`;

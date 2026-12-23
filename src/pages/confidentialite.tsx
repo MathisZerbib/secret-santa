@@ -1,0 +1,29 @@
+import Head from "next/head";
+import Link from "next/link";
+
+const PARTS: Array<[string, string]> = [
+  ["Ce que l'app garde", "Ton adresse e-mail, ton prénom, ta photo si tu en mets une, tes envies et les groupes auxquels tu participes. Quand quelqu'un t'ajoute à un groupe, l'app garde aussi le prénom et l'e-mail saisis pour t'inviter."],
+  ["Qui voit quoi", "Les membres d'un groupe voient ton prénom et ta photo. Seule la personne qui te tire voit tes envies. L'organisateur voit l'e-mail des participants, mais jamais qui offre à qui."],
+  ["À quoi ça sert", "Uniquement à faire fonctionner les groupes, le tirage et les e-mails d'invitation. Tes données ne sont ni vendues ni utilisées pour de la publicité."],
+  ["Chez qui c'est stocké", "Le site est hébergé par Vercel et la base de données par Neon. Les e-mails partent par Gmail. Si tu choisis la connexion Google, Google sait que tu utilises l'app."],
+  ["Tout effacer", "Depuis ton profil, « Supprimer mon compte » efface ton profil, tes envies et les groupes que tu organises. Dans les autres groupes, ton nom est remplacé pour ne pas casser le tirage."],
+  ["Les règles du jeu", "L'app est gratuite et fournie telle quelle. N'ajoute que des personnes que tu connais, et n'écris rien d'illégal ou de blessant dans un groupe."],
+];
+
+export default function Confidentialite() {
+  return (
+    <main className="min-h-[100dvh] bg-santa-cream px-5 py-12 text-santa-ink md:py-20">
+      <Head><title>Conditions et confidentialité · Secret Santa</title></Head>
+      <div className="mx-auto max-w-2xl">
+        <Link href="/" className="inline-flex min-h-11 items-center font-display text-[24px]">Secret Santa</Link>
+        <h1 className="mt-8 font-display text-[clamp(2.6rem,8vw,4.5rem)] leading-[0.95]">Ce que l&apos;app sait de toi</h1>
+        {PARTS.map(([t, d]) => (
+          <section key={t} className="mt-10">
+            <h2 className="text-[21px] font-bold">{t}</h2>
+            <p className="mt-2 text-[18px] leading-relaxed text-santa-ink/85">{d}</p>
+          </section>
+        ))}
+      </div>
+    </main>
+  );
+}

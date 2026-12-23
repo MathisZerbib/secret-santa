@@ -69,6 +69,8 @@ export default api({
         ...(b.budgetMin !== undefined && { budgetMin: int(b.budgetMin) }),
         ...(b.budgetMax !== undefined && { budgetMax: int(b.budgetMax) }),
         ...(b.location !== undefined && { location: str(b.location, 300) }),
+        ...(typeof b.imageUrl === "string" && { imageUrl: str(b.imageUrl, 500) }),
+        ...(typeof b.isRemote === "boolean" && { isRemote: b.isRemote }),
         ...(b.rules !== undefined && { rules: str(b.rules, 2000) }),
       },
     });

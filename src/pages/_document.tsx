@@ -5,7 +5,7 @@ export default function Document() {
     <Html lang="fr">
       <Head>
         <link rel="manifest" href="/manifest.webmanifest" />
-        <meta name="theme-color" content="#b3121f" />
+        <meta name="theme-color" content="#ffc4cf" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />

@@ -13,14 +13,16 @@ export default api({
     const user = await requireUser(req, res);
     const { event, me } = await loadEventFor(String(req.query.id), user.id);
     if (!me) throw new HttpError(403, "Tu ne participes pas à ce tirage.");
-    if (event.status === "OPEN") return { drawn: false };
+    const summary = { id: event.id, name: event.name, imageUrl: event.imageUrl, exchangeDate: event.exchangeDate };
+    if (event.status === "OPEN") return { drawn: false, event: summary };
     const a = await myAssignment(event.id, me.id);
-    if (!a) return { drawn: true, assignment: null };
+    if (!a) return { drawn: true, event: summary, assignment: null };
     const items = a.receiver.user
       ? await prisma.wishlistItem.findMany({ where: { userId: a.receiver.user.id }, orderBy: { createdAt: "desc" } })
       : [];
     return {
       drawn: true,
+      event: summary,
       assignment: {
         revealedAt: a.revealedAt,
         receiver: {

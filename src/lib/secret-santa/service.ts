@@ -2,6 +2,11 @@ import { prisma, HttpError, displayName } from "./server";
 import { drawAssignments, DrawImpossibleError, diagnose, isFeasible, type DrawInput } from "./draw";
 import { appUrl, escapeHtml, sendMail } from "./mail";
 
+/** Lien personnel : la personne retrouve sa place même si elle se connecte avec une autre adresse. */
+export function personalPath(inviteCode: string, claimToken: string | null) {
+  return `/rejoindre/${inviteCode}${claimToken ? `?p=${encodeURIComponent(claimToken)}` : ""}`;
+}
+
 export async function sendInvitation(eventId: string, participantId: string) {
   const p = await prisma.participant.findUnique({
     where: { id: participantId },
@@ -18,7 +23,7 @@ export async function sendInvitation(eventId: string, participantId: string) {
     subject: `🎁 ${displayName(e.organizer)} t'invite au Secret Santa « ${e.name} »`,
     title: `Tu es invité·e au Secret Santa « ${escapeHtml(e.name)} »`,
     body: `${escapeHtml(displayName(e.organizer))} organise un échange de cadeaux.<br/>Date de l'échange : ${e.exchangeDate.toLocaleDateString("fr-FR")}${budget}`,
-    cta: { label: "Rejoindre le Secret Santa", href: appUrl(`/rejoindre/${e.inviteCode}`) },
+    cta: { label: "Rejoindre le Secret Santa", href: appUrl(personalPath(e.inviteCode, p.claimToken)) },
   });
   if (ok) await prisma.participant.update({ where: { id: p.id }, data: { invitedAt: new Date() } });
   return ok;
@@ -116,7 +121,7 @@ export async function runDraw(eventId: string, opts: { relax?: boolean } = {}) {
           body: `Le tirage au sort de <b>${escapeHtml(event.name)}</b> vient d'être effectué. Ouvre l'application pour découvrir à qui tu vas offrir un cadeau.`,
           cta: {
             label: "Découvrir mon tirage",
-            href: appUrl(p.userId ? `/evenements/${event.id}/tirage` : `/rejoindre/${event.inviteCode}`),
+            href: appUrl(p.userId ? `/evenements/${event.id}/tirage` : personalPath(event.inviteCode, p.claimToken)),
           },
         })
       )

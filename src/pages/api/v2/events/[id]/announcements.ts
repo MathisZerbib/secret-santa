@@ -1,4 +1,5 @@
 import { api, requireUser, prisma, HttpError, loadEventFor } from "@/lib/secret-santa/server";
+import { personalPath } from "@/lib/secret-santa/service";
 import { appUrl, escapeHtml, sendMail } from "@/lib/secret-santa/mail";
 
 const MAX_MESSAGE_LENGTH = 1200;
@@ -41,7 +42,7 @@ export default api({
       const email = participant.email!;
       const destination = participant.userId
         ? appUrl(`/evenements/${event.id}`)
-        : appUrl(`/rejoindre/${event.inviteCode}`);
+        : appUrl(personalPath(event.inviteCode, participant.claimToken));
       return sendMail({
         to: email,
         subject: `Message du groupe « ${event.name} » · Secret Santa`,

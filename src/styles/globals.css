@@ -74,189 +74,95 @@
 }
 
 html {
-  width: 100%;
-  min-height: 100%;
   scroll-behavior: smooth;
   overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
 }
-
 body {
-  width: 100%;
-  min-height: 100%;
   margin: 0;
   overflow-x: clip;
-  background-color: #f6efe7;
+  background-color: #ffe9ec;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
 }
-
-#__next {
-  width: 100%;
-  min-height: 100dvh;
-  min-width: 0;
-}
+#__next { min-height: 100dvh; }
+::selection { background: #cf1129; color: #fff7ea; }
+input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 54px; }
 
 /* ------------------------------------------------------------------ */
-/* DA « Christmas Pop & Soft 3D » — PWA Secret Santa                    */
-/* Rouge velours = signature, vert sapin = respiration, verre = UI.     */
+/* DA « Papier cadeau » : chaque groupe est un paquet avec son papier.  */
+/* Aplats francs, objets en velours, couture en pointillé.              */
 /* ------------------------------------------------------------------ */
-.velvet {
-  background-color: #a30f1c;
-  background-image:
-    radial-gradient(120% 80% at 20% 0%, rgba(255, 120, 120, 0.35) 0%, rgba(255, 120, 120, 0) 55%),
-    radial-gradient(90% 70% at 100% 100%, rgba(60, 0, 8, 0.55) 0%, rgba(60, 0, 8, 0) 60%),
-    linear-gradient(160deg, #c4162a 0%, #9e0d1b 55%, #6f0812 100%);
-}
-.velvet-green {
-  background-color: #14532d;
-  background-image:
-    radial-gradient(120% 80% at 20% 0%, rgba(120, 220, 150, 0.25) 0%, rgba(120, 220, 150, 0) 55%),
-    linear-gradient(160deg, #1d6b3c 0%, #14532d 60%, #0b3a1f 100%);
-}
-/* Grain léger façon tissu, superposé aux fonds velours. */
-.grain::after {
+
+/* Couture : un point de fil à l'intérieur du bord. */
+.stitch { position: relative; }
+.stitch::after {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 5px;
+  border: 1.5px dashed currentColor;
+  border-radius: inherit;
+  opacity: 0.38;
   pointer-events: none;
-  opacity: 0.18;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
-.glass {
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 12px 40px -12px rgba(40, 0, 6, 0.45);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
+
+/* Bord découpé aux ciseaux cranteurs, entre deux aplats. */
+.pinked {
+  --z: 14px;
+  -webkit-mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--z)) 100%;
+  mask: conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--z)) 100%;
+  height: var(--z);
 }
-.glass-light {
-  background: rgba(255, 255, 255, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 30px -14px rgba(120, 20, 30, 0.25);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
+
+/* Paquet 3D (voir Gift3D.tsx) */
+.gift { position: relative; user-select: none; -webkit-user-select: none; }
+.gift, .gift__scene, .gift__box, .gift__lid, .gift__bill { transform-style: preserve-3d; }
+.gift { transform-style: flat; }
+.gift__scene, .gift__box, .gift__lid, .gift__face, .gift__bill { position: absolute; left: 50%; top: 50%; }
+.gift__scene { transform: rotateX(var(--rx)) rotateY(var(--ry)); }
+.gift__lid { transition: transform 0.9s cubic-bezier(0.2, 1.1, 0.3, 1); }
+.gift__face { overflow: hidden; }
+.gift__shade { position: absolute; inset: 0; }
+.gift__out { transition: transform 0.9s cubic-bezier(0.2, 1.2, 0.35, 1) 0.18s; transform-style: preserve-3d; }
+.gift--shake { animation: gift-shake 0.5s ease-in-out infinite; }
+@keyframes gift-shake {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-4deg) translateY(-2%); }
+  40% { transform: rotate(3.5deg); }
+  60% { transform: rotate(-3deg) translateY(-3%); }
+  80% { transform: rotate(2.5deg); }
 }
-.font-display {
-  font-family: var(--font-display), "Bodoni Moda", Didot, Georgia, serif;
-  font-optical-sizing: auto;
+
+/* Chutes de papier qui retombent quand un paquet s'ouvre. */
+.scrap {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  animation: scrap var(--t) cubic-bezier(0.15, 0.7, 0.4, 1) var(--w) both;
 }
-.pwa-root {
-  width: 100%;
-  min-width: 0;
-  overflow-x: clip;
-  font-family: var(--font-sans), system-ui, sans-serif;
-  background:
-    radial-gradient(70% 40% at 100% 0%, rgba(244, 182, 194, 0.35), transparent 70%),
-    radial-gradient(60% 40% at 0% 100%, rgba(29, 107, 60, 0.12), transparent 70%),
-    #f6efe7;
+@keyframes scrap {
+  0% { transform: translate(-50%, -50%) scale(0.2); opacity: 0; }
+  8% { opacity: 1; }
+  45% { transform: translate(var(--x), var(--y)) rotate(calc(var(--r) * 0.5)) scale(1); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5); }
+  90% { opacity: 1; }
+  100% { transform: translate(calc(var(--x) * 1.25), calc(var(--y) + 90vh)) rotate(var(--r)); opacity: 0; }
 }
+
+.rise { animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+
+dialog.sheet { margin: auto auto 0; }
+dialog.sheet::backdrop { background: rgba(61, 5, 17, 0.55); }
+dialog.sheet[open] { animation: sheet-in 0.32s cubic-bezier(0.2, 0.9, 0.2, 1); }
+@keyframes sheet-in { from { transform: translateY(40px); opacity: 0; } }
+@media (min-width: 640px) { dialog.sheet { margin: auto; } }
+
 @media (prefers-reduced-motion: reduce) {
-  .pwa-root * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
-}
-::selection { background: #f7c5cf; color: #7a0a14; }
-
-/* Tirage : les papiers convergent vers le cadeau, puis le sceau confirme le résultat. */
-.draw-celebration {
-  isolation: isolate;
-  background-color: #3a0710;
-  background-image:
-    radial-gradient(75% 62% at 50% 46%, rgba(201, 28, 48, 0.34), transparent 76%),
-    radial-gradient(70% 52% at 50% 100%, rgba(12, 64, 37, 0.42), transparent 74%),
-    linear-gradient(155deg, #650b17 0%, #39060e 58%, #21050a 100%);
-}
-.draw-celebration__scene { z-index: -1; }
-.draw-celebration__spotlight {
-  position: absolute;
-  left: 50%;
-  top: 53%;
-  width: min(94vw, 880px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 227, 161, 0.16) 0%, rgba(196, 22, 42, 0.09) 37%, transparent 70%);
-  transform: translate3d(-50%, -50%, 0);
-}
-.draw-celebration__flake {
-  opacity: 0;
-  box-shadow: 0 0 10px rgba(255, 240, 218, 0.72);
-  animation: draw-snowfall var(--snow-duration, 6s) linear var(--snow-delay, 0s) infinite;
-}
-.draw-celebration__stage { height: clamp(14.5rem, 42vh, 23rem); }
-.draw-celebration__orbit {
-  overflow: visible;
-  animation: draw-orbit 42s linear infinite;
-}
-.draw-celebration__token {
-  transform: translate3d(var(--token-x), var(--token-y), 0) rotate(var(--token-rotate));
-  animation: draw-token-drift 4.8s cubic-bezier(0.77, 0, 0.175, 1) var(--token-delay) infinite;
-  backface-visibility: hidden;
-}
-.draw-celebration__burst {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: min(76vw, 330px);
-  aspect-ratio: 1;
-  border: 1px solid rgba(255, 227, 161, 0.65);
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 227, 161, 0.25), rgba(255, 227, 161, 0.04) 48%, transparent 72%);
-  opacity: 0;
-  transform: translate3d(-50%, -50%, 0) scale(0.62);
-}
-.draw-celebration__seal { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.72); }
-.draw-celebration--done .draw-celebration__orbit { animation-play-state: paused; }
-.draw-celebration--done .draw-celebration__token {
-  animation-name: draw-token-gather;
-  animation-duration: 920ms;
-  animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
-  animation-fill-mode: both;
-}
-.draw-celebration--done .draw-celebration__burst { animation: draw-burst 900ms cubic-bezier(0.23, 1, 0.32, 1) both; }
-.draw-celebration--done .draw-celebration__seal { animation: draw-seal-arrive 650ms cubic-bezier(0.23, 1, 0.32, 1) 180ms both; }
-
-@keyframes draw-snowfall {
-  0% { opacity: 0; transform: translate3d(0, -16vh, 0); }
-  20% { opacity: 0.8; }
-  100% { opacity: 0; transform: translate3d(var(--snow-drift), 24vh, 0); }
-}
-@keyframes draw-orbit { to { transform: rotate(360deg); } }
-@keyframes draw-token-drift {
-  0%, 100% { transform: translate3d(var(--token-x), var(--token-y), 0) rotate(var(--token-rotate)); }
-  50% { transform: translate3d(calc(var(--token-x) + var(--token-float-x)), calc(var(--token-y) + var(--token-float-y)), 0) rotate(calc(var(--token-rotate) + 8deg)); }
-}
-@keyframes draw-token-gather {
-  0% { opacity: 1; transform: translate3d(var(--token-x), var(--token-y), 0) rotate(var(--token-rotate)) scale(1); }
-  65% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0) scale(1.12); }
-  100% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0) scale(0.04); }
-}
-@keyframes draw-burst {
-  0% { opacity: 0; transform: translate3d(-50%, -50%, 0) scale(0.62); }
-  42% { opacity: 1; }
-  100% { opacity: 0.3; transform: translate3d(-50%, -50%, 0) scale(1.16); }
-}
-@keyframes draw-seal-arrive {
-  0% { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.72); }
-  76% { opacity: 1; transform: translate3d(0, -3px, 0) scale(1.1); }
-  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  .scrap { display: none; }
+  html { scroll-behavior: auto; }
 }
 
-.draw-celebration--reduced .draw-celebration__flake,
-.draw-celebration--reduced .draw-celebration__orbit,
-.draw-celebration--reduced .draw-celebration__token,
-.draw-celebration--reduced .draw-celebration__burst,
-.draw-celebration--reduced .draw-celebration__seal {
-  animation: none !important;
-}
-.draw-celebration--reduced .draw-celebration__flake { opacity: 0.35; }
-.draw-celebration--reduced .draw-celebration__burst { opacity: 0; }
-.draw-celebration--reduced .draw-celebration__seal { opacity: 0; }
-.draw-celebration--reduced.draw-celebration--done .draw-celebration__seal { opacity: 1; transform: none; }
-
-@media (max-height: 700px) {
-  .draw-celebration__stage { height: 12.5rem; margin-block: 0.5rem; }
-  .draw-celebration__present { width: 10rem; height: 10rem; }
-  .draw-celebration__gift-image { width: 10rem !important; }
-  .draw-celebration__tokens { transform: scale(0.74); }
-  .draw-celebration__seal { width: 3rem; height: 3rem; }
-  .draw-celebration__title { margin-top: 0.5rem; }
-  .draw-celebration__description { margin-top: 0.75rem; }
-}
+/* Prénom caviardé qui refuse de se laisser lire. */
+.nope { animation: nope 0.4s ease-in-out; }
+@keyframes nope { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }

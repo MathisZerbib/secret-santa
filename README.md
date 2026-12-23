@@ -26,14 +26,14 @@ Pour utiliser Google en local, autorise aussi `http://localhost:3000/api/auth/ca
 
 Le lien magique nécessite un serveur SMTP (`SMTP_URL`, ou `GMAIL_USER` et `GMAIL_APP_PASSWORD`) et une adresse d’expédition (`MAIL_FROM` ou `GMAIL_USER`).
 
-Prisma utilise `SUPABASE_URL`. Le CLI Prisma 5 lit cette variable depuis `.env` ; configure-la aussi pour les commandes Prisma. `yarn build` applique les migrations à la base indiquée par cette URL.
+Prisma utilise `DATABASE_URL` (l'app) et `DATABASE_URL_UNPOOLED` (migrations). En local, les deux peuvent pointer vers la même base. Le CLI Prisma 5 les lit depuis `.env`. `yarn build` applique les migrations à cette base.
 
 ## Commandes
 
 ```bash
 yarn dev      # serveur local
 yarn lint     # ESLint
-yarn test     # tests de l’algorithme de tirage
+yarn test     # tests (tirage, envies, agenda)
 yarn build    # génération Prisma, migrations puis build Next.js
 ```
 

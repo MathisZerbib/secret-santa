@@ -5,10 +5,10 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 
 ## Décisions prises
 - **Objectif** : MVP utilisable pour **Noël 2026** (échange le 25/12). Tout ce qui n'est pas indispensable passe après.
-- **Stack conservé** : Next.js 16 (Pages Router), Prisma + PostgreSQL Supabase, NextAuth, Tailwind, framer-motion. E-mails via **SMTP Gmail** (nodemailer, gratuit, sans nom de domaine).
+- **Stack conservé** : Next.js 16 (Pages Router), Prisma + PostgreSQL (Neon), NextAuth, Tailwind, framer-motion. E-mails via **SMTP Gmail** (nodemailer, gratuit, sans nom de domaine).
 - **App gratuite**. Plus de paywall Stripe dans la nouvelle app. Modèle économique futur : **affiliation** (écran 13 « Inspiration cadeaux »).
 - **Ancienne app supprimée** (12/12) : pages `/dashboard`, `/group`, `/admin`, API legacy, Stripe, three.js, SendGrid, app router `src/app`, modèles `Gift`/`Recipient`/`SecretSantaGroup`/`AppManager` et champs Stripe de `User` (migration `20261212150000_remove_legacy`). Il ne reste que la PWA.
-- **Interface en français**, mobile d'abord, navigation en 3 onglets : Accueil (`/accueil`), Mes Secret Santa (`/evenements`), Profil (`/profil`).
+- **Interface en français**, mobile d'abord, navigation en 4 onglets : Accueil (`/accueil`), Groupes (`/evenements`), Envies (`/wishlist`), Profil (`/profil`).
 
 ## Plan en 4 étapes
 1. **Socle** : modèle de données, auth (e-mail + Google + Apple), PWA installable, navigation mobile.
@@ -31,25 +31,18 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - [x] Écrans : `/` landing marketing (héros velours, étapes, « même l'organisateur ne sait pas », fonctionnalités, catégories cadeaux, FAQ, CTA), `/connexion` (01-02, split velours/formulaire sur ordinateur), `/accueil` (04), `/evenements` (05, filtres), `/evenements/nouveau` (06, 5 étapes + import liste + exclusions), `/evenements/[id]` (gestion, partage lien/QR/WhatsApp, liens perso, relance, tirage), `/evenements/[id]/tirage` (09-10-12 : animation, révélation, wishlist + réservation discrète), `/rejoindre/[code]` (07-08), `/wishlist` (11), `/profil` (03-19-20 : avatar, notifs, déconnexion, suppression compte).
 - [x] `next build` OK, `tsc` OK. Règle ESLint `react/no-unescaped-entities` désactivée (apostrophes françaises).
 
-## Direction artistique « Christmas Pop & Soft 3D » (fait)
-- Rouge velours = couleur signature (`.velvet`), vert sapin = respiration (`.velvet-green`), grain tissu (`.grain`), verre dépoli pour l'UI (`.glass` sur fond rouge, `.glass-light` sur fond crème) : `src/styles/globals.css`.
-- Typo : Bodoni Moda (titres éditoriaux, gros chiffres `J-13`, classe `font-display`) + Manrope (texte), via `next/font` dans `_app.tsx`.
-- Tokens Tailwind `santa.*` (`red #b3121f`, `dark`, `cream #f6efe7`, `green`, `pine`, `pink #f4b6c2`, `gold`, `ink`).
-- Composants : `Display` (sur-titre + titre Bodoni), `VelvetHero`, boutons `primary/cream/glass/green` dans `ui.tsx` ; paillettes `Sparkles` et visuels de catégories `CATEGORY_ART` dans `Illustrations.tsx`. Les illustrations principales viennent des objets 3D velours dans `public/noel/`.
-- Animations : transitions de page (AnimatePresence dans `_app`), onglet actif « pilule » animé, cadeau qui tremble puis s'ouvre, boules qui tombent à la révélation, ruban qui se dessine.
-- **Composants React Bits** (`src/components/bits/`, copiés depuis DavidHDev/react-bits variante ts-tailwind, licence MIT + Commons Clause, en-tête de crédit dans chaque fichier ; adaptés : `motion/react` → `framer-motion`, syntaxe Tailwind v4 → v3) : `FlipCard`, `Shuffle`, `TearTicket`, `ClickSpark`, `Aurora`, `AnimatedList`, `Folder`. L’ancienne roulette `OptionWheel` a été supprimée.
-  - Landing : étiquette cadeau qui se retourne (FlipCard + Shuffle d'un prénom fictif + ClickSpark), liste animée de participants fictifs, pochette d'envies (Folder).
-  - Tirage organisateur (`/evenements/[id]`) : animation plein écran de Noël pendant le calcul côté serveur ; elle ne révèle aucune attribution. Participants en AnimatedList.
-  - Révélation (`/evenements/[id]/tirage`) : ticket à ouvrir (TearTicket), étiquette FlipCard enrichie, puis envies détaillées et réservables du destinataire en Folder vert.
-  - Wishlist : pochette Folder « Mes envies » avec titre, catégorie et prix ; chaque objet ouvre une fiche avec description, prix, lien, photo et réservation si nécessaire.
-  - Accueil : envies du destinataire déjà révélé d’abord, puis les envies personnelles ; chaque objet ouvre la même fiche détaillée.
-- `GiftTag.tsx` : `TagPaper` (étiquette papier), `TagString`, `WaxSeal`.
-- Règles design suivies (skills `impeccable` de pbakaus et `frontend-design` d'Anthropic) : pas de sur-titres en capitales, pas de « → » dans les boutons, pas de grilles de cartes à icônes identiques, une seule animation orchestrée par écran, démos marquées « Exemple ».
-- **Objets velours 3D** (assets de Mathis, 12/12) : `public/noel/*.webp` (16 objets détourés, WebP q94 à résolution native ~300-450 px), composant `Velvet` (`src/components/pwa/Velvet.tsx`, `<Velvet name="cadeau" width={140} />`). Utilisés sur la landing, la connexion, l'accueil, l'invitation, le tirage, les cartes d'événement et les états vides (`<Empty art="sapin" />`). Pour rester nets sur Retina, ne pas dépasser la moitié de la largeur source ; pour de plus grands formats, il faut des sources en 1024-2048 px.
+## Direction artistique « Papier cadeau » (23/12)
+- Idée centrale : chaque groupe est un paquet, avec son papier. Le papier est choisi à la création, stocké dans `Event.imageUrl` (`paper:<id>`), sinon déduit de l'id. Il colore l'écran du groupe, l'invitation et le tirage. Définitions : `src/lib/secret-santa/papers.ts`.
+- `Gift3D.tsx` : paquet en CSS 3D (s'ouvre, tremble, tourne au doigt), nœud en velours `public/noel/noeud.webp`. `Scraps` : chutes de papier à l'ouverture.
+- Aplats francs, pas de verre dépoli ni de dégradé décoratif. Boutons « cousus » (`.stitch`), bords crantés (`.pinked`). Typo : Caprasimo (titres) + Figtree (texte). Tokens Tailwind `santa.*`.
+- UI dans `ui.tsx`, sans Mantine : `Btn`, `Field`, `Input`, `Select`, `Toggle`, `Sheet` (dialog natif), `Confirm`, `useApi` (garde l'écran pendant un rechargement, signale les erreurs).
+- Animations : une seule scène forte par écran ; `prefers-reduced-motion` respecté.
+- React Bits : `ClickSpark` reste utilisé (ouverture des paquets) ; les autres composants ont laissé la place au paquet 3D.
+- Envies en langage naturel : `wishes.ts` (tri local, testé) et, en option, `wishAI.ts` (WebLLM sur l'appareil si WebGPU ; non testé sur un vrai GPU).
 
 ## Reste à faire (ordre conseillé pour Noël)
 1. **Tester** le parcours complet sur un vrai téléphone (créer → inviter → rejoindre → tirage → révélation). Côté serveur, Google est vérifié (`/api/auth/providers` OK, `NEXTAUTH_URL` ajoutée en prod le 12/12). Vérifier que l'URI de redirection Google `https://secret-santa-wishlist.vercel.app/api/auth/callback/google` est autorisée dans la console Google.
-2. Enregistrer l'acceptation des CGU côté serveur après la 1ʳᵉ connexion (`PATCH /api/v2/me { acceptTerms: true }`) + pages CGU / confidentialité.
+2. Relire la page `/confidentialite` (courte et factuelle, pas validée par un juriste).
 3. Rappels automatiques (cron Vercel) : date limite d'inscription, J-7 et J-1 de l'échange.
 4. Supprimer les variables Vercel devenues inutiles (`STRIPE_*`, `SENDGRID_*`, `NEXT_PUBLIC_STRIPE_*`, `NEXT_PUBLIC_CLOUDFLARE_*`, `SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_URL`).
 5. Étape 3 : notifications push (web-push + abonnement), messagerie anonyme (écran 14), espace groupe (15), jour J (16), révélation finale (17), bilan + « nouvelle édition » qui pré-remplit `previousEditionId` (18).
@@ -73,13 +66,14 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - Participants ajoutés à la main sans compte : ils rattachent leur compte via un lien personnel `/rejoindre/<inviteCode>?p=<claimToken>` (ou e-mail identique). Sans ça, on ne peut pas « réclamer » un nom (sinon on verrait son tirage).
 
 ## Base de données
-- L'ancien projet Supabase (2024) n'existe plus. Nouveau projet Supabase **`secret-santa`** (ref `sunxjteeqfgoacvfppxe`, eu-west-3, org Vercel de Mathis), créé le 12/12/2026.
-- Connexion Prisma via le **session pooler** avec un rôle dédié `prisma` (recommandation Supabase), stockée dans `SUPABASE_URL` sur Vercel (toutes cibles). Hôte : `aws-0-eu-west-3.pooler.supabase.com:5432`, user `prisma.sunxjteeqfgoacvfppxe`.
-- Migrations appliquées (11) au build Vercel le 12/12. RLS activé sans policy sur toutes les tables `public` (accès uniquement serveur via le rôle `prisma`, qui a `bypassrls`). Pense à activer RLS sur toute nouvelle table.
-- Les migrations sont appliquées au build (`prisma migrate deploy` dans `yarn build`) : attention, les previews de PR migrent aussi cette base (une seule base pour tout).
+- Depuis le 23/12 : **Neon** `neon-secret-santa` (gratuit, Francfort), reliée au projet Vercel par l'intégration Marketplace. Elle fournit `DATABASE_URL` (pooler, utilisée par l'app) et `DATABASE_URL_UNPOOLED` (migrations). Neon se met en veille puis se réveille seule.
+- Pourquoi : l'ancien projet Supabase `secret-santa` (ref `sunxjteeqfgoacvfppxe`) a été mis en pause pour inactivité, et la limite de 2 projets gratuits actifs empêchait de le relancer. Toutes les pages connectées renvoyaient une erreur 500. Les anciens groupes et comptes y sont encore, en pause.
+- Les fonctions Vercel tournent à Francfort (`vercel.json`), à côté de la base.
+- `prisma migrate deploy` tourne au build : les previews migrent aussi cette base (une seule base pour tout).
 
 ## Variables d'environnement
-`SUPABASE_URL` (Postgres), `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID/SECRET`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` (mot de passe d'application Google, production uniquement pour l'instant), `NEXT_PUBLIC_APP_URL`. Optionnel : `MAIL_FROM_NAME`, `SMTP_URL`. Optionnel : `APPLE_ID`, `APPLE_SECRET` (connexion Apple activée seulement si présents).
+`DATABASE_URL` et `DATABASE_URL_UNPOOLED` (Neon), `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `GOOGLE_CLIENT_ID/SECRET`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` (mot de passe d'application Google, production uniquement pour l'instant), `NEXT_PUBLIC_APP_URL`. Optionnel : `MAIL_FROM_NAME`, `SMTP_URL`. Optionnel : `APPLE_ID`, `APPLE_SECRET` (connexion Apple activée seulement si présents).
 
 ## Avancement
 - 2026-12-12 : étapes 1 et 2 (MVP) codées, base Supabase migrée, build Vercel vert. Landing `/` + page `/connexion` refaites, ancienne app supprimée, e-mails passés sur SMTP Gmail. PR #1 fusionnée sur main et déployée en prod. Ensuite : composants React Bits (landing, tirage, révélation, wishlist). Suivant : test sur téléphone (point 1).
+- 2026-12-23 : refonte complète « Papier cadeau », passage de Supabase à Neon.

@@ -9,16 +9,22 @@ const config: Config = {
   ],
   theme: {
   	extend: {
+  		fontFamily: {
+  			sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
+  			display: ['var(--font-display)', 'Georgia', 'serif']
+  		},
   		colors: {
   			santa: {
-  				red: '#b3121f',
-  				dark: '#7a0a14',
-  				cream: '#f6efe7',
-  				green: '#1d6b3c',
-  				pine: '#14532d',
-  				pink: '#f4b6c2',
-  				gold: '#d9a441',
-  				ink: '#2a1214'
+  				red: '#cf1129',
+  				dark: '#8c0a1b',
+  				ink: '#3d0511',
+  				cream: '#fff7ea',
+  				green: '#0f5a3c',
+  				pine: '#0a3d2a',
+  				pink: '#ffc4cf',
+  				blush: '#ffe9ec',
+  				gold: '#f5b83d',
+  				butter: '#ffdf8e'
   			},
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
