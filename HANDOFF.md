@@ -68,6 +68,11 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
   - l'API ne renvoie jamais `askerId` ni la date à la personne interrogée ; l'e-mail à celui qui a demandé ne contient ni la réponse ni le prénom tiré ;
   - tout passe par l'attribution actuelle : si elle change, l'ancien Secret Santa ne lit plus rien et sa question sans réponse disparaît ;
   - 3 questions sans réponse à la fois, 20 par groupe ; l'app prévient si la question contient le prénom de celui qui la pose.
+- Liste partagée (23/12, `/liste/[code]`, `ShareList.tsx`, `sharedList.ts`, `api/v2/liste`) : depuis « Envies », un lien (`User.listCode`) montre sa liste sans compte, pour la famille ou un anniversaire. L'arrêter efface le code et les réservations des proches. Règles à garder :
+  - la page ne contient que le prénom (surnom, sinon premier mot du nom), les envies et un papier ; jamais l'e-mail ni une réservation ;
+  - un proche réserve sans compte : son appareil garde un code, la base son empreinte (`WishlistItem.takenKey`). Les réservations ne s'affichent qu'à la demande, car le propriétaire ouvre souvent son lien sans être connecté ; connecté, l'API les lui refuse ;
+  - la réservation du Secret Santa (`reservedById`) n'est jamais révélée ici. Si un proche prend la même envie, c'est le Secret Santa qui est prévenu sur sa page (`alsoTaken`) ;
+  - les liens « Chercher sur » passent par `shopLinks()`, donc affiliés dès que les codes existent. `offers` et `url`, qui peuvent venir de Keenable, ne le sont pas.
 - Envies en langage naturel : `wishes.ts` (tri local, testé) et, en option, `wishAI.ts` (WebLLM sur l'appareil si WebGPU ; non testé sur un vrai GPU).
 
 ## Reste à faire (ordre conseillé pour Noël)
@@ -104,7 +109,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 
 ## Règles de confidentialité à respecter partout
 - Un participant ne voit que **sa** propre attribution (`Assignment.giverId = moi`). L'organisateur **ne voit pas** les tirages.
-- Le propriétaire d'une wishlist ne doit jamais voir `reservedById`.
+- Le propriétaire d'une wishlist ne doit jamais voir `reservedById` ni `takenKey`.
 - Les e-mails ne contiennent jamais le nom tiré.
 - Participants ajoutés à la main sans compte : ils rattachent leur compte via un lien personnel `/rejoindre/<inviteCode>?p=<claimToken>` (ou e-mail identique). Sans ça, on ne peut pas « réclamer » un nom (sinon on verrait son tirage).
 

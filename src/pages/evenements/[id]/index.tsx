@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import QRCode from "react-qr-code";
-import { CalendarPlus, Copy, LogOut, Mail, MessageCircle, Pencil, Plus, QrCode, Send, Settings2, Share2, Trash2, X } from "lucide-react";
+import { CalendarPlus, Copy, LogOut, Mail, MessageCircle, Pencil, Plus, Send, Settings2, Share2, Trash2, X } from "lucide-react";
 import AppShell, { BackLink } from "@/components/pwa/AppShell";
 import { DRAW_TIME, DrawCelebration } from "@/components/pwa/DrawCelebration";
 import { Leaving, PersonSheet, Unveil } from "@/components/pwa/GroupChanges";
 import { Gift3D } from "@/components/pwa/Gift3D";
 import { PaperPicker } from "@/components/pwa/PaperPicker";
 import { QuestionBox, questionsUrl, type Questions } from "@/components/pwa/Questions";
+import { ShareLink } from "@/components/pwa/ShareLink";
 import { Avatar, Btn, Card, Confirm, Field, Input, LoadError, Select, Sheet, Spinner, TextArea, apiCall, btnClass, useApi } from "@/components/pwa/ui";
 import { toast } from "@/hooks/use-toast";
 import { downloadCalendar } from "@/lib/secret-santa/calendar";
@@ -261,17 +261,7 @@ export default function EventPage() {
 
       <Sheet open={sheet === "invite"} onClose={() => setSheet(null)} title="Fais passer le lien">
         <p className="mb-5 text-[17px]">Chacun l&apos;ouvre, se connecte et rejoint la boîte. Tu le verras apparaître dans la liste.</p>
-        <div className="grid gap-3">
-          <a href={whatsapp(`${inviteText} : ${inviteUrl}`)} target="_blank" rel="noopener noreferrer" className={btnClass({ variant: "green", block: true })}><MessageCircle className="h-5 w-5" />Envoyer sur WhatsApp</a>
-          <div className="grid grid-cols-2 gap-3">
-            <Btn variant="secondary" className="px-3" onClick={() => copy(inviteUrl)}><Copy className="h-5 w-5" />Copier</Btn>
-            <Btn variant="secondary" className="px-3" onClick={() => share(inviteUrl, inviteText)}><Share2 className="h-5 w-5" />Partager</Btn>
-          </div>
-        </div>
-        <details className="mt-5">
-          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-bold"><QrCode className="h-5 w-5" />Afficher le QR code</summary>
-          <div className="mt-3 flex justify-center rounded-[24px] bg-white p-6"><QRCode value={inviteUrl} size={200} fgColor="#3d0511" /></div>
-        </details>
+        <ShareLink url={inviteUrl} title={e.name} text={inviteText} />
       </Sheet>
 
       <Sheet open={sheet === "draw"} onClose={() => setSheet(null)} title={blocked ? "Ça coince" : "On tire ?"}>
