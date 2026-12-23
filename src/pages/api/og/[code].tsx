@@ -19,17 +19,20 @@ function nameSize(name: string) {
   return Math.max(24, Math.min(112, Math.floor(920 / longest), Math.max(46, Math.floor(1000 / Math.sqrt(name.length * 6)))));
 }
 
-/** Image d'aperçu d'une invitation : le nom du groupe à côté de son paquet. Rien de plus que la page d'invitation. */
+/** Image d'aperçu d'une invitation, ou d'un groupe avec `?groupe=1` (le code est alors son identifiant). Rien de plus que la page d'invitation. */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
+    const code = String(req.query.code);
+    const invite = !req.query.groupe;
     const e = await prisma.event.findUnique({
-      where: { inviteCode: String(req.query.code) },
+      where: invite ? { inviteCode: code } : { id: code },
       select: { id: true, name: true, imageUrl: true, exchangeDate: true, organizer: { select: { name: true, nickname: true } } },
     });
     if (!e) return res.redirect(302, "/og/site.jpg");
     const paper = paperFor(e);
     const [display, bold, bg] = await Promise.all([font("Caprasimo.ttf"), font("Figtree-Bold.ttf"), plate(paper.id)]);
     const host = plain(displayName(e.organizer)) || "Un proche";
+    const who = host.length > 22 ? `${host.slice(0, 21)}…` : host;
     const full = plain(e.name) || "un Secret Santa";
     const name = full.length > 60 ? `${full.slice(0, 59).trimEnd()}…` : full;
     const light = paper.ink !== "#3d0511";
@@ -41,7 +44,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 580, height: 630, padding: "52px 0 56px 64px" }}>
             <div style={{ display: "flex", fontFamily: "Caprasimo", fontSize: 34 }}>Secret Santa</div>
             <div style={{ display: "flex", flexDirection: "column" }}>
-              <div style={{ display: "flex", fontSize: 34, marginBottom: 14 }}>{`${host.length > 22 ? `${host.slice(0, 21)}…` : host} t'invite à`}</div>
+              <div style={{ display: "flex", fontSize: 34, marginBottom: 14 }}>{invite ? `${who} t'invite à` : `Organisé par ${who}`}</div>
               <div style={{ display: "flex", fontFamily: "Caprasimo", fontSize: nameSize(name), lineHeight: 0.95, letterSpacing: "-0.02em" }}>{name}</div>
             </div>
             <div style={{ display: "flex", alignSelf: "flex-start", borderRadius: 40, padding: "14px 28px", fontSize: 28, background: light ? "#fff7ea" : "#3d0511", color: light ? "#3d0511" : "#fff7ea" }}>
