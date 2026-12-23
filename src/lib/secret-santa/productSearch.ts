@@ -5,7 +5,7 @@
  */
 import { findIdeas, type IdeaResult, type SearchHit } from "./ideas";
 import { splitNot } from "./refine";
-import { buildResult, isFrench, PRODUCT_CATEGORIES, webUrl, withinBudget, type ProductResult } from "./products";
+import { buildResult, isFrench, PRODUCT_CATEGORIES, webUrl, withinBudget, type PageReading, type ProductResult } from "./products";
 
 const PAGES = 7;
 const SKIP = /(^|\.)(keenable\.ai|youtube\.com|reddit\.com|facebook\.com|instagram\.com|tiktok\.com|pinterest\.\w+|wikipedia\.org|ebay\.\w+|leboncoin\.fr|vinted\.\w+|backmarket\.\w+|idealo\.\w+|ledenicheur\.fr|dealabs\.com|quechoisir\.org)$/;
@@ -25,12 +25,12 @@ const pageSchema = (wanted: string) => ({
   },
 });
 
-async function call<T>(endpoint: "search" | "fetch", body: unknown, timeout: number): Promise<T> {
+async function call<T>(endpoint: "search" | "fetch", body: unknown, timeout: number, stop?: AbortSignal): Promise<T> {
   const key = process.env.KEENABLE_API_KEY;
   const res = await fetch(`https://api.keenable.ai/v1/${endpoint}${key ? "" : "/public"}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Keenable-Title": "gift-wishlist", ...(key ? { "X-API-Key": key } : {}) },
-    signal: AbortSignal.timeout(timeout),
+    signal: stop ? AbortSignal.any([AbortSignal.timeout(timeout), stop]) : AbortSignal.timeout(timeout),
     body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`Keenable ${endpoint} ${res.status}: ${(await res.text()).slice(0, 300)}`);
@@ -67,12 +67,55 @@ export async function searchIdeas({ title, wants, max, min }: { title: string; w
   return findIdeas(base.text || title, found.results ?? [], { max, min, not: splitNot(all).not, wants: splitNot(wants).text });
 }
 
-export async function searchProduct(title: string, link: string | null, maxPrice: number | null): Promise<ProductResult> {
-  const found = await call<Found>("search", { query: shopping(title, maxPrice), max_results: 15, snippet_max_length: 180 }, 8_000);
-  const urls = pickPages((found.results ?? []).map((r) => r.url), link);
-  if (!urls.length) return buildResult([]);
-  const read = await call<Read>("fetch", { urls, content: { schema: pageSchema(title), max_chars: 8000, images: 6 } }, 20_000);
-  return withinBudget(buildResult((read.results ?? []).flatMap((r) => (r.status !== "ok" ? [] : [{
-    url: r.url, text: r.content ?? "", image: r.image, images: (r.images ?? []).map((i) => i.url), answer: r.structured,
-  }]))), maxPrice);
+const ENOUGH = 11_000; // après ce délai, deux boutiques suffisent : on n'attend plus les pages lentes
+
+/**
+ * Chaque boutique est lue à part, et `onPartial` reçoit la fiche dès la première, puis à chaque nouvelle.
+ * `first` : la page où la piste choisie a été vue, lue sans attendre la recherche.
+ */
+export async function searchProduct(title: string, link: string | null, maxPrice: number | null, { first = null, onPartial }: { first?: string | null; onPartial?: (r: ProductResult) => void } = {}): Promise<ProductResult> {
+  const stop = new AbortController();
+  const pages: PageReading[] = [];
+  const start = Date.now();
+  let failed: unknown = null;
+  let finish = () => {};
+  const enough = new Promise<void>((resolve) => { finish = resolve; });
+  // Dans l'ordre d'arrivée : la photo et le nom déjà montrés ne changent pas en route.
+  const current = () => withinBudget(buildResult(pages), maxPrice);
+  const check = () => {
+    if (Date.now() - start >= ENOUGH && (current().options[0]?.offers.length ?? 0) >= 2) finish();
+  };
+  const read = async (url: string) => {
+    try {
+      const got = await call<Read>("fetch", { urls: [url], content: { schema: pageSchema(title), max_chars: 8000, images: 6 } }, 20_000, stop.signal);
+      const r = got.results?.[0];
+      if (stop.signal.aborted || !r || r.status !== "ok") return;
+      pages.push({ url: r.url, text: r.content ?? "", image: r.image, images: (r.images ?? []).map((x) => x.url), answer: r.structured });
+      const now = current();
+      if (now.options.length) onPartial?.(now);
+      check();
+    } catch (e) {
+      if (!stop.signal.aborted) failed = e;
+    }
+  };
+
+  const known = webUrl(first);
+  const early = [...new Set([link, known && !SKIP.test(known.hostname) ? first : null].filter((u) => u !== null))];
+  const reading = early.map(read);
+  const timer = setTimeout(check, ENOUGH);
+  try {
+    const found = await call<Found>("search", { query: shopping(title, maxPrice), max_results: 15, snippet_max_length: 180 }, 8_000).catch((e) => {
+      if (!early.length) throw e;
+      failed = e;
+      return { results: [] } as Found;
+    });
+    const more = pickPages((found.results ?? []).map((r) => r.url), link).filter((u) => !early.includes(u)).slice(0, PAGES - early.length);
+    await Promise.race([Promise.all([...reading, ...more.map(read)]), enough]);
+  } finally {
+    clearTimeout(timer);
+    stop.abort();
+  }
+  // Aucune page lue à cause d'une panne : ce n'est pas « rien trouvé ».
+  if (!pages.length && failed) throw failed;
+  return current();
 }
