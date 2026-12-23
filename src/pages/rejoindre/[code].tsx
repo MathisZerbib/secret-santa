@@ -1,4 +1,3 @@
-import { createHash } from "crypto";
 import { useState } from "react";
 import Head from "next/head";
 import Link from "next/link";
@@ -11,6 +10,7 @@ import { Seo } from "@/components/pwa/Seo";
 import { Btn, Field, LoadError, Spinner, TextArea, apiCall, btnClass, useApi } from "@/components/pwa/ui";
 import { formatBudget, formatDate } from "@/lib/secret-santa/format";
 import { paperFor } from "@/lib/secret-santa/papers";
+import { previewFacts, previewSelect } from "@/lib/secret-santa/preview";
 import prisma from "../../../prisma/prisma";
 
 interface Invite {
@@ -28,35 +28,18 @@ interface PageProps {
 export const getServerSideProps: GetServerSideProps<PageProps> = async ({ params }) => {
   const code = typeof params?.code === "string" ? params.code : "";
   const event = code
-    ? await prisma.event.findUnique({
-        where: { inviteCode: code },
-        select: {
-          id: true,
-          name: true,
-          imageUrl: true,
-          exchangeDate: true,
-          budgetMin: true,
-          budgetMax: true,
-          currency: true,
-          organizer: { select: { name: true, nickname: true } },
-          description: true,
-        },
-      })
+    ? await prisma.event.findUnique({ where: { inviteCode: code }, select: previewSelect })
     : null;
 
   if (!event) return { notFound: true };
 
-  const host = event.organizer.nickname || event.organizer.name || "Un proche";
-  const day = formatDate(event.exchangeDate, { weekday: "long", day: "numeric", month: "long" });
-  const budget = event.budgetMin != null || event.budgetMax != null ? formatBudget(event.budgetMin, event.budgetMax, event.currency) : "";
-  // Les messageries gardent l'image en mémoire : son adresse change avec ce qu'elle montre.
-  const version = createHash("sha1").update([event.name, host, day, paperFor(event).id].join("|")).digest("hex").slice(0, 8);
+  const { host, exchange, version } = previewFacts(event);
 
   return {
     props: {
       meta: {
         title: `${host} t'invite à ${event.name}`,
-        description: event.description?.trim().slice(0, 200) || `Échange le ${day}${budget ? `, budget ${budget}` : ""}. Dis oui, note tes envies, et découvre à qui tu offres.`,
+        description: event.description?.trim().slice(0, 200) || `${exchange} Dis oui, note tes envies, et découvre à qui tu offres.`,
         path: `/rejoindre/${encodeURIComponent(code)}`,
         image: `/api/og/${encodeURIComponent(code)}?v=${version}`,
         imageAlt: `Un paquet cadeau et l'invitation : ${event.name}`,
