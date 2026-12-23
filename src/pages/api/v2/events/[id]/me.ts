@@ -1,3 +1,4 @@
+import { withdraw } from "@/lib/secret-santa/withdraw";
 import { api, requireUser, prisma, HttpError, loadEventFor, str } from "@/lib/secret-santa/server";
 
 async function myAssignment(eventId: string, participantId: string) {
@@ -25,6 +26,8 @@ export default api({
       event: summary,
       assignment: {
         revealedAt: a.revealedAt,
+        // Paquet refait après le tirage, parce que quelqu'un s'est désisté.
+        remade: !a.revealedAt && !!event.drawnAt && a.createdAt.getTime() > event.drawnAt.getTime() + 2000,
         receiver: {
           displayName: a.receiver.displayName,
           avatar: a.receiver.user?.avatar ?? a.receiver.user?.image ?? null,
@@ -77,5 +80,14 @@ export default api({
       return { ok: true };
     }
     throw new HttpError(400, "Action inconnue.");
+  },
+
+  // Quitter le groupe, avant ou après le tirage.
+  DELETE: async (req, res) => {
+    const user = await requireUser(req, res);
+    const { event, me } = await loadEventFor(String(req.query.id), user.id);
+    if (!me) throw new HttpError(403, "Tu ne participes pas à cet événement.");
+    await withdraw(event.id, me.id);
+    return { ok: true };
   },
 });

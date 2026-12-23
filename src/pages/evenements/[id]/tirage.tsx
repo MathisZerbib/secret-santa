@@ -14,7 +14,7 @@ interface Mine {
   drawn: boolean;
   event: { id: string; name: string; imageUrl: string | null; exchangeDate: string };
   assignment?: {
-    revealedAt: string | null;
+    revealedAt: string | null; remade?: boolean;
     receiver: { displayName: string; avatar: string | null; giftPreferences: string | null; hasAccount: boolean };
     wishlist: WishItem[];
   } | null;
@@ -51,6 +51,7 @@ export default function Tirage() {
     <Unwrap
       paper={paperFor(data.event)} name={name} avatar={a.receiver.avatar} back={back} again={!!a.revealedAt}
       note={`${budget && (budget.min || budget.max) ? `Budget : ${formatBudget(budget.min, budget.max, budget.currency)}, pour` : "Pour"} le ${formatDate(data.event.exchangeDate, { weekday: "long", day: "numeric", month: "long" })}`}
+      words={a.remade ? { title: "Du nouveau.", text: "Quelqu'un s'est désisté. Oublie le prénom d'avant et rouvre." } : undefined}
       onReveal={async () => !!a.revealedAt || (await apiCall(`/api/v2/events/${id}/me`, { method: "POST", body: { action: "reveal" } })) !== null}
       onOpen={setOpen}
       onWishes={() => wishes.current?.scrollIntoView({ behavior: "smooth", block: "start" })}

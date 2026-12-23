@@ -7,7 +7,7 @@ import { useSession } from "next-auth/react";
 import AppShell from "@/components/pwa/AppShell";
 import { Gift3D } from "@/components/pwa/Gift3D";
 import { Seo } from "@/components/pwa/Seo";
-import { Btn, Field, LoadError, Spinner, TextArea, apiCall, btnClass, useApi } from "@/components/pwa/ui";
+import { Btn, Confirm, Field, LoadError, Spinner, TextArea, apiCall, btnClass, useApi } from "@/components/pwa/ui";
 import { formatBudget, formatDate } from "@/lib/secret-santa/format";
 import { paperFor } from "@/lib/secret-santa/papers";
 import { previewFacts, previewSelect } from "@/lib/secret-santa/preview";
@@ -68,6 +68,8 @@ export default function Rejoindre({ meta }: PageProps) {
   const { data, loading, failed, reload } = useApi<Invite>(code && status !== "loading" ? `/api/v2/join/${code}${claim ? `?p=${encodeURIComponent(claim)}` : ""}` : null);
   const [prefs, setPrefs] = useState("");
   const [joining, setJoining] = useState(false);
+  const [refusing, setRefusing] = useState(false);
+  const [refused, setRefused] = useState(false);
 
   if (loading || failed || !data) return (
     <><InviteMetadata meta={meta} /><AppShell publicPage>{failed ? <LoadError onRetry={reload} /> : <Spinner />}</AppShell></>
@@ -80,7 +82,7 @@ export default function Rejoindre({ meta }: PageProps) {
   const join = async () => {
     setJoining(true);
     const r = await apiCall<{ eventId: string }>(`/api/v2/join/${code}`, { method: "POST", body: { giftPreferences: prefs, claimToken: claim || undefined } });
-    if (r) await router.replace(open ? `/evenements/${r.eventId}` : `/evenements/${r.eventId}/tirage`);
+    if (r) await router.replace(open ? `/evenements/${r.eventId}` : data.status === "DONE" ? `/evenements/${r.eventId}/jour-j` : `/evenements/${r.eventId}/tirage`);
     setJoining(false);
   };
   const login = `/connexion?callbackUrl=${encodeURIComponent(router.asPath)}`;
@@ -106,7 +108,9 @@ export default function Rejoindre({ meta }: PageProps) {
               </p>
               {data.description && <p className="mt-3 max-w-[54ch] whitespace-pre-wrap text-[17px]">{data.description}</p>}
               <div className="mt-7">
-                {data.alreadyJoined ? (
+                {refused ? (
+                  <p role="status" className="max-w-[40ch] text-[19px] font-bold">C&apos;est noté, on ne t&apos;attend pas. {data.organizerName} est au courant. Si tu changes d&apos;avis, demande-lui de te rajouter.</p>
+                ) : data.alreadyJoined ? (
                   <><p className="mb-4 text-[17px]">Tu en fais déjà partie.</p><Link href={`/evenements/${data.id}`} className={btnClass({ variant: cta })}>Ouvrir le groupe</Link></>
                 ) : !open && !data.invitedAs ? (
                   <><p className="mb-4 max-w-[46ch] text-[17px]">Le tirage a déjà eu lieu. Si tu étais dans la liste, connecte-toi avec l&apos;adresse donnée à {data.organizerName}, ou demande ton lien personnel.</p>
@@ -120,11 +124,18 @@ export default function Rejoindre({ meta }: PageProps) {
                     <Btn type="submit" variant={cta} loading={joining}>{open ? "Je joue" : "Ouvrir mon paquet"}</Btn>
                   </form>
                 )}
+                {data.invitedAs && !data.alreadyJoined && !refused && data.status !== "DONE" && (
+                  <button type="button" onClick={() => setRefusing(true)} className="mt-4 inline-flex min-h-11 items-center font-bold underline underline-offset-4">Je ne peux pas participer</button>
+                )}
               </div>
             </div>
           </div>
         </section>
-      } />
+      }>
+        <Confirm open={refusing} onClose={() => setRefusing(false)} title="Tu passes ton tour ?" action="Je ne participe pas"
+          text={`${data.organizerName} sera au courant. ${open ? "" : "Le tirage se refermera sans toi, chacun aura quand même un cadeau."}`}
+          onConfirm={async () => { if (await apiCall(`/api/v2/join/${code}?p=${encodeURIComponent(claim)}`, { method: "DELETE" })) setRefused(true); }} />
+      </AppShell>
     </>
   );
 }

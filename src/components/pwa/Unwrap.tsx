@@ -18,10 +18,20 @@ interface Props {
   onReveal: () => Promise<boolean>;
   onOpen: (open: boolean) => void;
   onWishes: () => void;
+  /** Les mots de la scène, si le paquet ne cache pas la personne à gâter. */
+  words?: Partial<typeof WORDS>;
 }
 
+const WORDS = {
+  title: "C'est pour toi.",
+  text: "Vérifie que personne ne regarde ton écran, puis tire sur le ruban.",
+  lead: "Tu offres à",
+  next: "Voir ses envies",
+};
+
 /** Le grand moment : tirer sur le ruban, retenir son souffle, voir le prénom jaillir. */
-export function Unwrap({ paper, name, avatar, back, again, note, onReveal, onOpen, onWishes }: Props) {
+export function Unwrap({ paper, name, avatar, back, again, note, onReveal, onOpen, onWishes, words: custom }: Props) {
+  const say = { ...WORDS, ...custom };
   const [phase, setPhase] = useState<"closed" | "busy" | "open">("closed");
   const [landed, setLanded] = useState(false);
   const block = useRef<HTMLDivElement>(null);
@@ -98,8 +108,8 @@ export function Unwrap({ paper, name, avatar, back, again, note, onReveal, onOpe
 
         {!open && (
           <div ref={copy} className="absolute inset-x-0 bottom-0 z-30 h-[212px] px-5 md:h-[258px]">
-            <h1 className="font-display text-[clamp(2.6rem,11vw,5rem)] leading-[0.92]">C&apos;est pour toi.</h1>
-            <p className="mx-auto mt-3 max-w-[30ch] text-[17px]">Vérifie que personne ne regarde ton écran, puis tire sur le ruban.</p>
+            <h1 className="font-display text-[clamp(2.6rem,11vw,5rem)] leading-[0.92]">{say.title}</h1>
+            <p className="mx-auto mt-3 max-w-[30ch] text-[17px]">{say.text}</p>
             <Btn className="mt-5" variant={light ? "primary" : "cream"} disabled={phase !== "closed"} onClick={() => scene.current?.auto()}>{again ? "Rouvrir mon paquet" : "Ouvrir mon paquet"}</Btn>
           </div>
         )}
@@ -109,14 +119,14 @@ export function Unwrap({ paper, name, avatar, back, again, note, onReveal, onOpe
         )}
         <div ref={block} tabIndex={-1} aria-live="polite" className="absolute inset-x-0 top-[calc(4.6rem+env(safe-area-inset-top))] z-30 px-4 outline-none md:top-16">
           {/* La phrase commence dans le noir, le prénom la termine. */}
-          {phase !== "closed" && <p className="text-[22px] font-bold transition-colors duration-200 md:text-[26px]" style={{ color: open ? undefined : "#fff7ea" }}><span className="rise relative inline-block whitespace-nowrap" style={{ animationDelay: open ? undefined : ".25s" }}>Tu offres à<span aria-hidden className="dots transition-opacity" style={{ position: "absolute", opacity: open ? 0 : 1 }}><i>.</i><i>.</i><i>.</i></span></span></p>}
+          {phase !== "closed" && <p className="text-[22px] font-bold transition-colors duration-200 md:text-[26px]" style={{ color: open ? undefined : "#fff7ea" }}><span className="rise relative inline-block whitespace-nowrap" style={{ animationDelay: open ? undefined : ".25s" }}>{say.lead}<span aria-hidden className="dots transition-opacity" style={{ position: "absolute", opacity: open ? 0 : 1 }}><i>.</i><i>.</i><i>.</i></span></span></p>}
           {open && (
             <>
               <h1 ref={title} aria-label={name} className="mt-1 font-display leading-[0.9]" style={{ fontSize: `min(${(86 / (longest * 0.72)).toFixed(1)}vw, ${(21 / Math.sqrt(Math.min(words.length, 3))).toFixed(1)}vh, 13rem)` }}>
                 {words.map((w, i) => <span key={i} aria-hidden>{i > 0 && (w.space ? " " : <wbr />)}<span className="inline-block whitespace-nowrap">{w.letters.map((l, j) => <span key={j} data-letter className="inline-block will-change-transform">{l}</span>)}</span></span>)}
               </h1>
               <p className="mt-4 text-[17px]" style={later(60)}>{note}</p>
-              <div className="mt-4" style={later(180)}><Btn size="sm" variant={light ? "primary" : "cream"} onClick={onWishes}>Voir ses envies<ChevronDown className="h-4 w-4" /></Btn></div>
+              <div className="mt-4" style={later(180)}><Btn size="sm" variant={light ? "primary" : "cream"} onClick={onWishes}>{say.next}<ChevronDown className="h-4 w-4" /></Btn></div>
             </>
           )}
         </div>

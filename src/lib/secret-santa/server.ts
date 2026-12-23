@@ -97,9 +97,11 @@ export async function loadEventFor(eventId: string, userId: string) {
     include: { organizer: { select: { id: true, name: true, nickname: true } } },
   });
   if (!event) throw new HttpError(404, "Événement introuvable.");
-  const me = await prisma.participant.findUnique({
+  const mine = await prisma.participant.findUnique({
     where: { eventId_userId: { eventId, userId } },
   });
+  // Une personne qui a quitté le groupe n'y a plus accès.
+  const me = mine?.status === "DECLINED" ? null : mine;
   const isOrganizer = event.organizerId === userId;
   if (!isOrganizer && !me) throw new HttpError(403, "Tu ne participes pas à cet événement.");
   return { event, me, isOrganizer };

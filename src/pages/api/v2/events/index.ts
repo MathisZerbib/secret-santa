@@ -1,4 +1,5 @@
 import { api, requireUser, prisma, HttpError, str, int, date, email, newInviteCode, displayName } from "@/lib/secret-santa/server";
+import { isUnveiled } from "@/lib/secret-santa/unveil";
 import { sendInvitation } from "@/lib/secret-santa/service";
 import { randomBytes } from "crypto";
 
@@ -16,7 +17,7 @@ export default api({
       include: {
         organizer: { select: { name: true, nickname: true } },
         _count: { select: { participants: { where: { status: { not: "DECLINED" } } } } },
-        participants: { where: { userId: user.id }, select: { id: true, status: true, giving: { select: { revealedAt: true, receiverId: true } }, receiving: { select: { giverId: true } },
+        participants: { where: { userId: user.id }, select: { id: true, status: true, giving: { select: { revealedAt: true, receiverId: true } }, receiving: { select: { giverId: true, unveiledAt: true } },
           questionsReceived: { where: { answeredAt: null }, select: { askerId: true } },
           questionsAsked: { where: { answeredAt: { not: null }, seenAt: null }, select: { targetId: true } } } },
       },
@@ -36,6 +37,9 @@ export default api({
       participantCount: e._count.participants,
       myStatus: e.participants[0]?.status ?? null,
       hasRevealed: !!e.participants[0]?.giving?.revealedAt,
+      unveiled: isUnveiled(e),
+      // Mon Secret Santa m'attend encore, une fois le secret levé.
+      santaWaiting: isUnveiled(e) && !!e.participants[0]?.receiving && !e.participants[0].receiving.unveiledAt,
       questionCount: e.status === "DRAWN" ? e.participants[0]?.questionsReceived.filter((q) => q.askerId === e.participants[0].receiving?.giverId).length ?? 0 : 0,
       answerCount: e.participants[0]?.questionsAsked.filter((q) => q.targetId === e.participants[0].giving?.receiverId).length ?? 0,
     }));
