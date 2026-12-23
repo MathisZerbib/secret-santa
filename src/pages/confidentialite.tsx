@@ -1,4 +1,5 @@
 import Head from "next/head";
+import { Seo } from "@/components/pwa/Seo";
 import Link from "next/link";
 
 const PARTS: Array<[string, string]> = [
@@ -14,6 +15,7 @@ export default function Confidentialite() {
   return (
     <main className="min-h-[100dvh] bg-santa-cream px-5 py-12 text-santa-ink md:py-20">
       <Head><title>Conditions et confidentialité · Secret Santa</title></Head>
+      <Seo path="/confidentialite" title="Ce que Secret Santa sait de toi" description="Ce que l'app garde, qui voit quoi, et comment tout effacer." />
       <div className="mx-auto max-w-2xl">
         <Link href="/" className="inline-flex min-h-11 items-center font-display text-[24px]">Secret Santa</Link>
         <h1 className="mt-8 font-display text-[clamp(2.6rem,8vw,4.5rem)] leading-[0.95]">Ce que l&apos;app sait de toi</h1>

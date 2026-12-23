@@ -9,6 +9,7 @@ import { Rising, Stagger, useSeen } from "@/components/pwa/motion";
 import { PaperPicker } from "@/components/pwa/PaperPicker";
 import { Btn, Input, TextArea, btnClass } from "@/components/pwa/ui";
 import { Toy } from "@/components/pwa/Velvet";
+import { Seo } from "@/components/pwa/Seo";
 import { ParsedWishes, useSettledWishes } from "@/components/pwa/Wishes";
 import { daysUntil } from "@/lib/secret-santa/format";
 import { PAPERS, paperById } from "@/lib/secret-santa/papers";
@@ -30,12 +31,8 @@ export default function Landing() {
     <div className="overflow-x-clip bg-santa-pink text-santa-ink">
       <Head>
         <title>Secret Santa : le tirage au sort de Noël, gratuit et vraiment secret</title>
-        <meta name="description" content="Crée ton Secret Santa gratuitement : un lien à partager, un tirage au sort secret qui respecte les couples, et des listes d'envies pour ne plus offrir de bougie." />
-        <meta property="og:title" content="Secret Santa : qui offre à qui ? Mystère." />
-        <meta property="og:description" content="Un lien à partager, un tirage vraiment secret, des listes d'envies. Gratuit et sans pub." />
-        <meta property="og:image" content="https://secret-santa-wishlist.vercel.app/og.png" />
-        <meta name="twitter:card" content="summary_large_image" />
       </Head>
+      <Seo path="/" title="Secret Santa : qui offre à qui ? Mystère." description="Crée ton groupe, envoie le lien, lance le tirage. Gratuit, sans pub, et vraiment secret : même toi, tu ne sauras pas." />
       <Hero authed={authed} />
       <Reveal />
       <Secret />

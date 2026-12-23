@@ -1,0 +1,64 @@
+import { readFile } from "fs/promises";
+import { join } from "path";
+import type { NextApiRequest, NextApiResponse } from "next";
+import { ImageResponse } from "next/og";
+import sharp from "sharp";
+import { formatDate } from "@/lib/secret-santa/format";
+import { paperFor } from "@/lib/secret-santa/papers";
+import { displayName, prisma } from "@/lib/secret-santa/server";
+
+const font = (name: string) => readFile(join(process.cwd(), "src/assets/fonts", name));
+const plate = (paper: string) => readFile(join(process.cwd(), "public/og", `${paper}.jpg`));
+
+// Les polices n'ont pas d'emoji ; il reste dans le titre du message. Évite aussi un appel à un service externe.
+const plain = (s: string) => s.replace(/\p{Extended_Pictographic}|\p{Emoji_Modifier}|[\u{1F1E6}-\u{1F1FF}\uFE0F\u200D]/gu, "").replace(/\s+/g, " ").trim();
+
+/** Corps du nom : le plus grand qui tienne sur trois lignes, mot le plus long compris. */
+function nameSize(name: string) {
+  const longest = Math.max(...name.split(/\s+/).map((w) => w.length));
+  return Math.max(24, Math.min(112, Math.floor(920 / longest), Math.max(46, Math.floor(1000 / Math.sqrt(name.length * 6)))));
+}
+
+/** Image d'aperçu d'une invitation : le nom du groupe à côté de son paquet. Rien de plus que la page d'invitation. */
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  try {
+    const e = await prisma.event.findUnique({
+      where: { inviteCode: String(req.query.code) },
+      select: { id: true, name: true, imageUrl: true, exchangeDate: true, organizer: { select: { name: true, nickname: true } } },
+    });
+    if (!e) return res.redirect(302, "/og/site.jpg");
+    const paper = paperFor(e);
+    const [display, bold, bg] = await Promise.all([font("Caprasimo.ttf"), font("Figtree-Bold.ttf"), plate(paper.id)]);
+    const host = plain(displayName(e.organizer)) || "Un proche";
+    const full = plain(e.name) || "un Secret Santa";
+    const name = full.length > 60 ? `${full.slice(0, 59).trimEnd()}…` : full;
+    const light = paper.ink !== "#3d0511";
+    const image = new ImageResponse(
+      (
+        <div style={{ display: "flex", width: 1200, height: 630, color: paper.ink, fontFamily: "Figtree" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img alt="" width={1200} height={630} style={{ position: "absolute", left: 0, top: 0 }} src={`data:image/jpeg;base64,${bg.toString("base64")}`} />
+          <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: 580, height: 630, padding: "52px 0 56px 64px" }}>
+            <div style={{ display: "flex", fontFamily: "Caprasimo", fontSize: 34 }}>Secret Santa</div>
+            <div style={{ display: "flex", flexDirection: "column" }}>
+              <div style={{ display: "flex", fontSize: 34, marginBottom: 14 }}>{`${host.length > 22 ? `${host.slice(0, 21)}…` : host} t'invite à`}</div>
+              <div style={{ display: "flex", fontFamily: "Caprasimo", fontSize: nameSize(name), lineHeight: 0.95, letterSpacing: "-0.02em" }}>{name}</div>
+            </div>
+            <div style={{ display: "flex", alignSelf: "flex-start", borderRadius: 40, padding: "14px 28px", fontSize: 28, background: light ? "#fff7ea" : "#3d0511", color: light ? "#3d0511" : "#fff7ea" }}>
+              {`Échange le ${formatDate(e.exchangeDate, { day: "numeric", month: "long" })}`}
+            </div>
+          </div>
+        </div>
+      ),
+      { width: 1200, height: 630, fonts: [{ name: "Caprasimo", data: display, weight: 400 }, { name: "Figtree", data: bold, weight: 700 }] },
+    );
+    // En JPEG : WhatsApp ignore les images trop lourdes.
+    const jpeg = await sharp(Buffer.from(await image.arrayBuffer())).jpeg({ quality: 86, mozjpeg: true }).toBuffer();
+    res.setHeader("Content-Type", "image/jpeg");
+    res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=86400");
+    res.send(jpeg);
+  } catch (err) {
+    console.error("Aperçu d'invitation", err);
+    res.redirect(302, "/og/site.jpg");
+  }
+}
