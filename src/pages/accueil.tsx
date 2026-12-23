@@ -46,8 +46,8 @@ export default function Accueil() {
           <Link href={action.href} className={btnClass({ variant: paper.ink === "#3d0511" ? "primary" : "cream" }, "mt-6 w-full sm:w-auto")}>{action.label}</Link>
         </div>
         <Link href={action.href} aria-hidden tabIndex={-1} className="order-1 -mb-4 -mt-6 flex justify-center md:order-2 md:mb-0 md:mt-0">
-          <Gift3D paper={paper} size={176} className="md:hidden" />
-          <Gift3D paper={paper} size={250} className="hidden md:block" />
+          <Gift3D hero paper={paper} size={176} className="md:hidden" />
+          <Gift3D hero paper={paper} size={250} className="hidden md:block" />
         </Link>
       </div>
     </section>

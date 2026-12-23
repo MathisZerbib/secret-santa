@@ -115,8 +115,8 @@ export default function Rejoindre({ meta }: PageProps) {
           <Link href="/" className="inline-flex min-h-11 items-center self-start font-display text-[22px]">Secret Santa</Link>
           <div className="mx-auto grid w-full max-w-6xl flex-1 items-center lg:grid-cols-2 lg:gap-10">
             <div className="-mt-6 flex justify-center lg:order-2 lg:mt-0">
-              <Gift3D paper={paper} size={150} className="lg:hidden" />
-              <Gift3D paper={paper} size={320} turnable className="hidden lg:block" />
+              <Gift3D hero paper={paper} size={150} className="lg:hidden" />
+              <Gift3D hero paper={paper} size={320} turnable className="hidden lg:block" />
             </div>
             <div className="settle">
               <p className="text-[19px] font-bold">{data.invitedAs ? `${data.invitedAs}, ${data.organizerName} t'attend pour` : `${data.organizerName} t'invite à`}</p>

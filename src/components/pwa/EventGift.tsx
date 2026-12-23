@@ -2,6 +2,7 @@ import Link from "next/link";
 import { countdownLabel, daysUntil, formatDate } from "@/lib/secret-santa/format";
 import { paperFor } from "@/lib/secret-santa/papers";
 import { Gift3D } from "./Gift3D";
+import { prefetchApi } from "./ui";
 
 export interface EventSummary {
   id: string;
@@ -34,7 +35,7 @@ export function statusLine(e: EventSummary) {
 export default function EventGift({ e }: { e: EventSummary }) {
   const paper = paperFor(e);
   return (
-    <Link href={`/evenements/${e.id}`} className="group flex min-w-0 items-center gap-3 overflow-hidden rounded-[28px] pr-5 outline-none transition focus-visible:ring-4 focus-visible:ring-santa-gold sm:gap-5" style={{ background: paper.ground, color: paper.ink }}>
+    <Link href={`/evenements/${e.id}`} onPointerEnter={() => prefetchApi(`/api/v2/events/${e.id}`)} className="group flex min-w-0 items-center gap-3 overflow-hidden rounded-[28px] pr-5 outline-none transition focus-visible:ring-4 focus-visible:ring-santa-gold sm:gap-5" style={{ background: paper.ground, color: paper.ink }}>
       <div className="shrink-0 pb-2 transition-transform duration-300 group-hover:-translate-y-1 group-hover:-rotate-3">
         <Gift3D paper={paper} size={82} />
       </div>

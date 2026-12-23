@@ -36,6 +36,9 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - `Gift3D.tsx` : paquet 3D (s'ouvre, tremble, tourne au doigt). `Scraps` : chutes de papier à l'ouverture.
   - `lib/secret-santa/giftRenderer.ts` : petit moteur WebGL sans dépendance (boîte, couvercle, nœud en velours). Un seul contexte partagé, copié dans chaque `<canvas>`. Sans WebGL, l'image `cadeau.webp` s'affiche.
   - `useGiftMotion.ts` : arrivée, inertie, balancement, souplesse du nœud. La boucle s'arrête hors écran, image fixe si l'appareil demande moins d'animations.
+- `pageTransitions.ts` : fondu entre les pages (View Transitions). Il enveloppe `router.change` de Next, à vérifier après une mise à jour de Next. L'ancienne page reste affichée jusqu'aux données de la suivante ; `useApi` garde les réponses en mémoire, vidées à chaque écriture.
+- `Spinner.tsx` : chargement plein écran avec le paquet 3D.
+- `vercel.json` : pas de prévisualisation pour les branches `claude/*`, pour garder le quota gratuit (100 déploiements par jour, tous projets confondus) à la production.
 - `motion.tsx` : `Rising` (titres mot à mot), `Stagger` (blocs en cascade), `useSeen`. Styles dans la partie « Mouvement » de `globals.css`. `Toy` (Velvet.tsx) anime les objets en velours.
 - Aplats francs, pas de verre dépoli ni de dégradé décoratif. Boutons « cousus » (`.stitch`), bords crantés (`.pinked`). Typo : Caprasimo (titres) + Figtree (texte). Tokens Tailwind `santa.*`.
 - UI dans `ui.tsx`, sans Mantine : `Btn`, `Field`, `Input`, `Select`, `Toggle`, `Sheet` (dialog natif), `Confirm`, `useApi` (garde l'écran pendant un rechargement, signale les erreurs).

@@ -146,8 +146,8 @@ export default function Nouveau() {
           <p className="font-bold" aria-label={`Étape ${step + 1} sur 3`}>{step + 1} sur 3</p>
         </div>
         <div className="-mt-9 flex flex-1 items-center justify-center gap-1 lg:mt-0 lg:flex-col">
-          <Gift3D paper={paper} size={128} className="shrink-0 lg:hidden" />
-          <Gift3D paper={paper} size={270} turnable className="hidden lg:block" />
+          <Gift3D hero paper={paper} size={128} className="shrink-0 lg:hidden" />
+          <Gift3D hero paper={paper} size={270} turnable className="hidden lg:block" />
           <p className="line-clamp-3 min-w-0 max-w-[12ch] break-words pt-6 font-display text-[30px] leading-[0.98] lg:max-w-[14ch] lg:pt-0 lg:text-center lg:text-[clamp(2.6rem,4.4vw,4.6rem)] lg:leading-[0.92]">{f.name.trim() || "Ton Secret Santa"}</p>
         </div>
       </div>

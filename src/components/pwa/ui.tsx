@@ -1,9 +1,22 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { ChevronDown, Loader2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
-import { Toy, Velvet, type VelvetName } from "./Velvet";
+import { isChangingPage } from "./pageTransitions";
+import { Toy, type VelvetName } from "./Velvet";
+
+/** Dernières réponses, en mémoire seulement : une page déjà vue s'affiche aussitôt, puis se met à jour. */
+const cache = new Map<string, unknown>();
+const pending = new Map<string, Promise<unknown>>();
+
+/** Charge d'avance ce que la prochaine page demandera. */
+export function prefetchApi(url: string) {
+  if (cache.has(url) || pending.has(url)) return;
+  const p = apiCall(url, { quiet: true }).finally(() => pending.delete(url));
+  pending.set(url, p);
+}
 
 /** Appel API JSON ; affiche un toast (sauf `quiet`) et renvoie null en cas d'erreur. */
 export async function apiCall<T = unknown>(url: string, init?: { method?: string; body?: unknown; quiet?: boolean; onStatus?: (status: number) => void }): Promise<T | null> {
@@ -20,6 +33,8 @@ export async function apiCall<T = unknown>(url: string, init?: { method?: string
     init?.onStatus?.(res.status);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return fail("Ça n'a pas marché", data?.error ?? "Réessaie dans un instant.");
+    // Une écriture peut changer n'importe quelle liste : la page suivante attendra des données fraîches.
+    if ((init?.method ?? "GET") === "GET") cache.set(url, data); else cache.clear();
     return data as T;
   } catch {
     return fail("Hors connexion", "Vérifie ta connexion internet.");
@@ -28,15 +43,23 @@ export async function apiCall<T = unknown>(url: string, init?: { method?: string
 
 /** Charge une ressource. `loading` ne vaut que pour le premier chargement : un `reload` garde l'écran en place. */
 export function useApi<T>(url: string | null) {
-  const [state, setState] = useState<{ url: string | null; data: T | null; failed: boolean; denied: boolean }>({ url: null, data: null, failed: false, denied: false });
+  const [state, setState] = useState<{ url: string | null; data: T | null; failed: boolean; denied: boolean }>(() => ({ url: url && cache.has(url) ? url : null, data: url ? (cache.get(url) as T | undefined) ?? null : null, failed: false, denied: false }));
   const current = useRef(url);
   useEffect(() => { current.current = url; }, [url]);
   const load = useCallback(async () => {
     if (!url) return;
     let status = 0;
-    const data = await apiCall<T>(url, { quiet: true, onStatus: (s) => { status = s; } });
+    const early = pending.get(url);
+    const data = (early && (await early) as T | null) || await apiCall<T>(url, { quiet: true, onStatus: (s) => { status = s; } });
     if (current.current !== url) return;
-    setState((s) => (data === null && s.data !== null && s.url === url ? s : { url, data, failed: data === null, denied: status === 403 || status === 404 }));
+    const show = () => setState((s) => (data === null && s.data !== null && s.url === url ? s : { url, data, failed: data === null, denied: status === 403 || status === 404 }));
+    // Fin du chargement plein écran : la page arrive en fondu et le paquet glisse vers sa place.
+    if (document.querySelector("[data-loading]") && !isChangingPage() && document.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.documentElement.dataset.moved = "";
+      const t = document.startViewTransition(() => flushSync(show));
+      t.ready.catch(() => {});
+      t.finished.catch(() => {});
+    } else show();
   }, [url]);
   useEffect(() => { void load(); }, [load]);
   const fresh = state.url === url;
@@ -136,13 +159,7 @@ export function LoadError({ onRetry, denied }: { onRetry: () => void; denied?: b
   return <Empty art="moufle" title="On n'arrive pas à charger la page" text="Le problème vient de notre côté ou de ta connexion. Tes données ne sont pas perdues." action={<Btn onClick={onRetry}>Réessayer</Btn>} />;
 }
 
-export function Spinner() {
-  return (
-    <div className="flex justify-center py-20" role="status" aria-label="Chargement">
-      <Velvet name="boule" width={56} shadow={false} style={{ transformOrigin: "50% -40px" }} animate={{ rotate: [-16, 16, -16] }} transition={{ repeat: Infinity, duration: 1.6, ease: "easeInOut" }} />
-    </div>
-  );
-}
+export { Spinner } from "./Spinner";
 
 const TONES = ["#cf1129", "#0f5a3c", "#8c0a1b", "#c2410c", "#0a3d2a", "#a3225a"];
 export function Avatar({ name, src, size = 44, className }: { name: string; src?: string | null; size?: number; className?: string }) {

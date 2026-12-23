@@ -77,7 +77,7 @@ export default function Tirage() {
       <div className="flex flex-1 flex-col items-center justify-center">
         <ClickSpark ref={spark} sparkColor={[paper.accent, "#f5b83d", "#fff7ea"]} sparkCount={18} sparkRadius={120} sparkSize={16} shape="star" duration={900} className="!h-auto !w-auto">
           <button type="button" onClick={open} disabled={phase !== "closed"} aria-label="Ouvrir mon paquet" className="block rounded-[40px] outline-none focus-visible:ring-4 focus-visible:ring-santa-gold">
-            <Gift3D paper={paper} size={size} shake={phase === "shaking"} open={phase === "open"}>
+            <Gift3D hero paper={paper} size={size} shake={phase === "shaking"} open={phase === "open"}>
               <span className="flex justify-center"><Avatar name={name} src={a.receiver.avatar} size={size * 0.52} className="ring-[6px] ring-white" /></span>
             </Gift3D>
           </button>
