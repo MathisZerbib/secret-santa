@@ -1,6 +1,8 @@
 import { api, requireUser, prisma, HttpError, loadEventFor, str, int, date, displayName } from "@/lib/secret-santa/server";
 import { escapeHtml } from "@/lib/secret-santa/mail";
-import { mailGroup, personalPath } from "@/lib/secret-santa/service";
+import { deleteGuestsOf } from "@/lib/secret-santa/guest";
+import { contactUser, notifyGroup, reachable } from "@/lib/secret-santa/notify";
+import { memberPath } from "@/lib/secret-santa/service";
 import { canUnveil, isUnveiled } from "@/lib/secret-santa/unveil";
 
 export default api({
@@ -10,7 +12,7 @@ export default api({
     const participants = await prisma.participant.findMany({
       where: { eventId: event.id },
       orderBy: { invitedAt: "asc" },
-      include: { user: { select: { avatar: true, image: true, notifyEmail: true } } },
+      include: { user: { select: { avatar: true, image: true, guest: true, ...contactUser.select } } },
     });
     // Dit seulement s'il me reste à découvrir qui m'a gâté, jamais qui.
     const santaWaiting = !!me && isUnveiled(event) && (await prisma.assignment.count({ where: { receiverId: me.id, unveiledAt: null } })) > 0;
@@ -39,7 +41,7 @@ export default api({
       },
       isOrganizer,
       ...(isOrganizer ? {
-        emailRecipientCount: participants.filter((p) => p.status !== "DECLINED" && p.email && (!p.userId || p.user?.notifyEmail)).length,
+        recipientCount: participants.filter((p) => p.status !== "DECLINED" && reachable(p)).length,
       } : {}),
       me: me ? { id: me.id, status: me.status, household: me.household, giftPreferences: me.giftPreferences, postalAddress: event.isRemote ? me.postalAddress : null, santaWaiting } : null,
       // Jamais d'information sur le tirage ici.
@@ -49,8 +51,8 @@ export default api({
         status: p.status,
         avatar: p.user?.avatar ?? p.user?.image ?? null,
         isMe: p.userId === user.id,
-        hasAccount: !!p.userId,
-        ...(isOrganizer ? { email: p.email, household: p.household, claimToken: p.userId ? null : p.claimToken,
+        hasAccount: !!p.user && !p.user.guest,
+        ...(isOrganizer ? { email: p.email, household: p.household, claimToken: p.claimToken,
           // L'organisateur sait qui relancer, il ne lit jamais une adresse.
           addressMissing: event.isRemote && p.status === "JOINED" && !p.postalAddress } : {}),
       })),
@@ -67,12 +69,16 @@ export default api({
     if (b.status === "DONE") {
       if (!canUnveil(event)) throw new HttpError(409, "Le secret se lève le jour de l'échange, pas avant.");
       const { count } = await prisma.event.updateMany({ where: { id: event.id, status: "DRAWN" }, data: { status: "DONE" } });
-      if (count) await mailGroup(event.id, (p) => ({
-        subject: `🎅 Qui t'a gâté dans « ${event.name} » ?`,
-        title: "Le secret est levé",
-        body: `Tu peux enfin savoir qui était ton Secret Santa dans <b>${escapeHtml(event.name)}</b>. Fais ton pari avant d'ouvrir.`,
-        cta: { label: "Découvrir mon Secret Santa", path: p.userId ? `/evenements/${event.id}/jour-j` : personalPath(p.inviteCode, p.claimToken) },
-      }), user.id);
+      if (count) await notifyGroup(event.id, (p) => ({
+        path: memberPath(event.id, p.inviteCode, p.claimToken, "/jour-j"),
+        push: { title: "Le secret est levé", body: `Qui t'a gâté dans « ${event.name} » ? Fais ton pari avant d'ouvrir.` },
+        mail: {
+          subject: `🎅 Qui t'a gâté dans « ${event.name} » ?`,
+          title: "Le secret est levé",
+          body: `Tu peux enfin savoir qui était ton Secret Santa dans <b>${escapeHtml(event.name)}</b>. Fais ton pari avant d'ouvrir.`,
+          cta: "Découvrir mon Secret Santa",
+        },
+      }), { except: user.id });
       return { ok: true };
     }
     if (isUnveiled(event)) throw new HttpError(409, "L'échange est terminé, le groupe ne change plus.");
@@ -102,12 +108,17 @@ export default api({
     });
     if (drawn && (moved || switched || place !== event.location)) {
       const day = newDate.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" });
-      await mailGroup(event.id, (p) => ({
-        subject: `📅 Du changement pour « ${event.name} »`,
-        title: "Le rendez-vous a changé",
-        body: `L'échange de <b>${escapeHtml(event.name)}</b> a lieu le <b>${day}</b>${place ? `, <b>${escapeHtml(place)}</b>` : ""}.${switched ? (remote ? " Il se fait maintenant à distance : les cadeaux partent par la poste. Donne ton adresse dans le groupe, seul ton Secret Santa la verra." : " Finalement, les cadeaux ne partent plus par la poste : vous vous retrouvez.") : ""} Ton tirage, lui, ne change pas.`,
-        cta: { label: "Voir le groupe", path: p.userId ? `/evenements/${event.id}` : personalPath(p.inviteCode, p.claimToken) },
-      }), user.id);
+      const news = !switched ? "" : remote ? " Il se fait maintenant à distance : les cadeaux partent par la poste. Donne ton adresse dans le groupe, seul ton Secret Santa la verra." : " Finalement, les cadeaux ne partent plus par la poste : vous vous retrouvez.";
+      await notifyGroup(event.id, (p) => ({
+        path: memberPath(event.id, p.inviteCode, p.claimToken),
+        push: { title: "Le rendez-vous a changé", body: `« ${event.name} » a lieu le ${day}${place ? `, ${place}` : ""}.${news} Ton tirage ne change pas.` },
+        mail: {
+          subject: `📅 Du changement pour « ${event.name} »`,
+          title: "Le rendez-vous a changé",
+          body: `L'échange de <b>${escapeHtml(event.name)}</b> a lieu le <b>${day}</b>${place ? `, <b>${escapeHtml(place)}</b>` : ""}.${news} Ton tirage, lui, ne change pas.`,
+          cta: "Voir le groupe",
+        },
+      }), { except: user.id });
     }
     return { ok: true };
   },
@@ -116,6 +127,7 @@ export default api({
     const user = await requireUser(req, res);
     const { event, isOrganizer } = await loadEventFor(String(req.query.id), user.id);
     if (!isOrganizer) throw new HttpError(403, "Réservé à l'organisateur.");
+    await deleteGuestsOf({ id: event.id });
     await prisma.event.delete({ where: { id: event.id } });
     return { ok: true };
   },

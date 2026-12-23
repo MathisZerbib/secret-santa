@@ -1,10 +1,12 @@
 import { api, requireUser, prisma, HttpError, loadEventFor, displayName, str } from "@/lib/secret-santa/server";
-import { appUrl, escapeHtml, sendMail } from "@/lib/secret-santa/mail";
+import { escapeHtml } from "@/lib/secret-santa/mail";
+import { contactUser, notify } from "@/lib/secret-santa/notify";
 import { readPhoto } from "@/lib/secret-santa/photo";
+import { memberPath } from "@/lib/secret-santa/service";
 import { souvenirs } from "@/lib/secret-santa/souvenirs";
 import { isUnveiled } from "@/lib/secret-santa/unveil";
 
-const person = { include: { user: { select: { avatar: true, image: true, email: true, notifyEmail: true } } } } as const;
+const person = { include: { user: { select: { avatar: true, image: true, ...contactUser.select } } } } as const;
 const received = (participantId: string) => prisma.assignment.findUnique({ where: { receiverId: participantId }, include: { giver: person, photo: { select: { updatedAt: true } } } });
 
 export default api({
@@ -60,16 +62,17 @@ export default api({
       if (photo) await prisma.giftPhoto.upsert({ where: { assignmentId: mine.id }, create: { assignmentId: mine.id, ...photo }, update: photo });
       else if (b.photo === null) await prisma.giftPhoto.deleteMany({ where: { assignmentId: mine.id } });
       await prisma.assignment.update({ where: { id: mine.id }, data: { thanks } });
-      // Un seul e-mail, même si le mot est corrigé ensuite.
+      // Une seule fois, même si le mot est corrigé ensuite.
       const first = await prisma.assignment.updateMany({ where: { id: mine.id, thankedAt: null }, data: { thankedAt: new Date() } });
-      const { giver } = mine;
-      const to = giver.user ? (giver.user.notifyEmail ? giver.user.email : null) : giver.email;
-      if (first.count && to) await sendMail({
-        to,
-        subject: `💌 ${me.displayName} te dit merci`,
-        title: `${me.displayName} te dit merci`,
-        body: `${thanks ? `« ${escapeHtml(thanks).replace(/\r\n|\r|\n/g, "<br/>")} »` : "Une photo de ton cadeau t'attend."}<br/><br/>${escapeHtml(event.name)}`,
-        cta: { label: "Voir les souvenirs du groupe", href: appUrl(`/evenements/${event.id}/jour-j`) },
+      if (first.count) await notify(mine.giver, {
+        path: memberPath(event.id, event.inviteCode, mine.giver.claimToken, "/jour-j"),
+        push: { title: `${me.displayName} te dit merci`, body: thanks ? `« ${thanks} »` : "Une photo de ton cadeau t'attend." },
+        mail: {
+          subject: `💌 ${me.displayName} te dit merci`,
+          title: `${me.displayName} te dit merci`,
+          body: `${thanks ? `« ${escapeHtml(thanks).replace(/\r\n|\r|\n/g, "<br/>")} »` : "Une photo de ton cadeau t'attend."}<br/><br/>${escapeHtml(event.name)}`,
+          cta: "Voir les souvenirs du groupe",
+        },
       });
       return { ok: true };
     }

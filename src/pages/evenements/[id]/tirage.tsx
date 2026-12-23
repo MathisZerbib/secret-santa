@@ -76,7 +76,7 @@ export default function Tirage() {
               <p className="mt-4 max-w-[56ch] text-[17px] text-santa-ink/80">Réserve ce que tu prends, pour éviter les doublons. {name} n&apos;en saura rien.</p>
               <div className="settle mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {a.wishlist.map((w) => (
-                  <WishTag key={w.id} item={w} footer={w.reservedByOther
+                  <WishTag key={w.id} item={w} extra={w.alsoTaken && <p className="mx-4 mb-4 rounded-[18px] bg-santa-butter px-4 py-3 text-[15px] font-bold">Un proche l&apos;offre aussi. Choisis plutôt une autre envie.</p>} footer={w.reservedByOther
                     ? <span className="ml-auto flex min-h-11 items-center font-bold text-santa-ink/65">Déjà réservé</span>
                     : <Btn size="sm" className="ml-auto" loading={busyItem === w.id} variant={w.reservedByMe ? "green" : "secondary"} aria-pressed={!!w.reservedByMe} onClick={() => reserve(w)}>{w.reservedByMe ? <><Check className="h-4 w-4" />Je l&apos;offre</> : "Je m'en occupe"}</Btn>} />
                 ))}

@@ -3,7 +3,7 @@ import Head from "next/head";
 import { Seo } from "@/components/pwa/Seo";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { getProviders, signIn, useSession } from "next-auth/react";
+import { getProviders, signIn, signOut, useSession } from "next-auth/react";
 import { Gift3D } from "@/components/pwa/Gift3D";
 import { Btn, Field, Input, Spinner } from "@/components/pwa/ui";
 import { localPath } from "@/lib/secret-santa/format";
@@ -19,7 +19,10 @@ const ERRORS: Record<string, string> = {
 /** Écran 02 : connexion / inscription (Google, Apple si configuré, lien magique par e-mail). */
 export default function Connexion() {
   const router = useRouter();
-  const { status } = useSession();
+  const { data: session, status: current } = useSession();
+  // Jouer sans compte n'empêche pas de se connecter pour de bon.
+  const guest = !!session?.user?.guest;
+  const status = guest ? "unauthenticated" : current;
   const callbackUrl = localPath(router.query.callbackUrl);
   const creating = callbackUrl.startsWith("/evenements/nouveau");
   const paper = paperById(new URLSearchParams(callbackUrl.split("?")[1]).get("paper") ?? "") ?? PAPERS[1];
@@ -65,6 +68,8 @@ export default function Connexion() {
 
   const go = async (provider: "google" | "apple" | "email") => {
     setBusy(provider);
+    // Sinon NextAuth rattacherait Google à l'invité. Le lien personnel, dans callbackUrl, ramène sa place et ses envies.
+    if (guest) await signOut({ redirect: false });
     const consentCallback = `/api/v2/entree?to=${encodeURIComponent(callbackUrl)}`;
     await signIn(provider, provider === "email" ? { email, callbackUrl: consentCallback } : { callbackUrl: consentCallback });
     setBusy(null);
@@ -118,7 +123,8 @@ export default function Connexion() {
                     <Field label="Ou reçois un lien par e-mail"><Input type="email" required placeholder="toi@exemple.fr" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></Field>
                     <Btn block type="submit" className="mt-3" disabled={!email} loading={busy === "email"}>Recevoir le lien</Btn>
                   </form>
-                  <p className="mt-6 text-[14px] text-santa-ink/75">En continuant, tu acceptes nos <Link href="/confidentialite" className="font-bold underline underline-offset-4">conditions et notre politique de confidentialité</Link>.</p>
+                  <p className="mt-6">Quelqu&apos;un t&apos;a envoyé ton lien personnel ? Ouvre-le directement, il marche sans compte.</p>
+                  <p className="mt-4 text-[14px] text-santa-ink/75">En continuant, tu acceptes nos <Link href="/confidentialite" className="font-bold underline underline-offset-4">conditions et notre politique de confidentialité</Link>.</p>
                 </>
               )}
             </>

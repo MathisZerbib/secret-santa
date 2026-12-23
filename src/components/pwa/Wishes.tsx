@@ -28,6 +28,8 @@ export interface WishItem {
   photos?: string[] | null;
   reservedByMe?: boolean;
   reservedByOther?: boolean;
+  /** Réservée par moi, et prise aussi par un proche depuis la liste partagée. */
+  alsoTaken?: boolean;
 }
 
 /** La photo d'une envie, ou l'emoji de son rayon s'il n'y en a pas ou si elle ne charge plus. */
@@ -39,8 +41,8 @@ export function WishPhoto({ item }: { item: Pick<WishItem, "imageUrl" | "categor
   return <span aria-hidden className="flex h-20 w-20 shrink-0 items-center justify-center rounded-[18px] text-[36px]" style={{ background: TONE[item.category] ?? TONE.OTHER }}>{(CATEGORIES[item.category] ?? CATEGORIES.OTHER).emoji}</span>;
 }
 
-/** Une envie, présentée comme une étiquette cadeau. `footer` accueille les actions propres à l'écran, `onPhoto` rend la photo modifiable. */
-export function WishTag({ item, footer, onPhoto }: { item: WishItem; footer?: React.ReactNode; onPhoto?: () => void }) {
+/** Une envie, présentée comme une étiquette cadeau. `footer` accueille les actions propres à l'écran, `onPhoto` rend la photo modifiable, `extra` s'ajoute sous les boutiques. */
+export function WishTag({ item, footer, extra, onPhoto }: { item: WishItem; footer?: React.ReactNode; extra?: React.ReactNode; onPhoto?: () => void }) {
   const cat = CATEGORIES[item.category] ?? CATEGORIES.OTHER;
   const price = formatPrice(item.priceMin, item.priceMax);
   return (
@@ -66,6 +68,7 @@ export function WishTag({ item, footer, onPhoto }: { item: WishItem; footer?: Re
           ))}
         </ul>
       )}
+      {extra}
       {((item.url && !item.offers?.length) || footer) && (
         <div className="mt-auto flex flex-wrap items-center gap-2 border-t-2 border-dashed border-santa-ink/12 px-4 py-3">
           {item.url && !item.offers?.length && <a href={item.url} target="_blank" rel="noopener noreferrer nofollow" className="mr-auto inline-flex min-h-11 items-center gap-2 font-bold text-santa-red underline-offset-4 hover:underline"><ExternalLink className="h-4 w-4" />Voir l&apos;objet</a>}

@@ -7,6 +7,7 @@ import { euros, offerRange, webUrl } from "@/lib/secret-santa/products";
 import { shopLinks } from "@/lib/secret-santa/shops";
 import { guessCategory, type ParsedWish } from "@/lib/secret-santa/wishes";
 import { IdeaPhoto } from "./Ideas";
+import { PaidNote } from "./PaidNote";
 import { TONE } from "./tones";
 import { Btn, Input, Sheet } from "./ui";
 import { useHunts, type Hunt } from "./useHunts";
@@ -34,7 +35,7 @@ export function GiftIdeas({ name, hasAccount, about, budget, exchangeDate }: { n
   return (
     <div className="mt-5">
       <p className="max-w-[56ch] text-[17px] text-santa-ink/80">
-        {hasAccount ? "Sa liste est vide pour l'instant." : `${name} n'a pas encore rejoint le groupe avec son compte.`} Voici des idées{priced && <> dans le budget du groupe ({formatBudget(budget.min, budget.max, budget.currency)})</>}{soon && ", d'abord celles qui se trouvent sans attendre une livraison"}.
+        {hasAccount ? "Sa liste est vide pour l'instant." : `${name} n'a pas encore rejoint le groupe.`} Voici des idées{priced && <> dans le budget du groupe ({formatBudget(budget.min, budget.max, budget.currency)})</>}{soon && ", d'abord celles qui se trouvent sans attendre une livraison"}.
       </p>
       <label className="mt-6 block max-w-xl">
         <span className="mb-1.5 block text-[15px] font-bold">{name} aime quoi ?</span>
@@ -88,7 +89,6 @@ function IdeaSheet({ subject, onClose }: { subject: Subject; onClose: () => void
   useEffect(() => search(wish), [search, wish]);
   const { list, more } = productsOf(hunts.of(wish) ?? { state: "searching" });
   const shops = shopLinks(subject.title, subject.sport ? "SPORT" : subject.category);
-  const paid = shops.filter((s) => s.paid);
 
   return (
     <Sheet open onClose={onClose} title={subject.title}>
@@ -102,12 +102,7 @@ function IdeaSheet({ subject, onClose }: { subject: Subject; onClose: () => void
             </li>
           ))}
         </ul>
-        {paid.length > 0 && (
-          <p className="mt-3 text-[14px] leading-snug text-santa-ink/75">
-            Liens rémunérés ({paid.map((s) => s.shop).join(", ")}) : si tu achètes, l&apos;app touche une commission et le prix ne change pas.
-            {paid.some((s) => s.shop === "Amazon") && " En tant que Partenaire Amazon, je réalise un bénéfice sur les achats remplissant les conditions requises."}
-          </p>
-        )}
+        <PaidNote shops={shops} />
       </section>
 
       {(list.length > 0 || more) && (

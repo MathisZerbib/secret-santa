@@ -152,7 +152,7 @@ export const AskQuestion = forwardRef<HTMLElement, Props & { name: string; hasAc
     setText("");
     await reload();
     setState(undefined);
-    toast({ title: "Question envoyée", description: r.notified ? `${name} reçoit un e-mail, sans ton nom.` : `${name} la verra en ouvrant le groupe.` });
+    toast({ title: "Question envoyée", description: r.notified ? `On prévient ${name} tout de suite, sans dire ton nom.` : `${name} la verra en ouvrant le groupe.` });
   };
 
   return (
@@ -161,7 +161,7 @@ export const AskQuestion = forwardRef<HTMLElement, Props & { name: string; hasAc
         <div>
           <h2 className="font-display text-[clamp(2rem,6vw,3.25rem)] leading-none [text-wrap:balance]">Un doute ? Demande-lui.</h2>
           <p className="mt-4 max-w-[44ch] text-[17px] text-santa-ink/80">{name} lira ta question sans savoir de qui elle vient. Sa réponse arrivera ici, pour toi seulement.</p>
-          {!hasAccount && <p className="mt-3 max-w-[44ch] text-[17px] text-santa-ink/80">{name} n&apos;a pas encore rejoint le groupe avec son compte, la réponse peut tarder.</p>}
+          {!hasAccount && <p className="mt-3 max-w-[44ch] text-[17px] text-santa-ink/80">{name} n&apos;a pas encore rejoint le groupe, la réponse peut tarder.</p>}
         </div>
         {full ? (
           <p className="rounded-[28px] bg-white p-5 text-[17px]">Tu as {MAX_WAITING} questions en attente. Tu pourras en poser une autre dès que {name} aura répondu.</p>

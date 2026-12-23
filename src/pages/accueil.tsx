@@ -71,7 +71,7 @@ export default function Accueil() {
           <div className="settle grid gap-4 md:grid-cols-2">{[main, ...others].filter(Boolean).slice(0, 4).map((e) => <EventGift key={e!.id} e={e!} />)}</div>
         </section>
       )}
-      {main && <ReminderCard />}
+      {main && <div className="mt-10 empty:hidden"><ReminderCard /></div>}
       {!wishes.loading && !wishes.failed && (
         <section className="mt-12">
           <div className="mb-4 flex items-end justify-between gap-4">

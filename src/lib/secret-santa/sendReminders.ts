@@ -1,7 +1,7 @@
 import { prisma } from "./server";
 import { appUrl, escapeHtml, sendMail } from "./mail";
 import { sendPush } from "./push";
-import { personalPath } from "./service";
+import { memberPath } from "./service";
 import { dueReminders, reminderMessage, type Due } from "./reminders";
 
 /** Par passage. Gmail accepte environ 500 e-mails par jour : il en reste pour les connexions et les invitations. */
@@ -62,8 +62,7 @@ export async function sendReminders(now = new Date()) {
     if (!claimed.length) return;
     const keys = claimed.map((c) => c.key);
     const m = reminderMessage(due.filter((d) => keys.includes(d.key)).map((d) => d.kind), p.event, !!p.giving?.revealedAt, now);
-    const path = !p.userId ? personalPath(p.event.inviteCode, p.claimToken)
-      : m.target === "envies" ? "/wishlist" : `/evenements/${p.eventId}${m.target === "tirage" ? "/tirage" : m.target === "adresse" ? "#adresse" : ""}`;
+    const path = memberPath(p.eventId, p.event.inviteCode, p.claimToken, m.target === "envies" ? "/wishlist" : m.target === "tirage" ? "/tirage" : m.target === "adresse" ? "#adresse" : "");
 
     if (hasPush && (await sendPush(p.userId!, { title: m.title, body: m.lines.join(" "), url: path }))) { result.push++; return; }
     if (canEmail(p) && emails < MAX_EMAILS) {
@@ -72,7 +71,7 @@ export async function sendReminders(now = new Date()) {
         to: p.email ?? p.user!.email!,
         subject: m.subject,
         title: m.title,
-        body: m.lines.map(escapeHtml).join("<br/><br/>") + (p.userId ? `<br/><br/><a href="${escapeHtml(appUrl("/profil"))}" style="color:#756968;font-size:13px">Ne plus recevoir ces rappels</a>` : ""),
+        body: m.lines.map(escapeHtml).join("<br/><br/>") + (p.userId && !p.claimToken ? `<br/><br/><a href="${escapeHtml(appUrl("/profil"))}" style="color:#756968;font-size:13px">Ne plus recevoir ces rappels</a>` : ""),
         text: `${m.lines.join("\n\n")}\n\n${m.cta} : ${appUrl(path)}`,
         cta: { label: m.cta, href: appUrl(path) },
       });

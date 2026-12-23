@@ -50,7 +50,10 @@ export default api({
           priceMax: i.priceMax,
           offers: i.offers,
           reservedByMe: i.reservedById === me.id,
-          reservedByOther: !!i.reservedById && i.reservedById !== me.id,
+          // Un autre Secret Santa, ou un proche depuis la liste partagée.
+          reservedByOther: i.reservedById ? i.reservedById !== me.id : !!i.takenKey,
+          // Je l'ai réservée, mais un proche l'a prise aussi : lui ne peut pas le savoir.
+          alsoTaken: i.reservedById === me.id && !!i.takenKey,
         })),
       },
       budget: { min: event.budgetMin, max: event.budgetMax, currency: event.currency },
@@ -85,7 +88,7 @@ export default api({
       const item = await prisma.wishlistItem.findUnique({ where: { id: String(b.itemId) } });
       if (!item || !a.receiver.user || item.userId !== a.receiver.user.id) throw new HttpError(404, "Idée introuvable.");
       if (b.reserve) {
-        const r = await prisma.wishlistItem.updateMany({ where: { id: item.id, reservedById: null }, data: { reservedById: me.id } });
+        const r = await prisma.wishlistItem.updateMany({ where: { id: item.id, reservedById: null, takenKey: null }, data: { reservedById: me.id } });
         if (r.count === 0 && item.reservedById !== me.id) throw new HttpError(409, "Cette idée est déjà réservée.");
       } else {
         await prisma.wishlistItem.updateMany({ where: { id: item.id, reservedById: me.id }, data: { reservedById: null } });

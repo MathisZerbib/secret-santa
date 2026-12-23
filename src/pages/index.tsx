@@ -16,7 +16,7 @@ import { PAPERS, paperById } from "@/lib/secret-santa/papers";
 
 const FAQ: Array<[string, string]> = [
   ["C'est vraiment gratuit ?", "Oui. Pas de version payante, pas de pub, pas de carte bancaire."],
-  ["Et si quelqu'un n'a pas de compte ?", "Tu ajoutes son prénom, l'app te donne son lien personnel. Le compte se crée au premier passage, avec Google ou un lien par e-mail."],
+  ["Et si quelqu'un n'a pas de compte ?", "Tu ajoutes son prénom, l'app te donne son lien personnel. Il ouvre son paquet et note ses envies avec, sans rien créer. Pratique pour les enfants et les grands-parents."],
   ["L'organisateur peut-il tricher ?", "Non. L'app montre à chacun son propre paquet et rien d'autre, même à la personne qui a créé le groupe."],
   ["On peut éviter que les couples se tirent ?", "Oui. Tu sépares deux personnes en deux clics. Si tes règles rendent le tirage impossible, l'app te dit lesquelles."],
   ["On ne se voit pas à Noël, ça marche ?", "Oui. Coche « Échange à distance » et envoyez-vous les paquets par la poste. Chacun donne son adresse, et seul son Secret Santa la voit."],

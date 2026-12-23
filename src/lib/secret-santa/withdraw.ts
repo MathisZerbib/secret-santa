@@ -1,9 +1,10 @@
 import { randomBytes, randomInt } from "crypto";
 import type { Prisma } from "@prisma/client";
 import { prisma, HttpError } from "./server";
-import { appUrl, escapeHtml, sendMail } from "./mail";
+import { escapeHtml } from "./mail";
+import { contactUser, notify } from "./notify";
 import { repairChain, type Edge } from "./repair";
-import { personalPath, sendInvitation } from "./service";
+import { memberPath, sendInvitation } from "./service";
 import { isUnveiled } from "./unveil";
 
 interface Replacement { name: string; email: string | null }
@@ -82,6 +83,8 @@ export async function withdraw(eventId: string, participantId: string, { replace
       await tx.participant.update({ where: { id: gone.id }, data: { status: "DECLINED", claimToken: null, giftPreferences: null, postalAddress: null, postalAddressAt: null } });
       await tx.exclusion.deleteMany({ where: { eventId, OR: [{ aId: gone.id }, { bId: gone.id }] } });
     }
+    // Un invité n'existe que par sa place dans ce groupe.
+    if (gone.userId) await tx.user.deleteMany({ where: { id: gone.userId, guest: true } });
     return { affected, relaxed, newId, gone };
   }, { timeout: 15_000 });
 
@@ -92,26 +95,33 @@ export async function withdraw(eventId: string, participantId: string, { replace
 
 /** Prévient les personnes au paquet refait, et l'organisateur si le départ ne vient pas de lui. */
 async function tellPeople(eventId: string, affected: string[], leaver: string | null, leaverUserId: string | null) {
-  const event = await prisma.event.findUnique({ where: { id: eventId }, include: { organizer: true } });
+  const event = await prisma.event.findUnique({ where: { id: eventId }, include: { organizer: contactUser } });
   if (!event) return;
-  const people = affected.length ? await prisma.participant.findMany({ where: { id: { in: affected } }, include: { user: { select: { notifyEmail: true } } } }) : [];
-  const mails = people.filter((p) => p.email && (!p.userId || p.user?.notifyEmail)).map((p) =>
-    sendMail({
-      to: p.email!,
-      subject: `🎁 Ton paquet a changé dans « ${event.name} »`,
-      title: "Un nouveau paquet t'attend",
-      body: `Quelqu'un ne participe plus à <b>${escapeHtml(event.name)}</b>, et ton tirage a dû être refait. Oublie le prénom d'avant : ouvre ton nouveau paquet pour savoir à qui tu offres.`,
-      cta: { label: "Ouvrir mon nouveau paquet", href: appUrl(p.userId ? `/evenements/${event.id}/tirage` : personalPath(event.inviteCode, p.claimToken)) },
+  const people = affected.length ? await prisma.participant.findMany({ where: { id: { in: affected } }, include: { user: contactUser } }) : [];
+  const notices = people.map((p) =>
+    notify(p, {
+      path: memberPath(event.id, event.inviteCode, p.claimToken, "/tirage"),
+      push: { title: "Ton paquet a changé", body: `Quelqu'un ne participe plus à « ${event.name} ». Ouvre ton nouveau paquet pour savoir à qui tu offres.` },
+      mail: {
+        subject: `🎁 Ton paquet a changé dans « ${event.name} »`,
+        title: "Un nouveau paquet t'attend",
+        body: `Quelqu'un ne participe plus à <b>${escapeHtml(event.name)}</b>, et ton tirage a dû être refait. Oublie le prénom d'avant : ouvre ton nouveau paquet pour savoir à qui tu offres.`,
+        cta: "Ouvrir mon nouveau paquet",
+      },
     })
   );
-  const { organizer } = event;
-  if (leaver && organizer.email && organizer.notifyEmail && organizer.id !== leaverUserId)
-    mails.push(sendMail({
-      to: organizer.email,
-      subject: `${leaver} ne participe plus à « ${event.name} »`,
-      title: `${leaver} ne participe plus`,
-      body: `${escapeHtml(leaver)} vient de quitter <b>${escapeHtml(event.name)}</b>. ${event.status === "DRAWN" ? "Le tirage s'est refermé tout seul : chacun offre et reçoit toujours un cadeau." : "Tu peux inviter quelqu'un d'autre à sa place."}`,
-      cta: { label: "Voir le groupe", href: appUrl(`/evenements/${event.id}`) },
+  if (leaver && event.organizerId !== leaverUserId) {
+    const next = event.status === "DRAWN" ? "Le tirage s'est refermé tout seul : chacun offre et reçoit toujours un cadeau." : "Tu peux inviter quelqu'un d'autre à sa place.";
+    notices.push(notify({ userId: event.organizerId, email: null, user: event.organizer }, {
+      path: `/evenements/${event.id}`,
+      push: { title: `${leaver} ne participe plus`, body: `« ${event.name} ». ${next}` },
+      mail: {
+        subject: `${leaver} ne participe plus à « ${event.name} »`,
+        title: `${leaver} ne participe plus`,
+        body: `${escapeHtml(leaver)} vient de quitter <b>${escapeHtml(event.name)}</b>. ${next}`,
+        cta: "Voir le groupe",
+      },
     }));
-  await Promise.all(mails);
+  }
+  await Promise.all(notices);
 }

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/router";
 import { Mail, Plus, X } from "lucide-react";
 import AppShell, { BackLink } from "@/components/pwa/AppShell";
 import type { EventSummary } from "@/components/pwa/EventGift";
 import { Gift3D } from "@/components/pwa/Gift3D";
 import { PaperPicker } from "@/components/pwa/PaperPicker";
-import { Avatar, Btn, Field, Input, Select, TextArea, Toggle, apiCall, useApi } from "@/components/pwa/ui";
+import { Avatar, Btn, Empty, Field, Input, Select, TextArea, Toggle, apiCall, btnClass, useApi } from "@/components/pwa/ui";
 import { diagnose } from "@/lib/secret-santa/draw";
 import { daysUntil, formatBudget, formatDate } from "@/lib/secret-santa/format";
 import { PAPERS, paperById, paperFor } from "@/lib/secret-santa/papers";
@@ -31,7 +32,7 @@ const TITLES = ["Ton groupe", "Qui joue ?", "On emballe"];
 
 export default function Nouveau() {
   const router = useRouter();
-  const me = useApi<{ displayName: string }>("/api/v2/me");
+  const me = useApi<{ displayName: string; guest: boolean; personalLink: string | null }>("/api/v2/me");
   const events = useApi<EventSummary[]>("/api/v2/events");
   const myName = me.data?.displayName || "Moi";
   const past = (events.data ?? []).filter((e) => e.isOrganizer && daysUntil(e.exchangeDate) < 0);
@@ -152,6 +153,12 @@ export default function Nouveau() {
         </div>
       </div>
     </section>
+  );
+
+  // Sans compte, on joue mais on n'organise pas : il faut pouvoir retrouver son groupe.
+  if (me.data?.guest) return (
+    <AppShell back="/accueil"><Empty art="moufle" title="Il te faut un compte pour organiser" text="Il se crée avec Google ou ton e-mail. Ton paquet et tes envies te suivent."
+      action={me.data.personalLink && <Link href={`/connexion?callbackUrl=${encodeURIComponent(`${me.data.personalLink}&compte=1`)}`} className={btnClass({})}>Créer mon compte</Link>} /></AppShell>
   );
 
   return (

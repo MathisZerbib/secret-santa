@@ -73,6 +73,11 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
   - tout passe par l'attribution actuelle, comme les questions anonymes ;
   - effacée au départ du groupe, à la suppression du compte, et 30 jours après l'échange par `/api/cron/rappels` ;
   - le Secret Santa est prévenu quand l'adresse arrive ou change (notification, sinon e-mail). Un rappel `adresse` part dès 21 jours avant l'échange si elle manque.
+- Liste partagée (23/12, `/liste/[code]`, `ShareList.tsx`, `sharedList.ts`, `api/v2/liste`) : depuis « Envies », un lien (`User.listCode`) montre sa liste sans compte, pour la famille ou un anniversaire. L'arrêter efface le code et les réservations des proches. Règles à garder :
+  - la page ne contient que le prénom (surnom, sinon premier mot du nom), les envies et un papier ; jamais l'e-mail ni une réservation ;
+  - un proche réserve sans compte : son appareil garde un code, la base son empreinte (`WishlistItem.takenKey`). Les réservations ne s'affichent qu'à la demande, car le propriétaire ouvre souvent son lien sans être connecté ; connecté, l'API les lui refuse ;
+  - la réservation du Secret Santa (`reservedById`) n'est jamais révélée ici. Si un proche prend la même envie, c'est le Secret Santa qui est prévenu sur sa page (`alsoTaken`) ;
+  - les liens « Chercher sur » passent par `shopLinks()`, donc affiliés dès que les codes existent. `offers` et `url`, qui peuvent venir de Keenable, ne le sont pas.
 - Envies en langage naturel : `wishes.ts` (tri local, testé) et, en option, `wishAI.ts` (WebLLM sur l'appareil si WebGPU ; non testé sur un vrai GPU).
 
 ## Reste à faire (ordre conseillé pour Noël)
@@ -80,7 +85,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 2. Relire la page `/confidentialite` (courte et factuelle, pas validée par un juriste).
 3. ~~Rappels automatiques~~ : fait, voir « Rappels automatiques ». Rien n'est envoyé si le tirage n'a pas été lancé à 2 jours de l'échange.
 4. Supprimer les variables Vercel devenues inutiles (`STRIPE_*`, `SENDGRID_*`, `NEXT_PUBLIC_STRIPE_*`, `NEXT_PUBLIC_CLOUDFLARE_*`, `SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_URL`).
-5. Étape 3 : notifications push au tirage, aux annonces, au paquet refait et au secret levé (`sendPush` existe déjà), espace groupe (15).
+5. Étape 3 : espace groupe (15). Les messages au groupe ne sont gardés nulle part dans l'app, seulement dans l'e-mail.
 6. Étape 4 : ouvrir les comptes d'affiliation (13, voir « Affiliation »), FAQ, politique de rétention, rate limiting sur `/api/v2/join`, tests de charge.
 
 ## Rappels automatiques (23/12)
@@ -89,6 +94,11 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - Table `Reminder` : le rappel est réservé avant l'envoi, donc pas de doublon si Vercel appelle deux fois ; il est rendu si rien n'est parti. La clé contient le tirage ou la date : un nouveau tirage ou une date changée redonne droit au rappel.
 - Notification si un appareil est abonné, sinon e-mail (100 par passage au plus, pour laisser du quota Gmail aux connexions). Un passage s'arrête de lui-même avant les 60 s de l'offre gratuite ; le second prend la suite.
 - `push.ts` : Web Push sans service tiers. Clés VAPID dérivées de `NEXTAUTH_SECRET`. Sur iPhone, il faut d'abord ajouter l'app à l'écran d'accueil. Activation : carte sur l'accueil et réglage du profil (`usePush.ts`, `Reminders.tsx`), propre à chaque appareil, coupée à la déconnexion.
+
+## Notifications immédiates (23/12)
+- `notify.ts` : tout envoi à une personne ou à un groupe passe par `notify` / `notifyGroup` (tirage, message au groupe, question et réponse anonymes, paquet refait, départ, date ou lieu changés, secret levé, merci). Notification si un appareil est abonné, sinon e-mail. Exceptions : `alwaysMail` (message au groupe, l'e-mail est le seul à le contenir en entier) et `skipPush` (la personne qui vient d'agir).
+- Texte des notifications : il s'affiche sur l'écran verrouillé, donc jamais le prénom tiré ni une réponse.
+- Seuls l'invitation, le lien de connexion et les rappels (qui comptent leurs e-mails) appellent `sendMail` directement.
 
 ## Parcours simplifié (12/12)
 - Création en 3 étapes (`/evenements/nouveau`) : l'organisateur est déjà dans la liste (bouton « Je ne joue pas »), alerte « C'est toi ? » s'il tape son prénom, e-mail facultatif, foyers retirés du formulaire (les exclusions suffisent), vérification en direct que les exclusions laissent un tirage possible.
@@ -103,15 +113,23 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - Après le tirage, date, lieu, nom et papier restent modifiables (e-mail au groupe si date ou lieu changent), pas le budget.
 - `unveil.ts` : statut `DONE` = secret levé, par l'organisateur dès le jour de l'échange, ou tout seul 48 h après. `/evenements/[id]/jour-j` : pari, ouverture (scène `Unwrap`), merci et photo (`GiftPhoto`), puis `Ribbon` (qui a gâté qui). Les souvenirs ne sont envoyés qu'après avoir ouvert le sien.
 
+## Jouer sans compte (23/12)
+- `guest.ts` : le lien personnel crée un `User` invité (`guest`, sans e-mail) et une vraie session NextAuth. Envies, questions, notifications et jour J marchent donc sans cas particulier.
+- Un invité = une seule place : le lien d'un groupe ne doit jamais ouvrir un autre groupe. Il ne crée pas de groupe et ne rejoint pas par le lien commun.
+- `claimToken` reste rempli tant que la personne joue sans compte (`userId` l'est aussi) : le lien rouvre la place sur un autre appareil. Les liens des e-mails passent par `memberPath()` (`service.ts`), avec `vers=` pour l'écran d'arrivée. Ne pas se fier à `userId` pour savoir si quelqu'un a un compte.
+- « Créer mon compte » : connexion, puis retour sur le lien avec `compte=1`. `mergeGuest` transfère place, envies et appareils, l'invité et l'ancien lien disparaissent.
+- L'invité est effacé avec sa place (départ) ou avec le groupe (`deleteGuestsOf`).
+- Le lien commun du groupe demande toujours un compte.
+
 ## Points d'attention connus
 - Supprimer un compte supprime aussi les événements qu'il organise (cascade) ; à revoir si on veut transférer l'organisation.
 - Pas encore de tests d'API/E2E (seul l'algorithme est testé).
 
 ## Règles de confidentialité à respecter partout
 - Un participant ne voit que **sa** propre attribution (`Assignment.giverId = moi`). L'organisateur **ne voit pas** les tirages.
-- Le propriétaire d'une wishlist ne doit jamais voir `reservedById`.
+- Le propriétaire d'une wishlist ne doit jamais voir `reservedById` ni `takenKey`.
 - Les e-mails ne contiennent jamais le nom tiré.
-- Participants ajoutés à la main sans compte : ils rattachent leur compte via un lien personnel `/rejoindre/<inviteCode>?p=<claimToken>` (ou e-mail identique). Sans ça, on ne peut pas « réclamer » un nom (sinon on verrait son tirage).
+- Participants ajoutés à la main : leur lien personnel `/rejoindre/<inviteCode>?p=<claimToken>` ouvre leur place, sans compte ou avec. Sans ce lien (ou un e-mail identique vérifié), on ne peut pas « réclamer » un nom. Qui a le lien peut ouvrir le paquet : l'organisateur l'a forcément, l'écran le lui rappelle.
 
 ## Base de données
 - Depuis le 23/12 : **Neon** `neon-secret-santa` (gratuit, Francfort), reliée au projet Vercel par l'intégration Marketplace. Elle fournit `DATABASE_URL` (pooler, utilisée par l'app) et `DATABASE_URL_UNPOOLED` (migrations). Neon se met en veille puis se réveille seule.

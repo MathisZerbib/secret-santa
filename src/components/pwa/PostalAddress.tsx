@@ -35,7 +35,7 @@ export function MyAddress({ eventId, address, reload }: { eventId: string; addre
         <h2 className="font-display text-[26px] leading-tight">{address ? "Ton cadeau arrivera ici" : "Où t'envoyer ton cadeau\u00a0?"}</h2>
         {editing ? (
           <form className="mt-1" onSubmit={(e) => { e.preventDefault(); void save((text ?? "").trim()); }}>
-            <p id="adresse-aide" className="mb-4">Seule la personne qui te tire verra ton adresse, pas l&apos;organisateur. Elle est effacée {ADDRESS_KEPT_DAYS} jours après l&apos;échange.</p>
+            <p id="adresse-aide" className="mb-4">Dans l&apos;app, seule la personne qui te tire verra ton adresse. Elle est effacée {ADDRESS_KEPT_DAYS} jours après l&apos;échange.</p>
             <TextArea aria-label="Ton adresse postale" aria-describedby="adresse-aide" aria-invalid={!!error} autoComplete="street-address" rows={4} maxLength={ADDRESS_MAX}
               value={text ?? address ?? ""} onChange={(e) => { setText(e.target.value); setError(""); }} placeholder={"Camille Martin\n12 rue des Lilas\n69003 Lyon"} />
             {error && <p role="alert" className="mt-1.5 text-[14px] font-semibold text-santa-red">{error}</p>}
