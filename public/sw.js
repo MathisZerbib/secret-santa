@@ -1,9 +1,9 @@
 /* Service worker Secret Santa : app shell en cache, réseau d'abord pour les pages. */
-const VERSION = "v2";
+const VERSION = "v3";
 const STATIC_CACHE = `ss-static-${VERSION}`;
 const PAGE_CACHE = `ss-pages-${VERSION}`;
 const OFFLINE_URL = "/offline.html";
-const PRECACHE = [OFFLINE_URL, "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
+const PRECACHE = [OFFLINE_URL, "/manifest.webmanifest", "/icons/paquet-192.png", "/icons/paquet-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(STATIC_CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
@@ -57,8 +57,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || "Secret Santa", {
       body: data.body || "",
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      icon: "/icons/paquet-192.png",
+      badge: "/icons/paquet-badge.png",
       data: { url: data.url || "/accueil" },
     })
   );
