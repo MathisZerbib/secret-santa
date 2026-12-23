@@ -17,6 +17,12 @@ export default api({
     });
     // Dit seulement s'il me reste à découvrir qui m'a gâté, jamais qui.
     const santaWaiting = !!me && isUnveiled(event) && (await prisma.assignment.count({ where: { receiverId: me.id, unveiledAt: null } })) > 0;
+    const drawn = event.status !== "OPEN";
+    const mine = me && drawn ? await prisma.assignment.findUnique({ where: { giverId: me.id }, select: { revealedAt: true, readyAt: true } }) : null;
+    // Deux totaux, jamais de noms ni de dates : l'organisateur ne doit pas savoir qui est en retard.
+    const gifts = isOrganizer && drawn
+      ? await prisma.assignment.aggregate({ where: { eventId: event.id }, _count: { _all: true, readyAt: true } }).then(({ _count }) => ({ ready: _count.readyAt, total: _count._all }))
+      : null;
     const exclusions = isOrganizer ? await prisma.exclusion.findMany({ where: { eventId: event.id } }) : [];
     return {
       event: {
@@ -43,9 +49,10 @@ export default api({
       },
       isOrganizer,
       ...(isOrganizer ? {
+        gifts,
         recipientCount: participants.filter((p) => p.status !== "DECLINED" && reachable(p)).length,
       } : {}),
-      me: me ? { id: me.id, status: me.status, household: me.household, giftPreferences: me.giftPreferences, santaWaiting } : null,
+      me: me ? { id: me.id, status: me.status, household: me.household, giftPreferences: me.giftPreferences, postalAddress: event.isRemote ? me.postalAddress : null, santaWaiting, giftReady: mine?.revealedAt ? !!mine.readyAt : null } : null,
       // Jamais d'information sur le tirage ici.
       participants: participants.map((p) => ({
         id: p.id,
@@ -54,7 +61,9 @@ export default api({
         avatar: p.user?.avatar ?? p.user?.image ?? null,
         isMe: p.userId === user.id,
         hasAccount: !!p.user && !p.user.guest,
-        ...(isOrganizer ? { email: p.email, household: p.household, claimToken: p.claimToken } : {}),
+        ...(isOrganizer ? { email: p.email, household: p.household, claimToken: p.claimToken,
+          // L'organisateur sait qui relancer, il ne lit jamais une adresse.
+          addressMissing: event.isRemote && p.status === "JOINED" && !p.postalAddress } : {}),
       })),
       exclusions: exclusions.map((x) => [x.aId, x.bId]),
     };
@@ -88,6 +97,9 @@ export default api({
     const moved = newDate.getTime() !== event.exchangeDate.getTime();
     // Une date passée lèverait le secret sans prévenir.
     if (drawn && moved && newDate.getTime() < Date.now() - 20 * 3_600_000) throw new HttpError(400, "Choisis une date à venir.");
+    const remote = typeof b.isRemote === "boolean" ? b.isRemote : event.isRemote;
+    const switched = remote !== event.isRemote;
+    const place = remote ? null : b.location !== undefined ? str(b.location, 300) : event.location;
     await prisma.event.update({
       where: { id: event.id },
       data: {
@@ -98,24 +110,24 @@ export default api({
         // Les cadeaux sont peut-être déjà achetés : le budget ne bouge plus après le tirage.
         ...(!drawn && b.budgetMin !== undefined && { budgetMin: int(b.budgetMin) }),
         ...(!drawn && b.budgetMax !== undefined && { budgetMax: int(b.budgetMax) }),
-        ...(b.location !== undefined && { location: str(b.location, 300) }),
+        ...((b.location !== undefined || remote) && { location: place }),
         ...(typeof b.imageUrl === "string" && { imageUrl: str(b.imageUrl, 500) }),
         ...(isOccasion(b.occasion) && { occasion: b.occasion }),
         ...(typeof b.isRemote === "boolean" && { isRemote: b.isRemote }),
         ...(b.rules !== undefined && { rules: str(b.rules, 2000) }),
       },
     });
-    const place = b.location !== undefined ? str(b.location, 300) : event.location;
-    if (drawn && (moved || place !== event.location)) {
+    if (drawn && (moved || switched || place !== event.location)) {
       const day = newDate.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" });
+      const news = !switched ? "" : remote ? ` Il se fait maintenant à distance : les cadeaux partent par la poste. Donne ton adresse dans le groupe, seul ton ${WORDS[moodOf(event.occasion)].santa} la verra.` : " Finalement, les cadeaux ne partent plus par la poste : vous vous retrouvez.";
       await notifyGroup(event.id, (p) => ({
         path: memberPath(event.id, p.inviteCode, p.claimToken),
-        push: { title: "Le rendez-vous a changé", body: `« ${event.name} » a lieu le ${day}${place ? `, ${place}` : ""}. Ton tirage ne change pas.` },
+        push: { title: "Le rendez-vous a changé", body: `« ${event.name} » a lieu le ${day}${place ? `, ${place}` : ""}.${news} Ton tirage ne change pas.` },
         mail: {
           occasion: event.occasion,
           subject: `📅 Du changement pour « ${event.name} »`,
           title: "Le rendez-vous a changé",
-          body: `L'échange de <b>${escapeHtml(event.name)}</b> a lieu le <b>${day}</b>${place ? `, <b>${escapeHtml(place)}</b>` : ""}. Ton tirage, lui, ne change pas.`,
+          body: `L'échange de <b>${escapeHtml(event.name)}</b> a lieu le <b>${day}</b>${place ? `, <b>${escapeHtml(place)}</b>` : ""}.${news} Ton tirage, lui, ne change pas.`,
           cta: "Voir le groupe",
         },
       }), { except: user.id });

@@ -23,7 +23,7 @@ const FAQ: Array<[string, string]> = [
   ["L'organisateur peut-il tricher ?", "Non. L'app montre à chacun son propre paquet et rien d'autre, même à la personne qui a créé le groupe."],
   ["On peut éviter que les couples se tirent ?", "Oui. Tu sépares deux personnes en deux clics. Si tes règles rendent le tirage impossible, l'app te dit lesquelles."],
   ["C'est seulement pour Noël ?", "Non. Anniversaire, pot de départ, fête entre collègues : tu dis ce que vous fêtez, l'app change de couleurs et de mots. Le tirage, lui, reste le même."],
-  ["On habite loin les uns des autres, ça marche ?", "Oui. Coche « Échange à distance » et envoyez-vous les paquets par la poste."],
+  ["On habite loin les uns des autres, ça marche ?", "Oui. Coche « Échange à distance » et envoyez-vous les paquets par la poste. Chacun donne son adresse, et seule la personne qui l'a tiré la voit."],
 ];
 
 const NAMES = ["Léa", "Hugo", "Mamie Jo", "Inès", "Marc", "Camille"];

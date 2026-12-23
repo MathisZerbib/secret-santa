@@ -65,7 +65,7 @@ export default api({
       // Avant de délier le compte : ses questions et ses réponses sont des textes personnels.
       prisma.question.deleteMany({ where: { OR: [{ asker: { userId: u.id } }, { target: { userId: u.id } }] } }),
       // Participations anonymisées (pour ne pas casser les tirages des autres).
-      prisma.participant.updateMany({ where: { userId: u.id }, data: { email: null, giftPreferences: null, claimToken: null, displayName: "Compte supprimé" } }),
+      prisma.participant.updateMany({ where: { userId: u.id }, data: { email: null, giftPreferences: null, postalAddress: null, postalAddressAt: null, claimToken: null, displayName: "Compte supprimé" } }),
       // Un invité a pu disparaître avec sa place, juste au-dessus.
       prisma.user.deleteMany({ where: { id: u.id } }),
     ]);

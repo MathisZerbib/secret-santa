@@ -3,7 +3,9 @@ import { useRouter } from "next/router";
 import { Check, MessageCircleQuestion } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
 import { GiftIdeas } from "@/components/pwa/GiftIdeas";
+import { MyGiftReady } from "@/components/pwa/GiftReady";
 import { Answers, AskQuestion, questionsUrl, type Questions } from "@/components/pwa/Questions";
+import { MyAddress, ShippingLabel } from "@/components/pwa/PostalAddress";
 import { Unwrap } from "@/components/pwa/Unwrap";
 import { Btn, Empty, LoadError, Spinner, apiCall, useApi } from "@/components/pwa/ui";
 import { WishItem, WishTag } from "@/components/pwa/Wishes";
@@ -13,10 +15,11 @@ import { moodOf, type Occasion } from "@/lib/secret-santa/occasions";
 
 interface Mine {
   drawn: boolean;
-  event: { id: string; name: string; imageUrl: string | null; occasion: Occasion; exchangeDate: string };
+  event: { id: string; name: string; imageUrl: string | null; occasion: Occasion; exchangeDate: string; isRemote: boolean };
+  myAddress?: string | null;
   assignment?: {
-    revealedAt: string | null; remade?: boolean;
-    receiver: { displayName: string; avatar: string | null; giftPreferences: string | null; hasAccount: boolean };
+    revealedAt: string | null; ready: boolean; canSetReady: boolean; remade?: boolean;
+    receiver: { displayName: string; avatar: string | null; giftPreferences: string | null; hasAccount: boolean; postalAddress: string | null };
     wishlist: WishItem[];
   } | null;
   budget?: { min: number | null; max: number | null; currency: string };
@@ -63,6 +66,7 @@ export default function Tirage() {
     <AppShell mood={moodOf(data.event.occasion)} title={data.event.name} top={scene}>
       {open && (
         <section ref={wishes} className="scroll-mt-6 pt-10 md:scroll-mt-20">
+          {data.event.isRemote && <div className="mb-10"><ShippingLabel name={name} address={a.receiver.postalAddress} onAsk={questions.data?.open ? () => ask.current?.scrollIntoView({ behavior: "smooth", block: "start" }) : undefined} /></div>}
           <h2 className="font-display text-[clamp(2rem,6vw,3.25rem)] leading-none">De quoi {name} a envie</h2>
           {a.receiver.giftPreferences && <blockquote className="mt-5 max-w-[60ch] whitespace-pre-wrap rounded-[28px] bg-santa-pink p-5 text-[18px] leading-relaxed">{a.receiver.giftPreferences}</blockquote>}
           {questions.data && <Answers eventId={data.event.id} name={name} data={questions.data} reload={questions.reload} />}
@@ -81,7 +85,9 @@ export default function Tirage() {
               </div>
             </>
           )}
+          {a.canSetReady && <div className="mt-10 max-w-2xl"><MyGiftReady eventId={data.event.id} ready={a.ready} reload={reload} /></div>}
           {questions.data?.open && <AskQuestion ref={ask} eventId={data.event.id} name={name} hasAccount={a.receiver.hasAccount} data={questions.data} reload={questions.reload} />}
+          {data.event.isRemote && !data.myAddress && <div className="mt-14 max-w-xl"><MyAddress eventId={data.event.id} address={null} reload={reload} /></div>}
         </section>
       )}
     </AppShell>

@@ -4,7 +4,7 @@ import { daysBetween, dueReminders, reminderMessage, type ReminderState } from "
 
 const at = (s: string) => new Date(s);
 const christmas = at("2026-12-25T17:00:00Z");
-const base: ReminderState = { drawn: true, exchangeDate: christmas, assignment: { id: "a1", createdAt: at("2026-12-10T12:00:00Z"), revealedAt: at("2026-12-11T12:00:00Z") }, emptyWishesSince: null };
+const base: ReminderState = { drawn: true, exchangeDate: christmas, assignment: { id: "a1", createdAt: at("2026-12-10T12:00:00Z"), revealedAt: at("2026-12-11T12:00:00Z") }, emptyWishesSince: null, noAddressSince: null };
 const kinds = (s: Partial<ReminderState>, now: string) => dueReminders({ ...base, ...s }, at(now)).map((d) => d.kind);
 const closed = { ...base.assignment!, revealedAt: null };
 
@@ -36,6 +36,17 @@ test("liste vide : dans les 14 derniers jours, pas le jour de l'arrivée", () =>
   assert.deepEqual(kinds({ emptyWishesSince: at("2026-12-15T07:00:00Z") }, "2026-12-15T09:00:00Z"), []);
 });
 
+test("adresse manquante : dès 21 jours avant, pour avoir le temps de poster", () => {
+  const s = { noAddressSince: at("2026-11-20T12:00:00Z") };
+  assert.deepEqual(kinds(s, "2026-12-03T09:00:00Z"), []);
+  assert.deepEqual(kinds(s, "2026-12-04T09:00:00Z"), ["adresse"]);
+  assert.deepEqual(kinds(s, "2026-12-25T09:00:00Z"), []);
+  const m = reminderMessage(["adresse", "envies"], { name: "Famille", occasion: "FETE", exchangeDate: christmas, location: null }, true, at("2026-12-12T09:00:00Z"));
+  assert.equal(m.target, "adresse");
+  assert.match(m.lines[0], /^Ton ami secret a besoin/);
+  assert.equal(m.lines.length, 2);
+});
+
 test("un nouveau tirage ou une nouvelle date redonne droit au rappel", () => {
   const key = (s: Partial<ReminderState>, now: string) => dueReminders({ ...base, ...s }, at(now))[0].key;
   assert.notEqual(key({ assignment: closed }, "2026-12-15T09:00:00Z"), key({ assignment: { ...closed, id: "a2" } }, "2026-12-15T09:00:00Z"));
@@ -52,6 +63,8 @@ test("tout tient dans un seul message", () => {
   assert.equal(reminderMessage(["echange"], event, false, at("2026-12-24T09:00:00Z")).target, "tirage");
   const ready = reminderMessage(["echange"], event, true, at("2026-12-24T09:00:00Z"));
   assert.equal(ready.target, "groupe");
-  assert.match(ready.lines[0], /demain/);
+  assert.match(ready.lines[0], /demain.*Ton cadeau est prêt \?/);
+  // On ne redemande pas à quelqu'un qui l'a déjà dit.
+  assert.doesNotMatch(reminderMessage(["echange"], event, true, at("2026-12-24T09:00:00Z"), true).lines[0], /prêt/);
   assert.equal(reminderMessage(["envies"], event, true, at("2026-12-15T09:00:00Z")).target, "envies");
 });

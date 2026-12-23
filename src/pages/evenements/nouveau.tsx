@@ -12,7 +12,7 @@ import { Avatar, Btn, Empty, Field, Input, Select, TextArea, Toggle, apiCall, bt
 import { diagnose } from "@/lib/secret-santa/draw";
 import { daysUntil, formatBudget, formatDate } from "@/lib/secret-santa/format";
 import { dayOf, isoDay } from "@/lib/secret-santa/days";
-import { OCCASION, defaultDate, isOccasion, moodOf, occasionOn, seasonMood, type Occasion } from "@/lib/secret-santa/occasions";
+import { OCCASION, WORDS, defaultDate, isOccasion, moodOf, occasionOn, seasonMood, type Occasion } from "@/lib/secret-santa/occasions";
 import { PAPERS, paperById, paperFor } from "@/lib/secret-santa/papers";
 
 interface Person { key: number; name: string; email: string }
@@ -208,7 +208,7 @@ export default function Nouveau() {
             <details className="rounded-[24px] bg-white p-5">
               <summary className="cursor-pointer font-bold">Lieu, message, date limite</summary>
               <div className="mt-5 space-y-5">
-                <Toggle label="Échange à distance" hint="Les cadeaux partent par la poste." checked={f.isRemote} onChange={(v) => set("isRemote", v)} />
+                <Toggle label="Échange à distance" hint={`Les cadeaux partent par la poste. Chacun donne son adresse, lue par son ${WORDS[moodOf(f.occasion)].santa} seulement.`} checked={f.isRemote} onChange={(v) => set("isRemote", v)} />
                 {!f.isRemote && <Field label="Lieu"><Input maxLength={300} value={f.location} onChange={(e) => set("location", e.target.value)} placeholder="Chez Mamie, à 19 h" /></Field>}
                 <Field label="Un mot pour le groupe"><TextArea maxLength={2000} value={f.description} onChange={(e) => set("description", e.target.value)} /></Field>
                 <DayField label="Dernier jour pour rejoindre" min={today} max={f.exchangeDate} empty="Pas de limite" clear="Enlever la limite" value={f.signupDeadline} onChange={(d) => set("signupDeadline", d)} />
