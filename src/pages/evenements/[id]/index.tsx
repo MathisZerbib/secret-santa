@@ -74,6 +74,7 @@ export default function EventPage() {
   const missing = Math.max(0, 3 - active.length);
   const inviteUrl = `${typeof window === "undefined" ? "" : window.location.origin}/rejoindre/${e.inviteCode}`;
   const inviteText = `Rejoins mon Secret Santa « ${e.name} »`;
+  const whatsapp = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
   const api = `/api/v2/events/${e.id}`;
   const blocked = !!check.data && !check.data.feasible;
 
@@ -203,6 +204,15 @@ export default function EventPage() {
                 <Btn type="submit" variant="green" className="px-5" aria-label="Ajouter" loading={busy && !!names} disabled={!names.trim()}><Plus className="h-5 w-5" /></Btn>
               </form>
             )}
+            {isOrganizer && open && (
+              <div className="mt-5 border-t-2 border-dashed border-santa-ink/10 pt-5">
+                <p className="mb-3 font-bold">Ou envoie le lien, chacun s&apos;ajoute tout seul</p>
+                <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+                  <a href={whatsapp(`${inviteText} : ${inviteUrl}`)} target="_blank" rel="noopener noreferrer" className={btnClass({ variant: "green", block: true })}><MessageCircle className="h-5 w-5" />Inviter sur WhatsApp</a>
+                  <Btn variant="secondary" onClick={() => copy(inviteUrl)}><Copy className="h-5 w-5" />Copier le lien</Btn>
+                </div>
+              </div>
+            )}
           </Card>
 
           {me && open && (
@@ -244,7 +254,7 @@ export default function EventPage() {
       <Sheet open={sheet === "invite"} onClose={() => setSheet(null)} title="Fais passer le lien">
         <p className="mb-5 text-[17px]">Chacun l&apos;ouvre, se connecte et rejoint la boîte. Tu le verras apparaître dans la liste.</p>
         <div className="grid gap-3">
-          <a href={`https://wa.me/?text=${encodeURIComponent(`${inviteText} : ${inviteUrl}`)}`} target="_blank" rel="noopener noreferrer" className={btnClass({ variant: "green", block: true })}><MessageCircle className="h-5 w-5" />Envoyer sur WhatsApp</a>
+          <a href={whatsapp(`${inviteText} : ${inviteUrl}`)} target="_blank" rel="noopener noreferrer" className={btnClass({ variant: "green", block: true })}><MessageCircle className="h-5 w-5" />Envoyer sur WhatsApp</a>
           <div className="grid grid-cols-2 gap-3">
             <Btn variant="secondary" className="px-3" onClick={() => copy(inviteUrl)}><Copy className="h-5 w-5" />Copier</Btn>
             <Btn variant="secondary" className="px-3" onClick={() => share(inviteUrl, inviteText)}><Share2 className="h-5 w-5" />Partager</Btn>
