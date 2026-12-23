@@ -5,7 +5,7 @@ import { apiCall } from "./ui";
 /** `install` : iPhone ou iPad, où seule l'app ajoutée à l'écran d'accueil peut notifier. `null` : pas encore su. */
 export type PushState = "unsupported" | "install" | "denied" | "off" | "on" | null;
 
-const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+export const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
 function quickState(): PushState {
   if (typeof window === "undefined") return null;
