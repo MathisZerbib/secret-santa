@@ -108,7 +108,7 @@ export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wi
     show(applyTweaks(trail.from, tweaks));
   };
 
-  const images = own === null ? [] : [...new Set([...(own ? [own] : []), ...(sheet?.images ?? [])])].filter((u) => !broken.includes(u));
+  const images = own === null ? [] : [...new Set([...(own ? [own] : []), ...(sheet?.images ?? (idea?.image ? [idea.image] : []))])].filter((u) => !broken.includes(u));
   const shown = Math.max(0, images.indexOf(photo ?? ""));
   const ready = !!images.length && loaded === images[shown];
   const settled = ready || (!!sheet && !images.length && !more);
@@ -146,16 +146,16 @@ export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wi
 
         {!precise && models}
 
-        {hunt.state === "ideas" && <Ideas narrow key={wish.title} wish={wish} ideas={hunt.ideas} onPick={pick} />}
+        {hunt.state === "ideas" && <Ideas narrow key={wish.title} wish={wish} ideas={hunt.ideas} more={hunt.more} onPick={pick} />}
 
         {!miss && hunt.state !== "ideas" && (
           <div className="relative overflow-hidden rounded-[28px] transition-colors duration-500" style={{ background: !settled ? "#ffe9ec" : images.length ? "#fff" : TONE[category] ?? TONE.OTHER }}>
             <div className="relative flex h-[min(300px,38dvh)] items-center justify-center">
               {/* Le paquet reste jusqu'à ce que la photo soit vraiment affichée. */}
               <div className="absolute inset-0 transition-[opacity,visibility] duration-700" style={settled ? { opacity: 0, visibility: "hidden" } : undefined}><Snowfall /></div>
-              {images.length && sheet ? (
+              {images.length ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img key={images[shown]} src={images[shown]} alt={sheet.name} referrerPolicy="no-referrer" onError={() => setBroken((b) => [...b, images[shown]])} onLoad={(e) => (e.currentTarget.naturalWidth > 1 ? setLoaded(images[shown]) : setBroken((b) => [...b, images[shown]]))} className={cn("bloom relative h-full w-full object-contain p-5", !ready && "bloom--wait")} />
+                <img key={images[shown]} src={images[shown]} alt={sheet?.name ?? idea?.name ?? ""} referrerPolicy="no-referrer" onError={() => setBroken((b) => [...b, images[shown]])} onLoad={(e) => (e.currentTarget.naturalWidth > 1 ? setLoaded(images[shown]) : setBroken((b) => [...b, images[shown]]))} className={cn("bloom relative h-full w-full object-contain p-5", !ready && "bloom--wait")} />
               ) : settled && <span aria-hidden className="pop text-[110px] leading-none">{cat.emoji}</span>}
             </div>
             {sheet && settled && <Scraps key={wish.title} paper={paper} count={26} />}

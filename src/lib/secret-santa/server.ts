@@ -42,6 +42,16 @@ export function api(handlers: Partial<Record<string, Handler>>) {
   };
 }
 
+/** Réponse en plusieurs lignes de JSON : chacune part tout de suite et remplace la précédente. */
+export function jsonLines(res: NextApiResponse) {
+  return (data: unknown) => {
+    if (res.writableEnded || res.destroyed) return;
+    // « no-transform » : sans compression, rien n'est retenu en route.
+    if (!res.headersSent) res.writeHead(200, { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no" });
+    res.write(`${JSON.stringify(data)}\n`);
+  };
+}
+
 export function newInviteCode(): string {
   return randomBytes(9).toString("base64url");
 }
