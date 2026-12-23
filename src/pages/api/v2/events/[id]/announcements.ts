@@ -1,5 +1,5 @@
 import { api, requireUser, prisma, HttpError, loadEventFor } from "@/lib/secret-santa/server";
-import { personalPath } from "@/lib/secret-santa/service";
+import { memberPath } from "@/lib/secret-santa/service";
 import { escapeHtml } from "@/lib/secret-santa/mail";
 import { contactUser, notifyGroup, reachable } from "@/lib/secret-santa/notify";
 
@@ -36,7 +36,7 @@ export default api({
     const safeMessage = escapeHtml(message).replace(/\r\n|\r|\n/g, "<br/>");
     const exchangeDate = event.exchangeDate.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
     const { total, sent } = await notifyGroup(event.id, (p) => ({
-      path: p.userId ? `/evenements/${event.id}` : personalPath(p.inviteCode, p.claimToken),
+      path: memberPath(event.id, p.inviteCode, p.claimToken),
       push: { title: `Message pour « ${event.name} »`, body: message },
       mail: {
         subject: `Message du groupe « ${event.name} » · Secret Santa`,

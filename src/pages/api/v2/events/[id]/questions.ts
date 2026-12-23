@@ -1,5 +1,5 @@
 import { api, requireUser, prisma, HttpError, loadEventFor, str } from "@/lib/secret-santa/server";
-import { personalPath } from "@/lib/secret-santa/service";
+import { memberPath } from "@/lib/secret-santa/service";
 import { escapeHtml } from "@/lib/secret-santa/mail";
 import { contactUser, notify } from "@/lib/secret-santa/notify";
 import { ANSWER_MAX, MAX_TOTAL, MAX_WAITING, QUESTION_MAX } from "@/lib/secret-santa/questions";
@@ -67,7 +67,7 @@ export default api({
 
     const { target } = question;
     const notified = await notify(target, {
-      path: target.userId ? `/evenements/${event.id}#question` : personalPath(event.inviteCode, target.claimToken),
+      path: memberPath(event.id, event.inviteCode, target.claimToken, "#question"),
       push: { title: "Ton Secret Santa a une question", body: text },
       mail: {
         subject: `Ton Secret Santa a une question · « ${event.name} »`,
@@ -98,7 +98,7 @@ export default api({
     const asker = await prisma.participant.findUnique({ where: { id: giverId! }, select: contact });
     // Ni le prénom tiré ni la réponse : quelqu'un peut lire par-dessus l'épaule.
     if (asker) await notify(asker, {
-      path: asker.userId ? `/evenements/${event.id}/tirage` : personalPath(event.inviteCode, asker.claimToken),
+      path: memberPath(event.id, event.inviteCode, asker.claimToken, "/tirage"),
       push: { title: "Ta question a une réponse", body: `Elle t'attend dans « ${event.name} ». Ouvre ton paquet pour la lire, à l'abri des regards.` },
       mail: {
         subject: `Ta question a une réponse · « ${event.name} »`,

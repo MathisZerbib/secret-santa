@@ -8,6 +8,13 @@ export function personalPath(inviteCode: string, claimToken: string | null) {
   return `/rejoindre/${inviteCode}${claimToken ? `?p=${encodeURIComponent(claimToken)}` : ""}`;
 }
 
+/** Écran du groupe où arriver. Sans compte (`claimToken` présent), on passe par le lien personnel, qui rouvre la session. */
+export type MemberScreen = "" | "/tirage" | "/jour-j" | "#question" | "/wishlist";
+export function memberPath(eventId: string, inviteCode: string, claimToken: string | null, screen: MemberScreen = "") {
+  if (claimToken) return `${personalPath(inviteCode, claimToken)}${screen ? `&vers=${screen.slice(1)}` : ""}`;
+  return screen === "/wishlist" ? screen : `/evenements/${eventId}${screen}`;
+}
+
 export async function sendInvitation(eventId: string, participantId: string) {
   const p = await prisma.participant.findUnique({
     where: { id: participantId },
@@ -116,7 +123,7 @@ export async function runDraw(eventId: string, opts: { relax?: boolean } = {}) {
 
   // On n'indique JAMAIS le nom tiré, ni dans l'e-mail ni dans la notification.
   await notifyGroup(eventId, (p) => ({
-    path: p.userId ? `/evenements/${event.id}/tirage` : personalPath(p.inviteCode, p.claimToken),
+    path: memberPath(event.id, p.inviteCode, p.claimToken, "/tirage"),
     push: { title: "Le tirage est fait", body: `Ton paquet t'attend dans « ${event.name} ». Ouvre-le pour savoir à qui tu offres.` },
     mail: {
       subject: `🎅 Le tirage de « ${event.name} » est disponible !`,

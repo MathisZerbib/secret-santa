@@ -48,6 +48,7 @@ export default api({
   // Création (écran 06, 5 étapes envoyées en une fois).
   POST: async (req, res) => {
     const user = await requireUser(req, res);
+    if (user.guest) throw new HttpError(403, "Il te faut un compte pour organiser. Crée-le depuis ton profil, tu ne perds rien.");
     const b = req.body ?? {};
     const name = str(b.name, 120);
     const exchangeDate = date(b.exchangeDate);

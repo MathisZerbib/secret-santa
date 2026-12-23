@@ -4,7 +4,7 @@ import { prisma, HttpError } from "./server";
 import { escapeHtml } from "./mail";
 import { contactUser, notify } from "./notify";
 import { repairChain, type Edge } from "./repair";
-import { personalPath, sendInvitation } from "./service";
+import { memberPath, sendInvitation } from "./service";
 import { isUnveiled } from "./unveil";
 
 interface Replacement { name: string; email: string | null }
@@ -83,6 +83,8 @@ export async function withdraw(eventId: string, participantId: string, { replace
       await tx.participant.update({ where: { id: gone.id }, data: { status: "DECLINED", claimToken: null, giftPreferences: null } });
       await tx.exclusion.deleteMany({ where: { eventId, OR: [{ aId: gone.id }, { bId: gone.id }] } });
     }
+    // Un invité n'existe que par sa place dans ce groupe.
+    if (gone.userId) await tx.user.deleteMany({ where: { id: gone.userId, guest: true } });
     return { affected, relaxed, newId, gone };
   }, { timeout: 15_000 });
 
@@ -98,7 +100,7 @@ async function tellPeople(eventId: string, affected: string[], leaver: string | 
   const people = affected.length ? await prisma.participant.findMany({ where: { id: { in: affected } }, include: { user: contactUser } }) : [];
   const notices = people.map((p) =>
     notify(p, {
-      path: p.userId ? `/evenements/${event.id}/tirage` : personalPath(event.inviteCode, p.claimToken),
+      path: memberPath(event.id, event.inviteCode, p.claimToken, "/tirage"),
       push: { title: "Ton paquet a changé", body: `Quelqu'un ne participe plus à « ${event.name} ». Ouvre ton nouveau paquet pour savoir à qui tu offres.` },
       mail: {
         subject: `🎁 Ton paquet a changé dans « ${event.name} »`,

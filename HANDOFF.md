@@ -103,6 +103,14 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - Après le tirage, date, lieu, nom et papier restent modifiables (e-mail au groupe si date ou lieu changent), pas le budget.
 - `unveil.ts` : statut `DONE` = secret levé, par l'organisateur dès le jour de l'échange, ou tout seul 48 h après. `/evenements/[id]/jour-j` : pari, ouverture (scène `Unwrap`), merci et photo (`GiftPhoto`), puis `Ribbon` (qui a gâté qui). Les souvenirs ne sont envoyés qu'après avoir ouvert le sien.
 
+## Jouer sans compte (23/12)
+- `guest.ts` : le lien personnel crée un `User` invité (`guest`, sans e-mail) et une vraie session NextAuth. Envies, questions, notifications et jour J marchent donc sans cas particulier.
+- Un invité = une seule place : le lien d'un groupe ne doit jamais ouvrir un autre groupe. Il ne crée pas de groupe et ne rejoint pas par le lien commun.
+- `claimToken` reste rempli tant que la personne joue sans compte (`userId` l'est aussi) : le lien rouvre la place sur un autre appareil. Les liens des e-mails passent par `memberPath()` (`service.ts`), avec `vers=` pour l'écran d'arrivée. Ne pas se fier à `userId` pour savoir si quelqu'un a un compte.
+- « Créer mon compte » : connexion, puis retour sur le lien avec `compte=1`. `mergeGuest` transfère place, envies et appareils, l'invité et l'ancien lien disparaissent.
+- L'invité est effacé avec sa place (départ) ou avec le groupe (`deleteGuestsOf`).
+- Le lien commun du groupe demande toujours un compte.
+
 ## Points d'attention connus
 - Supprimer un compte supprime aussi les événements qu'il organise (cascade) ; à revoir si on veut transférer l'organisation.
 - Pas encore de tests d'API/E2E (seul l'algorithme est testé).
@@ -111,7 +119,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - Un participant ne voit que **sa** propre attribution (`Assignment.giverId = moi`). L'organisateur **ne voit pas** les tirages.
 - Le propriétaire d'une wishlist ne doit jamais voir `reservedById`.
 - Les e-mails ne contiennent jamais le nom tiré.
-- Participants ajoutés à la main sans compte : ils rattachent leur compte via un lien personnel `/rejoindre/<inviteCode>?p=<claimToken>` (ou e-mail identique). Sans ça, on ne peut pas « réclamer » un nom (sinon on verrait son tirage).
+- Participants ajoutés à la main : leur lien personnel `/rejoindre/<inviteCode>?p=<claimToken>` ouvre leur place, sans compte ou avec. Sans ce lien (ou un e-mail identique vérifié), on ne peut pas « réclamer » un nom. Qui a le lien peut ouvrir le paquet : l'organisateur l'a forcément, l'écran le lui rappelle.
 
 ## Base de données
 - Depuis le 23/12 : **Neon** `neon-secret-santa` (gratuit, Francfort), reliée au projet Vercel par l'intégration Marketplace. Elle fournit `DATABASE_URL` (pooler, utilisée par l'app) et `DATABASE_URL_UNPOOLED` (migrations). Neon se met en veille puis se réveille seule.

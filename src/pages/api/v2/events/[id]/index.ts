@@ -1,7 +1,8 @@
 import { api, requireUser, prisma, HttpError, loadEventFor, str, int, date, displayName } from "@/lib/secret-santa/server";
 import { escapeHtml } from "@/lib/secret-santa/mail";
+import { deleteGuestsOf } from "@/lib/secret-santa/guest";
 import { contactUser, notifyGroup, reachable } from "@/lib/secret-santa/notify";
-import { personalPath } from "@/lib/secret-santa/service";
+import { memberPath } from "@/lib/secret-santa/service";
 import { canUnveil, isUnveiled } from "@/lib/secret-santa/unveil";
 
 export default api({
@@ -11,7 +12,7 @@ export default api({
     const participants = await prisma.participant.findMany({
       where: { eventId: event.id },
       orderBy: { invitedAt: "asc" },
-      include: { user: { select: { avatar: true, image: true, ...contactUser.select } } },
+      include: { user: { select: { avatar: true, image: true, guest: true, ...contactUser.select } } },
     });
     // Dit seulement s'il me reste à découvrir qui m'a gâté, jamais qui.
     const santaWaiting = !!me && isUnveiled(event) && (await prisma.assignment.count({ where: { receiverId: me.id, unveiledAt: null } })) > 0;
@@ -50,8 +51,8 @@ export default api({
         status: p.status,
         avatar: p.user?.avatar ?? p.user?.image ?? null,
         isMe: p.userId === user.id,
-        hasAccount: !!p.userId,
-        ...(isOrganizer ? { email: p.email, household: p.household, claimToken: p.userId ? null : p.claimToken } : {}),
+        hasAccount: !!p.user && !p.user.guest,
+        ...(isOrganizer ? { email: p.email, household: p.household, claimToken: p.claimToken } : {}),
       })),
       exclusions: exclusions.map((x) => [x.aId, x.bId]),
     };
@@ -67,7 +68,7 @@ export default api({
       if (!canUnveil(event)) throw new HttpError(409, "Le secret se lève le jour de l'échange, pas avant.");
       const { count } = await prisma.event.updateMany({ where: { id: event.id, status: "DRAWN" }, data: { status: "DONE" } });
       if (count) await notifyGroup(event.id, (p) => ({
-        path: p.userId ? `/evenements/${event.id}/jour-j` : personalPath(p.inviteCode, p.claimToken),
+        path: memberPath(event.id, p.inviteCode, p.claimToken, "/jour-j"),
         push: { title: "Le secret est levé", body: `Qui t'a gâté dans « ${event.name} » ? Fais ton pari avant d'ouvrir.` },
         mail: {
           subject: `🎅 Qui t'a gâté dans « ${event.name} » ?`,
@@ -104,7 +105,7 @@ export default api({
     if (drawn && (moved || place !== event.location)) {
       const day = newDate.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" });
       await notifyGroup(event.id, (p) => ({
-        path: p.userId ? `/evenements/${event.id}` : personalPath(p.inviteCode, p.claimToken),
+        path: memberPath(event.id, p.inviteCode, p.claimToken),
         push: { title: "Le rendez-vous a changé", body: `« ${event.name} » a lieu le ${day}${place ? `, ${place}` : ""}. Ton tirage ne change pas.` },
         mail: {
           subject: `📅 Du changement pour « ${event.name} »`,
@@ -121,6 +122,7 @@ export default api({
     const user = await requireUser(req, res);
     const { event, isOrganizer } = await loadEventFor(String(req.query.id), user.id);
     if (!isOrganizer) throw new HttpError(403, "Réservé à l'organisateur.");
+    await deleteGuestsOf({ id: event.id });
     await prisma.event.delete({ where: { id: event.id } });
     return { ok: true };
   },

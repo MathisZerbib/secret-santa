@@ -3,7 +3,7 @@ import { Copy, Trash2, UserRoundPlus } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { Btn, Confirm, Field, Input, Sheet, apiCall } from "./ui";
 
-interface Person { id: string; displayName: string; hasAccount: boolean; email?: string | null; claimToken?: string | null }
+interface Person { id: string; displayName: string; status: string; hasAccount: boolean; email?: string | null; claimToken?: string | null }
 
 /** Après un changement, on dit combien de paquets sont refaits, jamais lesquels. */
 const remade = (n: number) => n === 0 ? "Le tirage des autres ne change pas."
@@ -53,7 +53,7 @@ export function PersonSheet({ person, api, drawn, link, onCopy, onClose, onChang
     <Sheet open onClose={onClose} title={who}>
       <div className="space-y-4">
         {person.email && <p className="break-words">{person.email}</p>}
-        <p className="text-[17px]">{person.hasAccount ? "Cette personne a rejoint le groupe avec son compte." : "Cette personne n'a pas encore relié son compte. Envoie-lui son lien personnel : il lui rend sa place et son paquet."}</p>
+        <p className="text-[17px]">{person.hasAccount ? "Cette personne a rejoint le groupe avec son compte." : person.status === "JOINED" ? "Cette personne joue sans compte. Si elle change de téléphone, renvoie-lui son lien personnel. Il ouvre son paquet : ne l'ouvre pas à sa place." : "Envoie-lui son lien personnel : il ouvre sa place et son paquet, sans compte à créer."}</p>
         {link && <Btn block variant="secondary" onClick={() => onCopy(link)}><Copy className="h-5 w-5" />Copier son lien personnel</Btn>}
         {drawn && <Btn block variant="secondary" onClick={() => setStep("replace")}><UserRoundPlus className="h-5 w-5" />Remplacer par quelqu&apos;un</Btn>}
         <Btn block variant="danger" onClick={() => setStep("remove")}><Trash2 className="h-5 w-5" />Retirer du groupe</Btn>

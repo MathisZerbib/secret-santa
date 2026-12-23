@@ -2,7 +2,7 @@ import { api, requireUser, prisma, HttpError, loadEventFor, displayName, str } f
 import { escapeHtml } from "@/lib/secret-santa/mail";
 import { contactUser, notify } from "@/lib/secret-santa/notify";
 import { readPhoto } from "@/lib/secret-santa/photo";
-import { personalPath } from "@/lib/secret-santa/service";
+import { memberPath } from "@/lib/secret-santa/service";
 import { souvenirs } from "@/lib/secret-santa/souvenirs";
 import { isUnveiled } from "@/lib/secret-santa/unveil";
 
@@ -65,7 +65,7 @@ export default api({
       // Une seule fois, même si le mot est corrigé ensuite.
       const first = await prisma.assignment.updateMany({ where: { id: mine.id, thankedAt: null }, data: { thankedAt: new Date() } });
       if (first.count) await notify(mine.giver, {
-        path: mine.giver.userId ? `/evenements/${event.id}/jour-j` : personalPath(event.inviteCode, mine.giver.claimToken),
+        path: memberPath(event.id, event.inviteCode, mine.giver.claimToken, "/jour-j"),
         push: { title: `${me.displayName} te dit merci`, body: thanks ? `« ${thanks} »` : "Une photo de ton cadeau t'attend." },
         mail: {
           subject: `💌 ${me.displayName} te dit merci`,
