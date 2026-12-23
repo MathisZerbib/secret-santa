@@ -4,6 +4,7 @@ import AppShell from "@/components/pwa/AppShell";
 import EventGift, { EventSummary, isPast } from "@/components/pwa/EventGift";
 import { Gift3D } from "@/components/pwa/Gift3D";
 import { LoadError, Spinner, btnClass, useApi } from "@/components/pwa/ui";
+import { ReminderCard } from "@/components/pwa/Reminders";
 import { QuickWishes, WishItem, WishTag } from "@/components/pwa/Wishes";
 import { dodos, daysUntil, formatDate } from "@/lib/secret-santa/format";
 import { PAPERS, paperFor } from "@/lib/secret-santa/papers";
@@ -69,6 +70,7 @@ export default function Accueil() {
           <div className="settle grid gap-4 md:grid-cols-2">{[main, ...others].filter(Boolean).slice(0, 4).map((e) => <EventGift key={e!.id} e={e!} />)}</div>
         </section>
       )}
+      {main && <ReminderCard />}
       {!wishes.loading && !wishes.failed && (
         <section className="mt-12">
           <div className="mb-4 flex items-end justify-between gap-4">
