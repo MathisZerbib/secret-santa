@@ -1,6 +1,7 @@
 import { api, requireUser, prisma, HttpError, loadEventFor, str } from "@/lib/secret-santa/server";
 import { memberPath } from "@/lib/secret-santa/service";
-import { appUrl, escapeHtml, sendMail } from "@/lib/secret-santa/mail";
+import { escapeHtml } from "@/lib/secret-santa/mail";
+import { contactUser, notify } from "@/lib/secret-santa/notify";
 import { ANSWER_MAX, MAX_TOTAL, MAX_WAITING, QUESTION_MAX } from "@/lib/secret-santa/questions";
 
 type Req = Parameters<Parameters<typeof api>[0][string] & {}>[0];
@@ -26,12 +27,7 @@ async function contextInGame(req: Req, res: Res) {
   return { ...c, me: c.me };
 }
 
-const mailbox = { email: true, userId: true, claimToken: true, user: { select: { email: true, notifyEmail: true } } } as const;
-
-/** Adresse où prévenir cette personne, ou null si elle n'en a pas ou refuse les e-mails. */
-function addressOf(p: { email: string | null; userId: string | null; user: { email: string | null; notifyEmail: boolean } | null }) {
-  return p.userId && !p.user?.notifyEmail ? null : p.email ?? p.user?.email ?? null;
-}
+const contact = { email: true, userId: true, claimToken: true, user: contactUser } as const;
 
 export default api({
   GET: async (req, res) => {
@@ -67,18 +63,19 @@ export default api({
     ]);
     if (waiting >= MAX_WAITING) throw new HttpError(429, `Tu as déjà ${MAX_WAITING} questions sans réponse. Laisse-lui le temps de répondre.`);
     if (total >= MAX_TOTAL) throw new HttpError(429, "Tu as posé toutes tes questions pour ce groupe.");
-    const question = await prisma.question.create({ data: { ...mine, targetId: receiverId, text }, include: { target: { select: mailbox } } });
+    const question = await prisma.question.create({ data: { ...mine, targetId: receiverId, text }, include: { target: { select: contact } } });
 
-    const to = addressOf(question.target);
-    const answerUrl = appUrl(memberPath(event.id, event.inviteCode, question.target.claimToken, "#question"));
-    const notified = !!to && (await sendMail({
-      to,
-      subject: `Ton Secret Santa a une question · « ${event.name} »`,
-      title: "Ton Secret Santa a une question",
-      body: `<p style="font-size:20px;font-weight:bold">${escapeHtml(text).replace(/\r\n|\r|\n/g, "<br/>")}</p>Réponds-lui dans l'application. Tu ne sauras pas qui demande, c'est le jeu.`,
-      text: `${text}\n\nRéponds-lui ici : ${answerUrl}`,
-      cta: { label: "Répondre", href: answerUrl },
-    }));
+    const { target } = question;
+    const notified = await notify(target, {
+      path: memberPath(event.id, event.inviteCode, target.claimToken, "#question"),
+      push: { title: "Ton Secret Santa a une question", body: text },
+      mail: {
+        subject: `Ton Secret Santa a une question · « ${event.name} »`,
+        title: "Ton Secret Santa a une question",
+        body: `<p style="font-size:20px;font-weight:bold">${escapeHtml(text).replace(/\r\n|\r|\n/g, "<br/>")}</p>Réponds-lui dans l'application. Tu ne sauras pas qui demande, c'est le jeu.`,
+        cta: "Répondre",
+      },
+    });
     return { notified };
   },
 
@@ -98,15 +95,17 @@ export default api({
       : { count: 0 };
     if (done.count !== 1) throw new HttpError(409, "Cette question n'attend plus de réponse.");
 
-    const asker = await prisma.participant.findUnique({ where: { id: giverId! }, select: mailbox });
-    const to = asker && addressOf(asker);
-    // Ni le prénom tiré ni la réponse dans l'e-mail : quelqu'un peut lire par-dessus l'épaule.
-    if (to) await sendMail({
-      to,
-      subject: `Ta question a une réponse · « ${event.name} »`,
-      title: "Ta question a une réponse",
-      body: `Elle t'attend dans <b>${escapeHtml(event.name)}</b>. Ouvre ton paquet pour la lire, à l'abri des regards.`,
-      cta: { label: "Lire la réponse", href: appUrl(memberPath(event.id, event.inviteCode, asker!.claimToken, "/tirage")) },
+    const asker = await prisma.participant.findUnique({ where: { id: giverId! }, select: contact });
+    // Ni le prénom tiré ni la réponse : quelqu'un peut lire par-dessus l'épaule.
+    if (asker) await notify(asker, {
+      path: memberPath(event.id, event.inviteCode, asker.claimToken, "/tirage"),
+      push: { title: "Ta question a une réponse", body: `Elle t'attend dans « ${event.name} ». Ouvre ton paquet pour la lire, à l'abri des regards.` },
+      mail: {
+        subject: `Ta question a une réponse · « ${event.name} »`,
+        title: "Ta question a une réponse",
+        body: `Elle t'attend dans <b>${escapeHtml(event.name)}</b>. Ouvre ton paquet pour la lire, à l'abri des regards.`,
+        cta: "Lire la réponse",
+      },
     });
     return { ok: true };
   },

@@ -1,7 +1,8 @@
 import { api, requireUser, prisma, HttpError, loadEventFor, str, int, date, displayName } from "@/lib/secret-santa/server";
 import { escapeHtml } from "@/lib/secret-santa/mail";
 import { deleteGuestsOf } from "@/lib/secret-santa/guest";
-import { mailGroup, memberPath } from "@/lib/secret-santa/service";
+import { contactUser, notifyGroup, reachable } from "@/lib/secret-santa/notify";
+import { memberPath } from "@/lib/secret-santa/service";
 import { canUnveil, isUnveiled } from "@/lib/secret-santa/unveil";
 
 export default api({
@@ -11,7 +12,7 @@ export default api({
     const participants = await prisma.participant.findMany({
       where: { eventId: event.id },
       orderBy: { invitedAt: "asc" },
-      include: { user: { select: { avatar: true, image: true, notifyEmail: true, guest: true } } },
+      include: { user: { select: { avatar: true, image: true, guest: true, ...contactUser.select } } },
     });
     // Dit seulement s'il me reste à découvrir qui m'a gâté, jamais qui.
     const santaWaiting = !!me && isUnveiled(event) && (await prisma.assignment.count({ where: { receiverId: me.id, unveiledAt: null } })) > 0;
@@ -40,7 +41,7 @@ export default api({
       },
       isOrganizer,
       ...(isOrganizer ? {
-        emailRecipientCount: participants.filter((p) => p.status !== "DECLINED" && p.email && (!p.userId || p.user?.notifyEmail)).length,
+        recipientCount: participants.filter((p) => p.status !== "DECLINED" && reachable(p)).length,
       } : {}),
       me: me ? { id: me.id, status: me.status, household: me.household, giftPreferences: me.giftPreferences, santaWaiting } : null,
       // Jamais d'information sur le tirage ici.
@@ -66,12 +67,16 @@ export default api({
     if (b.status === "DONE") {
       if (!canUnveil(event)) throw new HttpError(409, "Le secret se lève le jour de l'échange, pas avant.");
       const { count } = await prisma.event.updateMany({ where: { id: event.id, status: "DRAWN" }, data: { status: "DONE" } });
-      if (count) await mailGroup(event.id, (p) => ({
-        subject: `🎅 Qui t'a gâté dans « ${event.name} » ?`,
-        title: "Le secret est levé",
-        body: `Tu peux enfin savoir qui était ton Secret Santa dans <b>${escapeHtml(event.name)}</b>. Fais ton pari avant d'ouvrir.`,
-        cta: { label: "Découvrir mon Secret Santa", path: memberPath(event.id, p.inviteCode, p.claimToken, "/jour-j") },
-      }), user.id);
+      if (count) await notifyGroup(event.id, (p) => ({
+        path: memberPath(event.id, p.inviteCode, p.claimToken, "/jour-j"),
+        push: { title: "Le secret est levé", body: `Qui t'a gâté dans « ${event.name} » ? Fais ton pari avant d'ouvrir.` },
+        mail: {
+          subject: `🎅 Qui t'a gâté dans « ${event.name} » ?`,
+          title: "Le secret est levé",
+          body: `Tu peux enfin savoir qui était ton Secret Santa dans <b>${escapeHtml(event.name)}</b>. Fais ton pari avant d'ouvrir.`,
+          cta: "Découvrir mon Secret Santa",
+        },
+      }), { except: user.id });
       return { ok: true };
     }
     if (isUnveiled(event)) throw new HttpError(409, "L'échange est terminé, le groupe ne change plus.");
@@ -99,12 +104,16 @@ export default api({
     const place = b.location !== undefined ? str(b.location, 300) : event.location;
     if (drawn && (moved || place !== event.location)) {
       const day = newDate.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" });
-      await mailGroup(event.id, (p) => ({
-        subject: `📅 Du changement pour « ${event.name} »`,
-        title: "Le rendez-vous a changé",
-        body: `L'échange de <b>${escapeHtml(event.name)}</b> a lieu le <b>${day}</b>${place ? `, <b>${escapeHtml(place)}</b>` : ""}. Ton tirage, lui, ne change pas.`,
-        cta: { label: "Voir le groupe", path: memberPath(event.id, p.inviteCode, p.claimToken) },
-      }), user.id);
+      await notifyGroup(event.id, (p) => ({
+        path: memberPath(event.id, p.inviteCode, p.claimToken),
+        push: { title: "Le rendez-vous a changé", body: `« ${event.name} » a lieu le ${day}${place ? `, ${place}` : ""}. Ton tirage ne change pas.` },
+        mail: {
+          subject: `📅 Du changement pour « ${event.name} »`,
+          title: "Le rendez-vous a changé",
+          body: `L'échange de <b>${escapeHtml(event.name)}</b> a lieu le <b>${day}</b>${place ? `, <b>${escapeHtml(place)}</b>` : ""}. Ton tirage, lui, ne change pas.`,
+          cta: "Voir le groupe",
+        },
+      }), { except: user.id });
     }
     return { ok: true };
   },

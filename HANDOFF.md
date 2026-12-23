@@ -75,7 +75,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 2. Relire la page `/confidentialite` (courte et factuelle, pas validée par un juriste).
 3. ~~Rappels automatiques~~ : fait, voir « Rappels automatiques ». Rien n'est envoyé si le tirage n'a pas été lancé à 2 jours de l'échange.
 4. Supprimer les variables Vercel devenues inutiles (`STRIPE_*`, `SENDGRID_*`, `NEXT_PUBLIC_STRIPE_*`, `NEXT_PUBLIC_CLOUDFLARE_*`, `SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_URL`).
-5. Étape 3 : notifications push au tirage, aux annonces, au paquet refait et au secret levé (`sendPush` existe déjà), espace groupe (15).
+5. Étape 3 : espace groupe (15). Les messages au groupe ne sont gardés nulle part dans l'app, seulement dans l'e-mail.
 6. Étape 4 : ouvrir les comptes d'affiliation (13, voir « Affiliation »), FAQ, politique de rétention, rate limiting sur `/api/v2/join`, tests de charge.
 
 ## Rappels automatiques (23/12)
@@ -84,6 +84,11 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - Table `Reminder` : le rappel est réservé avant l'envoi, donc pas de doublon si Vercel appelle deux fois ; il est rendu si rien n'est parti. La clé contient le tirage ou la date : un nouveau tirage ou une date changée redonne droit au rappel.
 - Notification si un appareil est abonné, sinon e-mail (100 par passage au plus, pour laisser du quota Gmail aux connexions). Un passage s'arrête de lui-même avant les 60 s de l'offre gratuite ; le second prend la suite.
 - `push.ts` : Web Push sans service tiers. Clés VAPID dérivées de `NEXTAUTH_SECRET`. Sur iPhone, il faut d'abord ajouter l'app à l'écran d'accueil. Activation : carte sur l'accueil et réglage du profil (`usePush.ts`, `Reminders.tsx`), propre à chaque appareil, coupée à la déconnexion.
+
+## Notifications immédiates (23/12)
+- `notify.ts` : tout envoi à une personne ou à un groupe passe par `notify` / `notifyGroup` (tirage, message au groupe, question et réponse anonymes, paquet refait, départ, date ou lieu changés, secret levé, merci). Notification si un appareil est abonné, sinon e-mail. Exceptions : `alwaysMail` (message au groupe, l'e-mail est le seul à le contenir en entier) et `skipPush` (la personne qui vient d'agir).
+- Texte des notifications : il s'affiche sur l'écran verrouillé, donc jamais le prénom tiré ni une réponse.
+- Seuls l'invitation, le lien de connexion et les rappels (qui comptent leurs e-mails) appellent `sendMail` directement.
 
 ## Parcours simplifié (12/12)
 - Création en 3 étapes (`/evenements/nouveau`) : l'organisateur est déjà dans la liste (bouton « Je ne joue pas »), alerte « C'est toi ? » s'il tape son prénom, e-mail facultatif, foyers retirés du formulaire (les exclusions suffisent), vérification en direct que les exclusions laissent un tirage possible.

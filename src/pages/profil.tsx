@@ -87,7 +87,7 @@ export default function Profil() {
             ))}
           </div>
           <Field label="Prénom affiché dans les groupes"><Input value={f.nickname ?? ""} maxLength={60} onChange={(e) => setF({ ...f, nickname: e.target.value })} placeholder={data.name ?? "Ton prénom"} /></Field>
-          {!data.guest && <Toggle checked={!!f.notifyEmail} onChange={(v) => setF({ ...f, notifyEmail: v })} label="Me prévenir par e-mail" hint="Quand le tirage est fait, que l'organisateur écrit au groupe, ou pour un rappel avant l'échange." />}
+          {!data.guest && <Toggle checked={!!f.notifyEmail} onChange={(v) => setF({ ...f, notifyEmail: v })} label="Me prévenir par e-mail" hint="Tirage, messages du groupe, questions et rappels, quand aucun appareil n'est notifié." />}
           <Btn type="submit" block loading={savingProfile} disabled={compressingPhoto}>Enregistrer</Btn>
         </Card>
       </form>
