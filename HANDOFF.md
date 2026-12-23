@@ -68,6 +68,11 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
   - l'API ne renvoie jamais `askerId` ni la date à la personne interrogée ; l'e-mail à celui qui a demandé ne contient ni la réponse ni le prénom tiré ;
   - tout passe par l'attribution actuelle : si elle change, l'ancien Secret Santa ne lit plus rien et sa question sans réponse disparaît ;
   - 3 questions sans réponse à la fois, 20 par groupe ; l'app prévient si la question contient le prénom de celui qui la pose.
+- Adresse postale (23/12, `PostalAddress.tsx`, `address.ts` testé, `postal.ts`) : dans un échange à distance (`Event.isRemote`, réglable aussi dans « Modifier le groupe »), chacun donne son adresse sur la page du groupe, son Secret Santa la lit sur l'écran du tirage. Règles à garder :
+  - `Participant.postalAddress` ne sort que de `events/[id]` (la sienne) et `events/[id]/me` (la sienne et celle de la personne tirée). L'organisateur ne reçoit que `addressMissing`. Jamais dans un e-mail, une notification ou un journal ;
+  - tout passe par l'attribution actuelle, comme les questions anonymes ;
+  - effacée au départ du groupe, à la suppression du compte, et 30 jours après l'échange par `/api/cron/rappels` ;
+  - le Secret Santa est prévenu quand l'adresse arrive ou change (notification, sinon e-mail). Un rappel `adresse` part dès 21 jours avant l'échange si elle manque.
 - Liste partagée (23/12, `/liste/[code]`, `ShareList.tsx`, `sharedList.ts`, `api/v2/liste`) : depuis « Envies », un lien (`User.listCode`) montre sa liste sans compte, pour la famille ou un anniversaire. L'arrêter efface le code et les réservations des proches. Règles à garder :
   - la page ne contient que le prénom (surnom, sinon premier mot du nom), les envies et un papier ; jamais l'e-mail ni une réservation ;
   - un proche réserve sans compte : son appareil garde un code, la base son empreinte (`WishlistItem.takenKey`). Les réservations ne s'affichent qu'à la demande, car le propriétaire ouvre souvent son lien sans être connecté ; connecté, l'API les lui refuse ;
@@ -85,7 +90,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 
 ## Rappels automatiques (23/12)
 - Chaque jour vers 10 h puis 10 h 30 (heure de Paris), Vercel appelle `/api/cron/rappels` (`schedules` dans `vercel.json`, gratuit). Relance à la main : Vercel > Observability > Schedules > « Run Schedule ».
-- Trois rappels, chacun une seule fois : paquet toujours fermé (dès le lendemain du tirage), liste d'envies vide (dans les 14 derniers jours, une fois pour tous les groupes), échange dans 2 jours ou moins. Plusieurs rappels d'un même groupe tiennent dans un seul message. Règles et textes : `reminders.ts` (testé) ; envoi : `sendReminders.ts`.
+- Quatre rappels, chacun une seule fois : paquet toujours fermé (dès le lendemain du tirage), liste d'envies vide (dans les 14 derniers jours, une fois pour tous les groupes), adresse manquante (échange à distance, dans les 21 derniers jours), échange dans 2 jours ou moins. Plusieurs rappels d'un même groupe tiennent dans un seul message. Règles et textes : `reminders.ts` (testé) ; envoi : `sendReminders.ts`.
 - Table `Reminder` : le rappel est réservé avant l'envoi, donc pas de doublon si Vercel appelle deux fois ; il est rendu si rien n'est parti. La clé contient le tirage ou la date : un nouveau tirage ou une date changée redonne droit au rappel.
 - Notification si un appareil est abonné, sinon e-mail (100 par passage au plus, pour laisser du quota Gmail aux connexions). Un passage s'arrête de lui-même avant les 60 s de l'offre gratuite ; le second prend la suite.
 - `push.ts` : Web Push sans service tiers. Clés VAPID dérivées de `NEXTAUTH_SECRET`. Sur iPhone, il faut d'abord ajouter l'app à l'écran d'accueil. Activation : carte sur l'accueil et réglage du profil (`usePush.ts`, `Reminders.tsx`), propre à chaque appareil, coupée à la déconnexion.

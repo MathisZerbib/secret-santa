@@ -24,7 +24,7 @@ interface Invite {
 function landing(data: Invite, screen: unknown) {
   const group = `/evenements/${data.id}`;
   if (screen === "wishlist") return "/wishlist";
-  if (screen === "question") return `${group}#question`;
+  if (screen === "question" || screen === "adresse") return `${group}#${screen}`;
   if (data.status === "DONE" || screen === "jour-j") return `${group}/jour-j`;
   return data.status === "DRAWN" && screen !== undefined ? `${group}/tirage` : group;
 }

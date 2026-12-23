@@ -5,6 +5,8 @@ const DAY_MS = 86_400_000;
 /** Une liste vide ne presse pas tant que l'échange est loin. */
 const WISHES_WINDOW = 14;
 const EXCHANGE_NOTICE = 2;
+/** Une adresse sert avant de poster : on la demande plus tôt que le reste. */
+const ADDRESS_WINDOW = 21;
 
 const parisDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TIME_ZONE });
 
@@ -13,7 +15,7 @@ export function daysBetween(from: Date, to: Date) {
   return Math.round((Date.parse(parisDay(to)) - Date.parse(parisDay(from))) / DAY_MS);
 }
 
-export type ReminderKind = "paquet" | "echange" | "envies";
+export type ReminderKind = "paquet" | "echange" | "adresse" | "envies";
 export interface Due { kind: ReminderKind; key: string }
 
 export interface ReminderState {
@@ -23,6 +25,8 @@ export interface ReminderState {
   assignment: { id: string; createdAt: Date; revealedAt: Date | null } | null;
   /** Date d'arrivée dans le groupe d'une personne qui a un compte et n'a rien écrit ; sinon null. */
   emptyWishesSince: Date | null;
+  /** Pareil pour l'adresse postale, dans un échange à distance. */
+  noAddressSince: Date | null;
 }
 
 /** Rappels dus aujourd'hui. La clé change si le tirage ou la date changent : le rappel redevient alors possible. */
@@ -35,12 +39,13 @@ export function dueReminders(s: ReminderState, now: Date): Due[] {
   if (left >= 1) {
     // « 2 jours ou moins » : un passage manqué se rattrape le lendemain.
     if (a && left <= EXCHANGE_NOTICE) due.push({ kind: "echange", key: `echange:${parisDay(s.exchangeDate)}` });
+    if (s.noAddressSince && left <= ADDRESS_WINDOW && daysBetween(s.noAddressSince, now) >= 1) due.push({ kind: "adresse", key: "adresse" });
     if (s.emptyWishesSince && left <= WISHES_WINDOW && daysBetween(s.emptyWishesSince, now) >= 1) due.push({ kind: "envies", key: "envies" });
   }
   return due;
 }
 
-export interface ReminderMessage { subject: string; title: string; lines: string[]; cta: string; target: "tirage" | "groupe" | "envies" }
+export interface ReminderMessage { subject: string; title: string; lines: string[]; cta: string; target: "tirage" | "groupe" | "adresse" | "envies" }
 
 /** Un seul message par personne et par groupe, même avec plusieurs rappels. Ne contient JAMAIS le nom tiré. */
 export function reminderMessage(kinds: ReminderKind[], event: { name: string; exchangeDate: Date; location: string | null }, opened: boolean, now: Date): ReminderMessage {
@@ -52,9 +57,11 @@ export function reminderMessage(kinds: ReminderKind[], event: { name: string; ex
   const lines: string[] = [];
   if (soon) lines.push(`L'échange de « ${event.name} » a lieu ${when}, ${day}${event.location ? ` (${event.location})` : ""}.${closed ? "" : " Ton cadeau est prêt ?"}`);
   if (closed) lines.push(`Ton paquet${soon ? "" : ` de « ${event.name} »`} n'est pas encore ouvert. Ouvre-le pour savoir à qui tu offres un cadeau.`);
-  if (kinds.includes("envies")) lines.push(`Ta liste d'envies est vide. Deux ou trois idées suffisent à aider ton Secret Santa${soon || closed ? "" : ` de « ${event.name} »`}.`);
+  if (kinds.includes("adresse")) lines.push(`Ton Secret Santa a besoin de ton adresse pour t'envoyer ton cadeau${soon || closed ? "" : ` de « ${event.name} »`}. Personne d'autre ne la verra.`);
+  if (kinds.includes("envies")) lines.push(`Ta liste d'envies est vide. Deux ou trois idées suffisent à aider ton Secret Santa${soon || closed || kinds.includes("adresse") ? "" : ` de « ${event.name} »`}.`);
 
   if (closed) return { subject: `🎁 « ${event.name} » : ton paquet n'est pas ouvert`, title: "Ton paquet t'attend toujours", lines, cta: "Ouvrir mon paquet", target: "tirage" };
   if (soon) return { subject: `🎄 « ${event.name} » : l'échange, c'est ${when}`, title: `L'échange, c'est ${when}`, lines, cta: "Voir le groupe", target: "groupe" };
+  if (kinds.includes("adresse")) return { subject: `📮 « ${event.name} » : où t'envoyer ton cadeau ?`, title: "Où t'envoyer ton cadeau ?", lines, cta: "Donner mon adresse", target: "adresse" };
   return { subject: `✨ « ${event.name} » : ta liste d'envies est vide`, title: "Ta liste d'envies est vide", lines, cta: "Ajouter une envie", target: "envies" };
 }

@@ -9,7 +9,7 @@ export function personalPath(inviteCode: string, claimToken: string | null) {
 }
 
 /** Écran du groupe où arriver. Sans compte (`claimToken` présent), on passe par le lien personnel, qui rouvre la session. */
-export type MemberScreen = "" | "/tirage" | "/jour-j" | "#question" | "/wishlist";
+export type MemberScreen = "" | "/tirage" | "/jour-j" | "#question" | "#adresse" | "/wishlist";
 export function memberPath(eventId: string, inviteCode: string, claimToken: string | null, screen: MemberScreen = "") {
   if (claimToken) return `${personalPath(inviteCode, claimToken)}${screen ? `&vers=${screen.slice(1)}` : ""}`;
   return screen === "/wishlist" ? screen : `/evenements/${eventId}${screen}`;

@@ -157,6 +157,9 @@ model Participant {
   // Les membres d'un même foyer ne peuvent pas se tirer entre eux.
   household       String?           @db.VarChar(60)
   giftPreferences String?
+  // Échange à distance seulement. Lue par la personne elle-même et par son Secret Santa, personne d'autre.
+  postalAddress   String?           @db.VarChar(300)
+  postalAddressAt DateTime?
   joinedAt        DateTime?
   invitedAt       DateTime          @default(now())
   giving          Assignment?       @relation("Giver")
