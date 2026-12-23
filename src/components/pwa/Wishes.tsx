@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, ExternalLink, Search } from "lucide-react";
+import { Check, ExternalLink, Search, Undo2 } from "lucide-react";
 import { CATEGORIES, formatPrice } from "@/lib/secret-santa/format";
 import { canUseOnDeviceAI, refineWithAI } from "@/lib/secret-santa/wishAI";
+import type { Idea } from "@/lib/secret-santa/ideas";
 import { euros, offerRange, type Offer } from "@/lib/secret-santa/products";
-import { closedWishes, parseWishes, wishText, type ParsedWish } from "@/lib/secret-santa/wishes";
+import { closedWishes, parseWishes, searchKey, wishText, type ParsedWish } from "@/lib/secret-santa/wishes";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { Ideas } from "./Ideas";
 import { PhotoButton } from "./PhotoPicker";
 import { ProductSheet } from "./ProductSheet";
 import { TONE } from "./tones";
@@ -84,10 +86,20 @@ export function QuickWishes({ onSaved, autoFocus }: { onSaved: () => void; autoF
   const [aiStep, setAiStep] = useState<string | null>(null);
   const wishes = useMemo(() => refined ?? parseWishes(text), [refined, text]);
   const hunts = useHunts(wishes);
+  // Ce qui était écrit avant de choisir une piste, pour y revenir.
+  const [before, setBefore] = useState<Record<string, ParsedWish>>({});
   const ready = wishes.length > 0 && wishes.every((w) => hunts.of(w)?.state === "found");
   const settled = useSettledWishes(text);
   const write = (v: string) => { setText(v); setRefined(null); };
   const rewrite = (list: ParsedWish[]) => write(list.map(wishText).join(", "));
+  const swap = (i: number, w: ParsedWish) => rewrite(wishes.map((x, n) => (n === i ? w : x)));
+  const pick = (i: number, choice: ParsedWish) => {
+    // Relu comme il le sera dans la phrase, pour garder la même clé.
+    const w = parseWishes(wishText(choice))[0] ?? choice;
+    if (choice.title !== wishes[i].title) setBefore((b) => ({ ...b, [searchKey(w)]: wishes[i] }));
+    hunts.choose(w);
+    swap(i, w);
+  };
   // Option : un petit modèle tourne sur l'appareil. En cas d'échec, on garde le tri simple.
   const refine = async () => {
     setAiStep("Préparation…");
@@ -115,9 +127,24 @@ export function QuickWishes({ onSaved, autoFocus }: { onSaved: () => void; autoF
       <TextArea autoFocus={autoFocus} aria-label="Tes envies, en vrac" value={text} disabled={!!aiStep} onChange={(e) => write(e.target.value)} placeholder="Un arbre à chat, une tomme de fromage, un polar à 10 €…" />
       {settled.length > 0 && (
         <ul className="mt-3 grid gap-2 sm:grid-cols-[repeat(auto-fill,minmax(270px,1fr))]" aria-label="Tes cadeaux trouvés">
-          {(refined ?? settled).map((w, i) => (
-            <li key={i} className="min-w-0"><HuntChip wish={w} hunt={hunts.of(w)} disabled={busy || !!aiStep} onOpen={() => setOpen({ list: [w], rest: wishes.filter((_, n) => n !== i) })} /></li>
-          ))}
+          {(refined ?? settled).map((w, i) => {
+            const hunt = hunts.of(w);
+            const origin = before[searchKey(w)];
+            const locked = busy || !!aiStep;
+            return hunt?.state === "ideas" ? (
+              <li key={i} className="col-span-full min-w-0"><IdeasCard wish={w} ideas={hunt.ideas} disabled={locked} onPick={(c) => pick(i, c)} /></li>
+            ) : (
+              <li key={i} className="relative min-w-0">
+                <HuntChip wish={w} hunt={hunt} disabled={locked} inset={!!origin} onOpen={() => setOpen({ list: [w], rest: wishes.filter((_, n) => n !== i) })} />
+                {origin && (
+                  <button type="button" disabled={locked} aria-label={`Revoir les idées pour ${origin.title}`} title="Revoir les idées" onClick={() => swap(i, origin)}
+                    className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-santa-blush text-santa-ink outline-none hover:bg-santa-pink focus-visible:ring-4 focus-visible:ring-santa-gold">
+                    <Undo2 aria-hidden className="h-5 w-5" />
+                  </button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -141,9 +168,28 @@ export function QuickWishes({ onSaved, autoFocus }: { onSaved: () => void; autoF
   );
 }
 
+/** Trop vague pour chercher un prix : l'app propose d'abord des produits précis. */
+function IdeasCard({ wish, ideas, disabled, onPick }: { wish: ParsedWish; ideas: Idea[]; disabled?: boolean; onPick: (w: ParsedWish) => void }) {
+  return (
+    <div className="unfold rounded-[24px] bg-white">
+      <div className="min-h-0 overflow-hidden p-2">
+        <div className="flex h-[60px] items-center gap-3">
+          <span aria-hidden className="flex h-[60px] w-[60px] shrink-0 items-center justify-center rounded-[18px] text-[28px]" style={{ background: TONE[wish.category] ?? TONE.OTHER }}>{(CATEGORIES[wish.category] ?? CATEGORIES.OTHER).emoji}</span>
+          <p className="min-w-0 flex-1 text-santa-ink">
+            <span className="block truncate text-[16px] font-bold leading-tight">{wish.title}</span>
+            <span className="mt-1 block text-[14px] text-santa-ink/70">Tu penses à quoi ?</span>
+          </p>
+        </div>
+        <div className="mt-2"><Ideas wish={wish} ideas={ideas} disabled={disabled} onPick={onPick} /></div>
+      </div>
+    </div>
+  );
+}
+
 /** Une envie pendant la frappe : reconnue, cherchée, puis trouvée. Même taille à chaque étape, rien ne saute. */
-function HuntChip({ wish, hunt, disabled, onOpen }: { wish: ParsedWish; hunt?: Hunt; disabled?: boolean; onOpen: () => void }) {
+function HuntChip({ wish, hunt, disabled, inset, onOpen }: { wish: ParsedWish; hunt?: Hunt; disabled?: boolean; inset?: boolean; onOpen: () => void }) {
   const [broken, setBroken] = useState<string[]>([]);
+  const [loaded, setLoaded] = useState<string | null>(null);
   const options = hunt?.state === "found" ? hunt.result.options : [];
   const searching = hunt?.state === "searching";
   const image = options[0]?.images.find((u) => !broken.includes(u));
@@ -159,12 +205,15 @@ function HuntChip({ wish, hunt, disabled, onOpen }: { wish: ParsedWish; hunt?: H
     : hunt.state === "error" ? "Touche pour réessayer" : null;
   return (
     <button type="button" disabled={disabled || !hunt} aria-busy={searching} onClick={onOpen}
-      className="pop flex h-[76px] w-full items-center gap-3 rounded-[24px] bg-white p-2 pr-4 text-left text-santa-ink outline-none transition-transform enabled:active:scale-[0.98] focus-visible:ring-4 focus-visible:ring-santa-gold">
-      <span aria-hidden className={cn("relative flex h-[60px] w-[60px] shrink-0 items-center justify-center overflow-hidden rounded-[18px] text-[28px] transition-colors duration-300", searching && "skeleton")} style={{ background: image ? "#fff" : TONE[category] ?? TONE.OTHER }}>
-        {image ? (
+      className={cn("pop flex h-[76px] w-full items-center gap-3 rounded-[24px] bg-white p-2 text-left text-santa-ink outline-none transition-transform enabled:active:scale-[0.98] focus-visible:ring-4 focus-visible:ring-santa-gold", inset ? "pr-16" : "pr-4")}>
+      <span aria-hidden className={cn("relative flex h-[60px] w-[60px] shrink-0 items-center justify-center overflow-hidden rounded-[18px] text-[28px] transition-colors duration-300", searching && "skeleton")} style={{ background: image && loaded === image ? "#fff" : TONE[category] ?? TONE.OTHER }}>
+        {/* L'emoji reste tant que la photo n'est pas affichée : une boutique lente ne laisse pas un carré vide. */}
+        {(!image || loaded !== image) && (CATEGORIES[category] ?? CATEGORIES.OTHER).emoji}
+        {image && (
           // eslint-disable-next-line @next/next/no-img-element
-          <img key={image} src={image} alt="" referrerPolicy="no-referrer" onError={() => setBroken((b) => [...b, image])} className="pop h-full w-full object-contain" />
-        ) : (CATEGORIES[category] ?? CATEGORIES.OTHER).emoji}
+          <img key={image} src={image} alt="" referrerPolicy="no-referrer" onLoad={(e) => (e.currentTarget.naturalWidth > 1 ? setLoaded(image) : setBroken((b) => [...b, image]))} onError={() => setBroken((b) => [...b, image])}
+            className={cn("absolute inset-0 h-full w-full object-contain", loaded === image ? "pop" : "opacity-0")} />
+        )}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[16px] font-bold leading-tight">{options.length === 1 ? options[0].name : wish.title}</span>

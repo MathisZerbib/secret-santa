@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QueryClient, useQueries } from "@tanstack/react-query";
+import type { Idea, IdeaResult } from "@/lib/secret-santa/ideas";
 import type { ProductResult } from "@/lib/secret-santa/products";
 import { searchKey, type ParsedWish } from "@/lib/secret-santa/wishes";
 
-export type Hunt = { state: "searching" } | { state: "found"; result: ProductResult } | { state: "none" | "limit" | "error" };
+export type Hunt = { state: "searching" } | { state: "ideas"; ideas: Idea[] } | { state: "found"; result: ProductResult } | { state: "none" | "limit" | "error" };
 export interface Hunts {
   of: (w: ParsedWish) => Hunt | undefined;
   /** Cherche sans attendre la fin de la frappe. Sans `again`, une envie déjà cherchée ne repart pas. */
   search: (w: ParsedWish, again?: boolean) => void;
+  /** Le produit est choisi : recherche complète, sans proposer de pistes. */
+  choose: (w: ParsedWish) => void;
 }
 
 const PAUSE = 1100; // une envie inchangée depuis ce délai est considérée comme finie
@@ -55,10 +58,25 @@ const findProduct = (w: ParsedWish, signal: AbortSignal) => inLine(signal, async
   return res.json();
 });
 
-/** Cherche chaque envie dès qu'elle ne bouge plus. */
+/** Des produits précis à proposer. Une panne ne bloque rien : null, et la recherche complète prend le relais. */
+const findIdeas = (w: ParsedWish, signal: AbortSignal) => inLine(signal, async (): Promise<IdeaResult | null> => {
+  try {
+    const res = await fetch("/api/v2/ideas", {
+      method: "POST", signal, headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: w.title, priceMax: w.priceMax }),
+    });
+    return res.ok ? await res.json() : null;
+  } catch (e) {
+    if (signal.aborted) throw e;
+    return null;
+  }
+});
+
+/** Cherche chaque envie dès qu'elle ne bouge plus : des pistes d'abord, puis les boutiques du seul produit choisi. */
 export function useHunts(wishes: ParsedWish[]): Hunts {
   const [ready, setReady] = useState<string[]>([]);
   const [asked, setAsked] = useState<Record<string, ParsedWish>>({});
+  const [chosen, setChosen] = useState<string[]>([]);
   const timers = useRef(new Map<string, number>());
 
   // Un minuteur par envie : corriger l'une ne retarde pas les autres.
@@ -80,8 +98,14 @@ export function useHunts(wishes: ParsedWish[]): Hunts {
   const wanted = new Map(Object.entries(asked));
   for (const w of wishes) if (ready.includes(searchKey(w))) wanted.set(searchKey(w), w);
   const keys = [...wanted.keys()];
+  const direct = [...wanted].map(([key, w]) => !!w.url || chosen.includes(key));
+  const ideas = useQueries({
+    queries: [...wanted].map(([key, w], n) => ({ queryKey: ["pistes", key], enabled: !direct[n], queryFn: ({ signal }: { signal: AbortSignal }) => findIdeas(w, signal) })),
+  }, client);
+  // Déjà précis, ou rien à proposer : on passe aux boutiques sans rien demander.
+  const full = direct.map((d, n) => d || (ideas[n].isFetched && (!ideas[n].data?.ideas.length || ideas[n].data.precise)));
   const results = useQueries({
-    queries: [...wanted].map(([key, w]) => ({ queryKey: ["produit", key], queryFn: ({ signal }: { signal: AbortSignal }) => findProduct(w, signal) })),
+    queries: [...wanted].map(([key, w], n) => ({ enabled: full[n], queryKey: ["produit", key], queryFn: ({ signal }: { signal: AbortSignal }) => findProduct(w, signal) })),
   }, client);
 
   const search = useCallback((w: ParsedWish, again = false) => {
@@ -90,11 +114,20 @@ export function useHunts(wishes: ParsedWish[]): Hunts {
     else setAsked((a) => (a[key] ? a : { ...a, [key]: w }));
   }, []);
 
+  const choose = useCallback((w: ParsedWish) => {
+    const key = searchKey(w);
+    setChosen((c) => (c.includes(key) ? c : [...c, key]));
+    setAsked((a) => (a[key] ? a : { ...a, [key]: w }));
+  }, []);
+
   return {
-    search,
+    search, choose,
     of: (w) => {
-      const r = results[keys.indexOf(searchKey(w))];
+      const n = keys.indexOf(searchKey(w));
+      const r = results[n];
       if (!r) return undefined;
+      const list = ideas[n].data?.ideas;
+      if (!full[n]) return list?.length ? { state: "ideas", ideas: list } : { state: "searching" };
       if (r.data) return { state: "found", result: r.data };
       if (r.isFetching || r.isPending) return { state: "searching" };
       if (r.isError) return { state: r.error instanceof HuntError ? r.error.kind : "error" };

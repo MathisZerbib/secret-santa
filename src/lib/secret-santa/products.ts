@@ -126,7 +126,7 @@ function photosOf(p: PageReading): string[] {
   });
 }
 
-const words = (s: string) => new Set(s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w && !/^(a|de|du|la|le|les|et|pour|the)$/.test(w)));
+export const words = (s: string) => new Set(s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").split(/[^a-z0-9]+/).filter((w) => w && !/^(a|de|du|la|le|les|et|pour|the)$/.test(w)));
 /** « DJI O4 Pro » et « DJI O4 Air Unit Pro » : même objet, l'un des noms contient l'autre. */
 function sameProduct(a: string, b: string): boolean {
   const [small, big] = [words(a), words(b)].sort((x, y) => x.size - y.size);

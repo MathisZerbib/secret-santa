@@ -197,6 +197,9 @@ html:not([data-moved]) .gift[data-in] .gift__shadow { animation: page-in 0.15s; 
 
 .rise { animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+/* La carte d'idées s'ouvre depuis la hauteur de l'envie, sans saut. */
+.unfold { display: grid; grid-template-rows: 1fr; animation: unfold 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@keyframes unfold { from { grid-template-rows: 0fr; min-height: 76px; } to { min-height: 76px; } }
 
 dialog.sheet { margin: auto auto 0; }
 dialog.sheet::backdrop { background: rgba(61, 5, 17, 0.55); }

@@ -6,6 +6,7 @@ import { euros, offerRange } from "@/lib/secret-santa/products";
 import type { ParsedWish } from "@/lib/secret-santa/wishes";
 import { cn } from "@/lib/utils";
 import { Gift3D, Scraps } from "./Gift3D";
+import { Ideas } from "./Ideas";
 import { PhotoPicker } from "./PhotoPicker";
 import { TONE } from "./tones";
 import { Btn, Input, Sheet, apiCall } from "./ui";
@@ -39,7 +40,7 @@ export function ProductSheet({ wishes, hunts, onAdded, onClose }: { wishes: Pars
   const options = result?.options ?? [];
   const sheet = options[option] ?? null;
 
-  const { search } = hunts;
+  const { search, choose } = hunts;
 
   // La fiche affichée et la suivante : on n'attend qu'une fois.
   useEffect(() => {
@@ -69,7 +70,7 @@ export function ProductSheet({ wishes, hunts, onAdded, onClose }: { wishes: Pars
     const better = { ...wish, title, url: null };
     setQueue((q) => q.map((w, n) => (n === i ? better : w)));
     setOwn(undefined); setOption(0); setPhoto(0); setBroken([]); setRefining(false);
-    search(better);
+    choose(better);
   };
 
   const images = own === null ? [] : [...new Set([...(own ? [own] : []), ...(sheet?.images ?? [])])].filter((u) => !broken.includes(u));
@@ -82,7 +83,7 @@ export function ProductSheet({ wishes, hunts, onAdded, onClose }: { wishes: Pars
   const miss = hunt.state === "none" || hunt.state === "limit" || hunt.state === "error" ? MISS[hunt.state] : null;
 
   return (
-    <Sheet open onClose={leave} title={sheet ? (options.length > 1 ? "Lequel te plaît ?" : "C'est bien ça ?") : miss ? miss[0] : "On te le trouve"}>
+    <Sheet open onClose={leave} title={sheet ? (options.length > 1 ? "Lequel te plaît ?" : "C'est bien ça ?") : miss ? miss[0] : hunt.state === "ideas" ? "Tu penses à quoi ?" : "On te le trouve"}>
       <div ref={top}>
         {queue.length > 1 && <p className="-mt-3 mb-4 text-[15px] font-bold text-santa-ink/70">Cadeau {i + 1} sur {queue.length}</p>}
 
@@ -101,7 +102,9 @@ export function ProductSheet({ wishes, hunts, onAdded, onClose }: { wishes: Pars
           </div>
         )}
 
-        {!miss && (
+        {hunt.state === "ideas" && <Ideas narrow key={wish.title} wish={wish} ideas={hunt.ideas} onPick={(w) => refine(w.title)} />}
+
+        {!miss && hunt.state !== "ideas" && (
           <div className="relative overflow-hidden rounded-[28px] transition-colors duration-500" style={{ background: sheet && images.length ? "#fff" : TONE[category] ?? TONE.OTHER }}>
             <div className="flex h-[min(300px,38dvh)] items-center justify-center">
               {!sheet ? <Gift3D landed shake paper={paper} size={118} /> : images.length ? (
@@ -111,7 +114,7 @@ export function ProductSheet({ wishes, hunts, onAdded, onClose }: { wishes: Pars
             </div>
             {sheet && <Scraps key={sheet.name} paper={paper} count={26} />}
             {sheet && (
-              <button type="button" onClick={() => setPicking(true)} className="absolute bottom-4 left-4 z-40 inline-flex min-h-11 items-center gap-2 rounded-full bg-santa-ink px-4 text-[14px] font-bold text-white outline-none active:scale-[0.97] focus-visible:ring-4 focus-visible:ring-santa-gold">
+              <button type="button" onClick={() => setPicking(true)} className="absolute left-4 top-4 z-40 inline-flex min-h-11 items-center gap-2 rounded-full bg-santa-ink px-4 text-[14px] font-bold text-white outline-none active:scale-[0.97] focus-visible:ring-4 focus-visible:ring-santa-gold">
                 <Pencil className="h-4 w-4" aria-hidden />{images.length ? "Changer la photo" : "Ajouter une photo"}
               </button>
             )}
@@ -174,7 +177,7 @@ export function ProductSheet({ wishes, hunts, onAdded, onClose }: { wishes: Pars
 
         {(refining || hunt.state === "none") && <Refine key={i} initial={wish.title} onSearch={refine} />}
 
-        {hunt.state !== "searching" && (
+        {hunt.state !== "searching" && hunt.state !== "ideas" && (
           <div className="mt-6 flex flex-col gap-2">
             {hunt.state === "error" && <Btn block onClick={() => search(wish, true)}>Réessayer</Btn>}
             <Btn block variant={miss ? "secondary" : "primary"} loading={saving} onClick={add}>{sheet ? "Oui, je l'ajoute" : "Ajouter telle quelle"}</Btn>
