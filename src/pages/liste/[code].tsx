@@ -12,7 +12,7 @@ import { Btn, Empty, apiCall, btnClass } from "@/components/pwa/ui";
 import { WishItem, WishTag } from "@/components/pwa/Wishes";
 import { toast } from "@/hooks/use-toast";
 import { listTitle } from "@/lib/secret-santa/listTitle";
-import { PAPERS, paperById } from "@/lib/secret-santa/papers";
+import { isLight, PAPERS, paperById } from "@/lib/secret-santa/papers";
 import { listVersion, loadSharedList } from "@/lib/secret-santa/sharedList";
 import { shopLinks } from "@/lib/secret-santa/shops";
 import type { Taken } from "@/pages/api/v2/liste/[code]";
@@ -107,7 +107,7 @@ export default function Liste({ code, name, paper: paperId, items, mine, image }
         <meta name="robots" content="noindex, nofollow" />
       </Head>
       <Seo title={title} description={items.length ? `${count} de cadeau, avec où les trouver. Réserve la tienne, sans compte et sans doublon.` : "La liste se remplit bientôt."} path={`/liste/${code}`} image={image} imageAlt={`Un paquet cadeau et le titre : ${title}`} />
-      <AppShell publicPage top={
+      <AppShell mood={paper.mood} publicPage top={
         <section className="overflow-hidden" style={{ background: paper.ground, color: paper.ink }}>
           <div className="mx-auto max-w-6xl px-5 pb-8 pt-[calc(1rem+env(safe-area-inset-top))] sm:px-6 md:px-8 md:pb-12">
             <Link href="/" className="inline-flex min-h-11 items-center font-display text-[22px]">Secret Santa</Link>
@@ -115,7 +115,7 @@ export default function Liste({ code, name, paper: paperId, items, mine, image }
               <div className="settle order-2 md:order-1">
                 <h1 className="break-words font-display text-[clamp(2.9rem,12vw,6rem)] leading-[0.9] [text-wrap:balance]">{title}</h1>
                 {items.length > 0 && <p className="mt-4 max-w-[42ch] text-[18px]">{mine ? "Voilà ce que voient tes proches. Eux peuvent réserver, et tu n'en sauras rien." : `Dis ce que tu offres, pour éviter les doublons. ${who} n'en saura rien, et tu n'as pas besoin de compte.`}</p>}
-                {mine && <Link href="/wishlist" className={btnClass({ variant: paper.ink === "#3d0511" ? "primary" : "cream" }, "mt-6")}>Modifier ma liste</Link>}
+                {mine && <Link href="/wishlist" className={btnClass({ variant: isLight(paper) ? "primary" : "cream" }, "mt-6")}>Modifier ma liste</Link>}
               </div>
               <div className="order-1 -mt-6 flex justify-center md:order-2 md:mt-0">
                 <Gift3D hero paper={paper} size={130} className="md:hidden" />

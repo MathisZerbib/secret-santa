@@ -1,3 +1,5 @@
+import { moodOf, OCCASION, WORDS, type Occasion } from "./occasions";
+
 /** Quels rappels envoyer, et avec quels mots. Aucun accès à la base ici : voir sendReminders.ts. */
 
 const TIME_ZONE = "Europe/Paris";
@@ -48,7 +50,8 @@ export function dueReminders(s: ReminderState, now: Date): Due[] {
 export interface ReminderMessage { subject: string; title: string; lines: string[]; cta: string; target: "tirage" | "groupe" | "adresse" | "envies" }
 
 /** Un seul message par personne et par groupe, même avec plusieurs rappels. Ne contient JAMAIS le nom tiré. */
-export function reminderMessage(kinds: ReminderKind[], event: { name: string; exchangeDate: Date; location: string | null }, opened: boolean, now: Date, ready = false): ReminderMessage {
+export function reminderMessage(kinds: ReminderKind[], event: { name: string; occasion: Occasion; exchangeDate: Date; location: string | null }, opened: boolean, now: Date, ready = false): ReminderMessage {
+  const { santa } = WORDS[moodOf(event.occasion)];
   const left = daysBetween(now, event.exchangeDate);
   const when = left === 0 ? "aujourd'hui" : left === 1 ? "demain" : `dans ${left} jours`;
   const day = event.exchangeDate.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: TIME_ZONE });
@@ -57,11 +60,11 @@ export function reminderMessage(kinds: ReminderKind[], event: { name: string; ex
   const lines: string[] = [];
   if (soon) lines.push(`L'échange de « ${event.name} » a lieu ${when}, ${day}${event.location ? ` (${event.location})` : ""}.${closed || ready ? "" : " Ton cadeau est prêt ?"}`);
   if (closed) lines.push(`Ton paquet${soon ? "" : ` de « ${event.name} »`} n'est pas encore ouvert. Ouvre-le pour savoir à qui tu offres un cadeau.`);
-  if (kinds.includes("adresse")) lines.push(`Ton Secret Santa a besoin de ton adresse pour t'envoyer ton cadeau${soon || closed ? "" : ` de « ${event.name} »`}. Personne d'autre ne la verra.`);
-  if (kinds.includes("envies")) lines.push(`Ta liste d'envies est vide. Deux ou trois idées suffisent à aider ton Secret Santa${soon || closed || kinds.includes("adresse") ? "" : ` de « ${event.name} »`}.`);
+  if (kinds.includes("adresse")) lines.push(`Ton ${santa} a besoin de ton adresse pour t'envoyer ton cadeau${soon || closed ? "" : ` de « ${event.name} »`}. Personne d'autre ne la verra.`);
+  if (kinds.includes("envies")) lines.push(`Ta liste d'envies est vide. Deux ou trois idées suffisent à aider ton ${santa}${soon || closed || kinds.includes("adresse") ? "" : ` de « ${event.name} »`}.`);
 
   if (closed) return { subject: `🎁 « ${event.name} » : ton paquet n'est pas ouvert`, title: "Ton paquet t'attend toujours", lines, cta: "Ouvrir mon paquet", target: "tirage" };
-  if (soon) return { subject: `🎄 « ${event.name} » : l'échange, c'est ${when}`, title: `L'échange, c'est ${when}`, lines, cta: "Voir le groupe", target: "groupe" };
+  if (soon) return { subject: `${event.occasion === "NOEL" ? "🎄" : OCCASION[event.occasion].emoji} « ${event.name} » : l'échange, c'est ${when}`, title: `L'échange, c'est ${when}`, lines, cta: "Voir le groupe", target: "groupe" };
   if (kinds.includes("adresse")) return { subject: `📮 « ${event.name} » : où t'envoyer ton cadeau ?`, title: "Où t'envoyer ton cadeau ?", lines, cta: "Donner mon adresse", target: "adresse" };
   return { subject: `✨ « ${event.name} » : ta liste d'envies est vide`, title: "Ta liste d'envies est vide", lines, cta: "Ajouter une envie", target: "envies" };
 }

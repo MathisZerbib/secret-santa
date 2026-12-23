@@ -126,6 +126,14 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - L'invité est effacé avec sa place (départ) ou avec le groupe (`deleteGuestsOf`).
 - Le lien commun du groupe demande toujours un compte.
 
+## Toute l'année (23/12)
+- `Event.occasion` (Noël, anniversaire, départ, collègues, autre fête) donne l'ambiance du groupe : `noel` (inchangée) ou `fete` (cobalt, abricot, canard, soleil). Tout part de `occasions.ts` (testé) : libellés, exemples, papier proposé, mots, saison.
+- Couleurs : variables `--s-*` de `globals.css`, choisies par `data-mood` sur `<html>`. Les classes `santa-*` suivent toutes seules : hors Noël, `santa-red` est cobalt et `santa-green` canard. Ne plus écrire de couleur en dur, sauf dans `papers.ts`.
+- `papers.ts` : six papiers par ambiance ; ceux de `fete` ont leur propre ruban (`ribbon`, lu par le moteur 3D). Un nouveau papier demande aussi son image `public/og/<papier>.jpg`.
+- `mood.tsx` : un écran de groupe pose son ambiance (`<AppShell mood>`), les pages sans groupe gardent celle en place. Sans rien, c'est la saison : Noël du 15 novembre au 25 décembre. La page `/` est refaite au plus une fois par heure (`getStaticProps`), elle change donc seule, sans déploiement.
+- Hors Noël, la personne qui offre s'appelle « ami secret » (`WORDS`) ; « Secret Santa » reste le nom de l'app. Les objets en velours laissent la place à des paquets (`Toy`), la neige à des confettis.
+- `DayField.tsx` remplace `<input type="date">` : passer de décembre à janvier y gardait l'année en cours, donc une date passée, refusée.
+
 ## Points d'attention connus
 - Supprimer un compte supprime aussi les événements qu'il organise (cascade) ; à revoir si on veut transférer l'organisation.
 - Pas encore de tests d'API/E2E (seul l'algorithme est testé).

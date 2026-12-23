@@ -1,6 +1,7 @@
 import { createHash } from "crypto";
 import { listName } from "./listTitle";
 import { isOwnPhoto } from "./photo";
+import { seasonMood } from "./occasions";
 import { paperFor } from "./papers";
 import { HttpError, prisma } from "./server";
 
@@ -18,7 +19,7 @@ export async function loadSharedList(code: string) {
   });
   if (!owner) return null;
   const name = listName(owner);
-  const paper = paperFor(owner).id;
+  const paper = paperFor({ id: owner.id, occasion: seasonMood() === "noel" ? "NOEL" : "FETE" }).id;
   const items = owner.wishlistItems.map((i) => ({ ...i, imageUrl: isOwnPhoto(i.imageUrl) ? `/api/v2/liste/${code}/photo/${i.id}?${i.imageUrl!.split("?")[1]}` : i.imageUrl }));
   return { ownerId: owner.id, name, paper, items };
 }

@@ -33,6 +33,7 @@ export default api({
       name: e.name,
       description: e.description,
       imageUrl: e.imageUrl,
+      occasion: e.occasion,
       organizerName: displayName(e.organizer),
       exchangeDate: e.exchangeDate,
       signupDeadline: e.signupDeadline,

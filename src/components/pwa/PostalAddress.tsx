@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from "react";
 import { Copy, Pencil } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { ADDRESS_KEPT_DAYS, ADDRESS_MAX, cleanAddress } from "@/lib/secret-santa/address";
+import { WORDS } from "@/lib/secret-santa/occasions";
+import { useMood } from "./mood";
 import { Btn, Card, TextArea, apiCall } from "./ui";
 import { Toy } from "./Velvet";
 
 /** Échange à distance : où m'envoyer mon cadeau. Bien visible tant qu'elle manque, discret ensuite. */
 export function MyAddress({ eventId, address, reload }: { eventId: string; address: string | null; reload: () => Promise<void> }) {
+  const mood = useMood();
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<null | "save" | "remove">(null);
@@ -22,7 +25,7 @@ export function MyAddress({ eventId, address, reload }: { eventId: string; addre
     setError("");
     setBusy(value ? "save" : "remove");
     if (await apiCall(`/api/v2/events/${eventId}/me`, { method: "POST", body: { action: "address", address: value } })) {
-      toast(value ? { title: "Adresse enregistrée", description: "Seul ton Secret Santa peut la lire." } : { title: "Adresse retirée" });
+      toast(value ? { title: "Adresse enregistrée", description: `Seul ton ${WORDS[mood].santa} peut la lire.` } : { title: "Adresse retirée" });
       await reload();
       setText(null);
     }

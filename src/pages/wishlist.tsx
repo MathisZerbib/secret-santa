@@ -5,6 +5,8 @@ import { Btn, Confirm, Empty, Field, Input, LoadError, Select, Sheet, Spinner, T
 import { PhotoButton, PhotoPicker } from "@/components/pwa/PhotoPicker";
 import { QuickWishes, WishPhoto, WishItem, WishTag } from "@/components/pwa/Wishes";
 import { ShareList } from "@/components/pwa/ShareList";
+import { useMood } from "@/components/pwa/mood";
+import { WORDS } from "@/lib/secret-santa/occasions";
 import { CATEGORIES } from "@/lib/secret-santa/format";
 
 const digits = (v: string) => v.replace(/\D/g, "");
@@ -14,6 +16,7 @@ const toForm = (w: WishItem) => ({
 });
 
 export default function Wishlist() {
+  const mood = useMood();
   const { data, loading, failed, reload } = useApi<WishItem[]>("/api/v2/wishlist");
   const [edit, setEdit] = useState<{ id: string; url: string; f: ReturnType<typeof toForm> } | null>(null);
   // La photo en cours de changement : enregistrée tout de suite depuis la liste, avec le reste depuis « Modifier ».
@@ -45,7 +48,7 @@ export default function Wishlist() {
         <QuickWishes onSaved={reload} />
       </section>
       {loading ? <Spinner /> : failed ? <LoadError onRetry={reload} /> : !data?.length ? (
-        <Empty art="botte" title="Ta botte est vide" text="Trois idées suffisent pour sauver ton Secret Santa de la panne sèche." />
+        <Empty art="botte" title={mood === "noel" ? "Ta botte est vide" : "Ta liste est vide"} text={`Trois idées suffisent pour sauver ton ${WORDS[mood].santa} de la panne sèche.`} />
       ) : (
         <>
         <ShareList />

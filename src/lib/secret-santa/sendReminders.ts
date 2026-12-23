@@ -69,6 +69,7 @@ export async function sendReminders(now = new Date()) {
       emails++;
       const ok = await sendMail({
         to: p.email ?? p.user!.email!,
+        occasion: p.event.occasion,
         subject: m.subject,
         title: m.title,
         body: m.lines.map(escapeHtml).join("<br/><br/>") + (p.userId && !p.claimToken ? `<br/><br/><a href="${escapeHtml(appUrl("/profil"))}" style="color:#756968;font-size:13px">Ne plus recevoir ces rappels</a>` : ""),

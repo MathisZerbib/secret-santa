@@ -5,7 +5,7 @@ import { ImageResponse } from "next/og";
 import sharp from "sharp";
 import { formatDate } from "@/lib/secret-santa/format";
 import { listTitle } from "@/lib/secret-santa/listTitle";
-import { paperById, paperFor } from "@/lib/secret-santa/papers";
+import { CREAM, isLight, NIGHT, paperById, paperFor } from "@/lib/secret-santa/papers";
 import { displayName, prisma } from "@/lib/secret-santa/server";
 import { loadSharedList } from "@/lib/secret-santa/sharedList";
 
@@ -29,7 +29,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const list = req.query.liste ? await loadSharedList(code) : null;
     const e = req.query.liste ? null : await prisma.event.findUnique({
       where: invite ? { inviteCode: code } : { id: code },
-      select: { id: true, name: true, imageUrl: true, exchangeDate: true, organizer: { select: { name: true, nickname: true } } },
+      select: { id: true, name: true, imageUrl: true, occasion: true, exchangeDate: true, organizer: { select: { name: true, nickname: true } } },
     });
     if (!e && !list) return res.redirect(302, "/og/site.jpg");
     const paper = e ? paperFor(e) : paperById(list!.paper)!;
@@ -41,7 +41,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const count = list?.items.length ?? 0;
     const above = list ? "De quoi faire plaisir" : invite ? `${who} t'invite à` : `Organisé par ${who}`;
     const pill = e ? `Échange le ${formatDate(e.exchangeDate, { day: "numeric", month: "long" })}` : count ? `${count} idée${count > 1 ? "s" : ""} cadeau${count > 1 ? "x" : ""}` : "Bientôt remplie";
-    const light = paper.ink !== "#3d0511";
+    const light = !isLight(paper);
     const image = new ImageResponse(
       (
         <div style={{ display: "flex", width: 1200, height: 630, color: paper.ink, fontFamily: "Figtree" }}>
@@ -53,7 +53,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
               <div style={{ display: "flex", fontSize: 34, marginBottom: 14 }}>{above}</div>
               <div style={{ display: "flex", fontFamily: "Caprasimo", fontSize: nameSize(name), lineHeight: 0.95, letterSpacing: "-0.02em" }}>{name}</div>
             </div>
-            <div style={{ display: "flex", alignSelf: "flex-start", borderRadius: 40, padding: "14px 28px", fontSize: 28, background: light ? "#fff7ea" : "#3d0511", color: light ? "#3d0511" : "#fff7ea" }}>
+            <div style={{ display: "flex", alignSelf: "flex-start", borderRadius: 40, padding: "14px 28px", fontSize: 28, background: light ? CREAM : paper.ink, color: light ? paper.mood === "fete" ? NIGHT : "#3d0511" : CREAM }}>
               {pill}
             </div>
           </div>

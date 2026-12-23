@@ -2,6 +2,7 @@ import { api, requireUser, prisma, HttpError, str, int, date, email, newInviteCo
 import { isUnveiled } from "@/lib/secret-santa/unveil";
 import { sendInvitation } from "@/lib/secret-santa/service";
 import { randomBytes } from "crypto";
+import { isOccasion } from "@/lib/secret-santa/occasions";
 
 const TYPES = ["FRIENDS", "FAMILY", "COMPANY", "OTHER"] as const;
 
@@ -26,6 +27,7 @@ export default api({
       id: e.id,
       name: e.name,
       imageUrl: e.imageUrl,
+      occasion: e.occasion,
       type: e.type,
       status: e.status,
       exchangeDate: e.exchangeDate,
@@ -93,6 +95,7 @@ export default api({
           name,
           description: str(b.description, 2000),
           type: TYPES.includes(b.type) ? b.type : "FRIENDS",
+          occasion: isOccasion(b.occasion) ? b.occasion : "NOEL",
           imageUrl: str(b.imageUrl, 500),
           exchangeDate,
           signupDeadline: date(b.signupDeadline),

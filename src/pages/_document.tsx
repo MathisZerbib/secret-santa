@@ -1,4 +1,5 @@
 import { Html, Head, Main, NextScript } from "next/document";
+import { MOOD_SCRIPT } from "@/components/pwa/mood";
 
 export default function Document() {
   return (
@@ -11,6 +12,7 @@ export default function Document() {
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
         <meta name="apple-mobile-web-app-title" content="Secret Santa" />
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+        <script dangerouslySetInnerHTML={{ __html: MOOD_SCRIPT }} />
       </Head>
       <body>
         <Main />

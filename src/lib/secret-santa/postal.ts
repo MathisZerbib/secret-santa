@@ -2,10 +2,11 @@ import { prisma } from "./server";
 import { addressCutoff, isAddressNews } from "./address";
 import { escapeHtml } from "./mail";
 import { contactUser, notify } from "./notify";
+import type { Occasion } from "./occasions";
 import { memberPath } from "./service";
 
 interface Me { id: string; postalAddress: string | null; postalAddressAt: Date | null }
-interface Group { id: string; name: string; status: string; inviteCode: string }
+interface Group { id: string; name: string; occasion: Occasion; status: string; inviteCode: string }
 
 /** Enregistre ou retire mon adresse dans ce groupe, et prévient la personne qui m'a tiré si le tirage est fait. */
 export async function saveAddress(event: Group, me: Me, address: string | null) {
@@ -24,7 +25,7 @@ async function tellSanta(event: Group, receiverId: string, changed: boolean) {
   await notify(mine.giver, {
     path: memberPath(event.id, event.inviteCode, mine.giver.claimToken, "/tirage"),
     push: { title, body: text },
-    mail: { subject: `📮 ${title} · « ${event.name} »`, title, body: escapeHtml(text), cta: "Voir l'adresse" },
+    mail: { occasion: event.occasion, subject: `📮 ${title} · « ${event.name} »`, title, body: escapeHtml(text), cta: "Voir l'adresse" },
   });
 }
 

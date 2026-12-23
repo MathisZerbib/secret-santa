@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronDown, EyeOff } from "lucide-react";
-import type { GiftPaper } from "@/lib/secret-santa/papers";
+import { CREAM, isLight, type GiftPaper } from "@/lib/secret-santa/papers";
 import { graphemes, isCalm, leapLetters } from "@/lib/secret-santa/stage";
 import { BackLink } from "./AppShell";
 import { Avatar, Btn } from "./ui";
@@ -36,7 +36,7 @@ export function Unwrap({ paper, name, avatar, back, again, note, onReveal, onOpe
   const [landed, setLanded] = useState(false);
   const block = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
-  const light = paper.ink === "#3d0511";
+  const light = isLight(paper);
   const open = phase === "open";
   const { stage, shaker, gift, storm, dark, rays, shadow, flat, tag, copy, scene, pull } = useUnwrap({
     paper,
@@ -97,7 +97,7 @@ export function Unwrap({ paper, name, avatar, back, again, note, onReveal, onOpe
       <div ref={shaker} className="absolute inset-0">
         <div ref={rays} aria-hidden className="rays rays--burst" />
         <div ref={dark} aria-hidden className="invisible absolute -inset-5 z-10" style={{ margin: 0 }} />
-        <div ref={shadow} aria-hidden className="absolute z-[15] rounded-[50%]" style={{ background: "radial-gradient(closest-side,rgba(61,5,17,.42),rgba(61,5,17,0))" }} />
+        <div ref={shadow} aria-hidden className="absolute z-[15] rounded-[50%]" style={{ background: "radial-gradient(closest-side,rgb(var(--s-ink)/.42),rgb(var(--s-ink)/0))" }} />
         <canvas ref={gift} aria-hidden width={1} height={1} className="pointer-events-none absolute z-20 max-w-none" />
         {/* Appareil sans WebGL : l'image du paquet. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -119,7 +119,7 @@ export function Unwrap({ paper, name, avatar, back, again, note, onReveal, onOpe
         )}
         <div ref={block} tabIndex={-1} aria-live="polite" className="absolute inset-x-0 top-[calc(4.6rem+env(safe-area-inset-top))] z-30 px-4 outline-none md:top-16">
           {/* La phrase commence dans le noir, le prénom la termine. */}
-          {phase !== "closed" && <p className="text-[22px] font-bold transition-colors duration-200 md:text-[26px]" style={{ color: open ? undefined : "#fff7ea" }}><span className="rise relative inline-block whitespace-nowrap" style={{ animationDelay: open ? undefined : ".25s" }}>{say.lead}<span aria-hidden className="dots transition-opacity" style={{ position: "absolute", opacity: open ? 0 : 1 }}><i>.</i><i>.</i><i>.</i></span></span></p>}
+          {phase !== "closed" && <p className="text-[22px] font-bold transition-colors duration-200 md:text-[26px]" style={{ color: open ? undefined : CREAM }}><span className="rise relative inline-block whitespace-nowrap" style={{ animationDelay: open ? undefined : ".25s" }}>{say.lead}<span aria-hidden className="dots transition-opacity" style={{ position: "absolute", opacity: open ? 0 : 1 }}><i>.</i><i>.</i><i>.</i></span></span></p>}
           {open && (
             <>
               <h1 ref={title} aria-label={name} className="mt-1 font-display leading-[0.9]" style={{ fontSize: `min(${(86 / (longest * 0.72)).toFixed(1)}vw, ${(21 / Math.sqrt(Math.min(words.length, 3))).toFixed(1)}vh, 13rem)` }}>

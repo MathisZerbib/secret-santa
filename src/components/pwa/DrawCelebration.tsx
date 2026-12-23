@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { giftRenderer, type GiftPose, type GiftSprite } from "@/lib/secret-santa/giftRenderer";
-import type { GiftPaper } from "@/lib/secret-santa/papers";
+import { CREAM, festive, isLight, type GiftPaper } from "@/lib/secret-santa/papers";
 import { PaperStorm, buzz, clamp, easeOut, fitCanvas, iris, isCalm, mix, smooth } from "@/lib/secret-santa/stage";
 import { giftIntro } from "./useGiftMotion";
 import { restingPlace } from "./useUnwrap";
@@ -46,7 +46,7 @@ export function DrawCelebration({ paper, people, done, onContinue, continueLabel
   const [cast] = useState(() => [...people].sort((a, b) => Number(b.me) - Number(a.me)));
   const shown = cast.length > MAX ? cast.slice(0, MAX - 1) : cast;
   const rest = cast.length - shown.length;
-  const light = paper.ink === "#3d0511";
+  const light = isLight(paper);
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -203,7 +203,7 @@ export function DrawCelebration({ paper, people, done, onContinue, continueLabel
 
       const far = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) + 20;
       if (calm) veil.style.visibility = "hidden";
-      else if (boomAt) iris(veil, cx, cy, S * 0.8 + far * 1.05 * easeOut(since / 0.62) ** 1.15, far, [paper.accent, "#f5b83d", "#cf1129"]);
+      else if (boomAt) iris(veil, cx, cy, S * 0.8 + far * 1.05 * easeOut(since / 0.62) ** 1.15, far, [paper.accent, ...festive(paper).veil]);
       else iris(veil, cx, cy, mixing > 0 ? mix(S * (1 + 0.04 * Math.sin(now * 9)), far, (1 - smooth(mixing)) ** 1.6) : far + 1, far);
       const quake = calm ? 0 : boomAt ? 15 * Math.exp(-5.5 * since) : sealed > 0 ? 7 * Math.exp(-9 * sealed) : 0;
       root.style.transform = quake > 0.2 ? `translate(${(Math.sin(now * 58) * quake).toFixed(1)}px,${(Math.cos(now * 47) * quake).toFixed(1)}px)` : "";
@@ -236,7 +236,7 @@ export function DrawCelebration({ paper, people, done, onContinue, continueLabel
       <div ref={shaker} className="absolute inset-0">
         <div ref={rays} aria-hidden className="rays rays--burst" />
         <div ref={dark} aria-hidden className="invisible absolute -inset-5 z-[5]" />
-        <div ref={shadow} aria-hidden className="absolute left-0 top-0 z-[6] rounded-[50%]" style={{ background: "radial-gradient(closest-side,rgba(61,5,17,.42),rgba(61,5,17,0))" }} />
+        <div ref={shadow} aria-hidden className="absolute left-0 top-0 z-[6] rounded-[50%]" style={{ background: "radial-gradient(closest-side,rgb(var(--s-ink)/.42),rgb(var(--s-ink)/0))" }} />
         <canvas ref={gifts} aria-hidden width={1} height={1} className="pointer-events-none absolute z-20 max-w-none" />
         <div ref={tags} aria-hidden>
           {cast.slice(0, 18).map((p, i) => <span key={i} className="invisible absolute left-0 top-0 max-w-[45vw] truncate whitespace-nowrap rounded-full bg-white px-4 py-2 text-[18px] font-bold text-santa-ink will-change-transform md:px-6 md:py-3 md:text-[24px]">{p.name}</span>)}
@@ -248,7 +248,7 @@ export function DrawCelebration({ paper, people, done, onContinue, continueLabel
         </div>
         <canvas ref={storm} aria-hidden width={1} height={1} className="pointer-events-none absolute z-40 max-w-none" />
         <div ref={copy} className="absolute inset-x-0 bottom-0 z-30 flex h-[272px] flex-col items-center px-5 pb-[env(safe-area-inset-bottom)] transition-opacity duration-300 md:h-[300px]" style={{ opacity: leaving ? 0 : 1 }}>
-          <div aria-live="polite" className="flex min-h-[112px] items-center md:min-h-[140px]" style={{ color: act === "mix" ? "#fff7ea" : undefined, transition: act === "mix" ? "color .3s .7s" : "none" }}>
+          <div aria-live="polite" className="flex min-h-[112px] items-center md:min-h-[140px]" style={{ color: act === "mix" ? CREAM : undefined, transition: act === "mix" ? "color .3s .7s" : "none" }}>
             <Rising key={act} as="h1" className="font-display text-[clamp(2.9rem,12vw,5.6rem)] leading-[0.9]" lines={act === "in" ? ["Tout le monde", "dans la boîte"] : act === "mix" ? ["On mélange…"] : ["C'est tiré."]} />
           </div>
           {out && <p className="rise mt-2 max-w-[34ch] text-[17px]" style={{ animationDelay: ".9s" }}>{`${cast.length} paquets sont prêts. Chacun ouvre le sien, personne ne voit celui des autres.`}</p>}

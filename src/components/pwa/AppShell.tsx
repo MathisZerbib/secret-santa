@@ -5,6 +5,8 @@ import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
 import { ChevronLeft, Gift, Heart, Home, User } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { Mood } from "@/lib/secret-santa/occasions";
+import { useSetMood } from "./mood";
 import { Spinner, prefetchApi } from "./ui";
 
 const TABS = [
@@ -26,9 +28,12 @@ interface Props {
   /** Contenu plein cadre, au-dessus de la page. */
   top?: React.ReactNode;
   children?: React.ReactNode;
+  /** Ambiance du groupe affiché ; sans valeur, celle de la page d'avant reste. */
+  mood?: Mood;
 }
 
-export default function AppShell({ title, back, publicPage, hideTabs, narrow, action, top, children }: Props) {
+export default function AppShell({ title, back, publicPage, hideTabs, narrow, action, top, children, mood }: Props) {
+  useSetMood(mood);
   const router = useRouter();
   const { status } = useSession();
   useEffect(() => {

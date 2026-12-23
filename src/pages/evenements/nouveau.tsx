@@ -5,29 +5,29 @@ import { Mail, Plus, X } from "lucide-react";
 import AppShell, { BackLink } from "@/components/pwa/AppShell";
 import type { EventSummary } from "@/components/pwa/EventGift";
 import { Gift3D } from "@/components/pwa/Gift3D";
+import { DayField } from "@/components/pwa/DayField";
+import { OccasionPicker } from "@/components/pwa/OccasionPicker";
 import { PaperPicker } from "@/components/pwa/PaperPicker";
 import { Avatar, Btn, Empty, Field, Input, Select, TextArea, Toggle, apiCall, btnClass, useApi } from "@/components/pwa/ui";
 import { diagnose } from "@/lib/secret-santa/draw";
 import { daysUntil, formatBudget, formatDate } from "@/lib/secret-santa/format";
+import { dayOf, isoDay } from "@/lib/secret-santa/days";
+import { OCCASION, WORDS, defaultDate, isOccasion, moodOf, occasionOn, seasonMood, type Occasion } from "@/lib/secret-santa/occasions";
 import { PAPERS, paperById, paperFor } from "@/lib/secret-santa/papers";
 
 interface Person { key: number; name: string; email: string }
 interface PastEdition {
-  event: { id: string; name: string; imageUrl: string | null; description: string | null; exchangeDate: string; budgetMin: number | null; budgetMax: number | null; currency: string; location: string | null; isRemote: boolean };
+  event: { id: string; name: string; imageUrl: string | null; occasion: Occasion; description: string | null; exchangeDate: string; budgetMin: number | null; budgetMax: number | null; currency: string; location: string | null; isRemote: boolean };
   participants: Array<{ id: string; displayName: string; status: string; isMe: boolean; email?: string | null; household?: string | null }>;
   exclusions: Array<[string, string]>;
 }
 
 /** L'organisateur, dans les paires à séparer. */
 const ME = -1;
-const pad = (n: number) => String(n).padStart(2, "0");
-const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const nextChristmas = () => {
-  const now = new Date();
-  return `${now.getFullYear() + (now.getMonth() === 11 && now.getDate() > 24 ? 1 : 0)}-12-24`;
-};
 const fold = (s: string) => s.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const digits = (v: string) => v.replace(/\D/g, "");
+/** Chaque occasion a son papier ; `kept`, choisi par la personne, reste s'il est de la même ambiance. */
+const dress = (occasion: Occasion, kept?: string | false) => ({ occasion, paper: kept && paperById(kept)?.mood === moodOf(occasion) ? kept : OCCASION[occasion].paper });
 const TITLES = ["Ton groupe", "Qui joue ?", "On emballe"];
 
 export default function Nouveau() {
@@ -39,11 +39,23 @@ export default function Nouveau() {
 
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [f, setF] = useState({
-    name: "", paper: PAPERS[0].id, exchangeDate: nextChristmas(), budgetMin: "", budgetMax: "25", currency: "EUR",
+  // Ce que la personne a choisi elle-même ne change plus tout seul.
+  const own = useRef({ occasion: false, date: false, paper: false });
+  const [f, setF] = useState(() => ({
+    name: "", ...dress(seasonMood() === "noel" ? "NOEL" : "FETE"), exchangeDate: isoDay(defaultDate(seasonMood() === "noel" ? "NOEL" : "FETE")), budgetMin: "", budgetMax: "25", currency: "EUR",
     location: "", isRemote: false, description: "", signupDeadline: "", play: true, previousEditionId: "",
-  });
+  }));
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
+  /** Une autre occasion change le papier (sauf s'il a été choisi et va avec) et la date proposée. */
+  const setOccasion = (occasion: Occasion) => {
+    own.current.occasion = true;
+    setF((s) => ({ ...s, ...dress(occasion, own.current.paper && s.paper), ...(own.current.date ? {} : { exchangeDate: isoDay(defaultDate(occasion)) }) }));
+  };
+  /** Une date de printemps n'est pas un Noël : l'occasion suit, tant que personne ne l'a choisie. */
+  const setDate = (exchangeDate: string) => {
+    own.current.date = true;
+    setF((s) => ({ ...s, exchangeDate, ...(own.current.occasion ? {} : dress(occasionOn(dayOf(exchangeDate)), own.current.paper && s.paper)), signupDeadline: s.signupDeadline > exchangeDate ? "" : s.signupDeadline }));
+  };
   const [people, setPeople] = useState<Person[]>([]);
   const [pairs, setPairs] = useState<Array<[number, number]>>([]);
   const [draft, setDraft] = useState("");
@@ -61,9 +73,10 @@ export default function Nouveau() {
     const sameHome = kept.flatMap((a, i) => kept.slice(i + 1).filter((b) => a.household && a.household === b.household).map((b) => [a.id, b.id] as [string, string]));
     setPeople(kept.filter((p) => !p.isMe).map((p) => ({ key: keyOf.get(p.id)!, name: p.displayName, email: p.email ?? "" })));
     setPairs([...d.exclusions, ...sameHome].filter(([a, b]) => keyOf.has(a) && keyOf.has(b)).map(([a, b]) => [keyOf.get(a)!, keyOf.get(b)!]));
+    own.current.occasion = own.current.paper = true;
     const year = new Date(d.event.exchangeDate).getFullYear();
     setF((s) => ({
-      ...s, name: d.event.name.replace(String(year), s.exchangeDate.slice(0, 4)), paper: paperFor(d.event).id, description: d.event.description ?? "",
+      ...s, name: d.event.name.replace(String(year), (own.current.date ? s.exchangeDate : isoDay(defaultDate(d.event.occasion))).slice(0, 4)), occasion: d.event.occasion, paper: paperFor(d.event).id, exchangeDate: own.current.date ? s.exchangeDate : isoDay(defaultDate(d.event.occasion)), description: d.event.description ?? "",
       budgetMin: d.event.budgetMin?.toString() ?? "", budgetMax: d.event.budgetMax?.toString() ?? "", currency: d.event.currency,
       location: d.event.location ?? "", isRemote: d.event.isRemote, play: kept.some((p) => p.isMe), previousEditionId: d.event.id,
     }));
@@ -74,8 +87,14 @@ export default function Nouveau() {
   useEffect(() => {
     if (!router.isReady || filled.current) return;
     filled.current = true;
-    const { name, paper, from } = router.query;
-    setF((s) => ({ ...s, name: typeof name === "string" ? name.slice(0, 120) : s.name, paper: typeof paper === "string" && paperById(paper) ? paper : s.paper }));
+    const { name, paper, from, occasion } = router.query;
+    const picked = typeof paper === "string" ? paperById(paper) : undefined;
+    if (isOccasion(occasion)) setOccasion(occasion);
+    if (picked) own.current.paper = true;
+    setF((s) => ({
+      ...s, name: typeof name === "string" ? name.slice(0, 120) : s.name,
+      ...(picked && (picked.mood === moodOf(s.occasion) ? { paper: picked.id } : { occasion: picked.mood === "noel" ? "NOEL" as const : "FETE" as const, paper: picked.id })),
+    }));
     if (typeof from === "string") void reuse(from);
   }, [router.isReady, router.query]);
 
@@ -86,10 +105,9 @@ export default function Nouveau() {
   };
 
   const paper = paperById(f.paper) ?? PAPERS[0];
-  const today = iso(new Date());
-  const badDate = f.exchangeDate && f.exchangeDate < today ? "Choisis une date à venir." : null;
+  const today = isoDay(new Date());
+  const mood = moodOf(f.occasion);
   const badBudget = f.budgetMin && f.budgetMax && +f.budgetMin > +f.budgetMax ? "Plus petit que le minimum." : null;
-  const badDeadline = f.signupDeadline && f.signupDeadline > f.exchangeDate ? "Elle doit tomber avant l'échange." : null;
   const everyone = [...(f.play ? [{ key: ME, name: myName }] : []), ...people];
   const nameOf = (k: number) => everyone.find((p) => p.key === k)?.name ?? "?";
   const activePairs = pairs.filter(([a, b]) => everyone.some((p) => p.key === a) && everyone.some((p) => p.key === b));
@@ -120,7 +138,7 @@ export default function Nouveau() {
     const r = await apiCall<{ id: string }>("/api/v2/events", {
       method: "POST",
       body: {
-        name: f.name.trim(), imageUrl: `paper:${f.paper}`, type: "FAMILY", description: f.description, currency: f.currency,
+        name: f.name.trim(), imageUrl: `paper:${f.paper}`, occasion: f.occasion, type: f.occasion === "COLLEGUES" ? "COMPANY" : "FAMILY", description: f.description, currency: f.currency,
         budgetMin: f.budgetMin, budgetMax: f.budgetMax, location: f.isRemote ? "" : f.location, isRemote: f.isRemote,
         exchangeDate: new Date(`${f.exchangeDate}T18:00:00`).toISOString(),
         signupDeadline: f.signupDeadline ? new Date(`${f.signupDeadline}T23:59:00`).toISOString() : null,
@@ -137,7 +155,7 @@ export default function Nouveau() {
     if (step === 1 && draft.trim()) return addDraft();
     if (step < 2) go(step + 1); else void submit();
   };
-  const ok = step === 0 ? !!f.name.trim() && !!f.exchangeDate && !badDate && !badBudget && !badDeadline : step === 1 ? !check || check.feasible : true;
+  const ok = step === 0 ? !!f.name.trim() && !!f.exchangeDate && !badBudget : step === 1 ? !check || check.feasible : true;
 
   const top = (
     <section className="relative overflow-hidden transition-colors duration-300 lg:fixed lg:inset-y-0 lg:left-0 lg:w-[42vw]" style={{ background: paper.ground, color: paper.ink }}>
@@ -149,7 +167,7 @@ export default function Nouveau() {
         <div className="-mt-9 flex flex-1 items-center justify-center gap-1 lg:mt-0 lg:flex-col">
           <Gift3D hero paper={paper} size={128} className="shrink-0 lg:hidden" />
           <Gift3D hero paper={paper} size={270} turnable className="hidden lg:block" />
-          <p className="line-clamp-3 min-w-0 max-w-[12ch] break-words pt-6 font-display text-[30px] leading-[0.98] lg:max-w-[14ch] lg:pt-0 lg:text-center lg:text-[clamp(2.6rem,4.4vw,4.6rem)] lg:leading-[0.92]">{f.name.trim() || "Ton Secret Santa"}</p>
+          <p className="line-clamp-3 min-w-0 max-w-[12ch] break-words pt-6 font-display text-[30px] leading-[0.98] lg:max-w-[14ch] lg:pt-0 lg:text-center lg:text-[clamp(2.6rem,4.4vw,4.6rem)] lg:leading-[0.92]">{f.name.trim() || (mood === "noel" ? "Ton Secret Santa" : "Ton échange")}</p>
         </div>
       </div>
     </section>
@@ -162,7 +180,7 @@ export default function Nouveau() {
   );
 
   return (
-    <AppShell title="Nouveau groupe" hideTabs top={top}>
+    <AppShell mood={mood} title="Nouveau groupe" hideTabs top={top}>
       <form className="mx-auto max-w-xl pb-28 pt-8 lg:absolute lg:left-[42vw] lg:right-0 lg:top-0 lg:mx-auto lg:px-8 lg:pt-14" onSubmit={(e) => { e.preventDefault(); if (ok) next(); }}>
         <h1 ref={title} tabIndex={-1} className="font-display text-[clamp(2.4rem,7vw,4rem)] leading-none outline-none">{TITLES[step]}</h1>
 
@@ -170,7 +188,7 @@ export default function Nouveau() {
           <div className="mt-7 space-y-6">
             {past.length > 0 && !f.previousEditionId && (
               <div className="rounded-[24px] bg-santa-butter p-5">
-                <p className="font-bold">Les mêmes que l&apos;an dernier ?</p>
+                <p className="font-bold">{mood === "noel" ? "Les mêmes que l'an dernier ?" : "Les mêmes que la dernière fois ?"}</p>
                 <p className="mb-3 mt-1">On reprend la liste, et on évite de refaire les mêmes duos.</p>
                 <Select aria-label="Ancien groupe à reprendre" value="" onChange={(e) => { if (e.target.value) void reuse(e.target.value); }}>
                   <option value="">Choisir un ancien groupe</option>
@@ -178,9 +196,10 @@ export default function Nouveau() {
                 </Select>
               </div>
             )}
-            <Field label="Son nom"><Input required maxLength={120} value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="Noël chez Mamie" /></Field>
-            <div><p className="mb-2.5 text-[15px] font-bold">Son papier cadeau</p><PaperPicker value={f.paper} onChange={(p) => set("paper", p)} /></div>
-            <Field label="On échange les cadeaux le" error={badDate}><Input required type="date" min={today} value={f.exchangeDate} onChange={(e) => set("exchangeDate", e.target.value)} /></Field>
+            <OccasionPicker value={f.occasion} onChange={setOccasion} />
+            <Field label="Son nom"><Input required maxLength={120} value={f.name} onChange={(e) => set("name", e.target.value)} placeholder={OCCASION[f.occasion].example} /></Field>
+            <div><p className="mb-2.5 text-[15px] font-bold">Son papier cadeau</p><PaperPicker mood={mood} value={f.paper} onChange={(p) => { own.current.paper = true; set("paper", p); }} /></div>
+            <DayField label="On échange les cadeaux le" min={today} value={f.exchangeDate} onChange={setDate} />
             <div className="grid grid-cols-[1fr_1fr_6.2rem] items-start gap-2.5">
               <Field label="Budget min"><Input inputMode="numeric" placeholder="Aucun" value={f.budgetMin} onChange={(e) => set("budgetMin", digits(e.target.value))} /></Field>
               <Field label="Budget max" error={badBudget}><Input inputMode="numeric" placeholder="Aucun" value={f.budgetMax} onChange={(e) => set("budgetMax", digits(e.target.value))} /></Field>
@@ -189,10 +208,10 @@ export default function Nouveau() {
             <details className="rounded-[24px] bg-white p-5">
               <summary className="cursor-pointer font-bold">Lieu, message, date limite</summary>
               <div className="mt-5 space-y-5">
-                <Toggle label="Échange à distance" hint="Les cadeaux partent par la poste. Chacun donne son adresse, lue par son Secret Santa seulement." checked={f.isRemote} onChange={(v) => set("isRemote", v)} />
+                <Toggle label="Échange à distance" hint={`Les cadeaux partent par la poste. Chacun donne son adresse, lue par son ${WORDS[moodOf(f.occasion)].santa} seulement.`} checked={f.isRemote} onChange={(v) => set("isRemote", v)} />
                 {!f.isRemote && <Field label="Lieu"><Input maxLength={300} value={f.location} onChange={(e) => set("location", e.target.value)} placeholder="Chez Mamie, à 19 h" /></Field>}
                 <Field label="Un mot pour le groupe"><TextArea maxLength={2000} value={f.description} onChange={(e) => set("description", e.target.value)} /></Field>
-                <Field label="Dernier jour pour rejoindre" error={badDeadline}><Input type="date" min={today} max={f.exchangeDate} value={f.signupDeadline} onChange={(e) => set("signupDeadline", e.target.value)} /></Field>
+                <DayField label="Dernier jour pour rejoindre" min={today} max={f.exchangeDate} empty="Pas de limite" clear="Enlever la limite" value={f.signupDeadline} onChange={(d) => set("signupDeadline", d)} />
               </div>
             </details>
           </div>

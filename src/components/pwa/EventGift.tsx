@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { countdownLabel, daysUntil, formatDate } from "@/lib/secret-santa/format";
+import type { Occasion } from "@/lib/secret-santa/occasions";
 import { paperFor } from "@/lib/secret-santa/papers";
 import { Gift3D } from "./Gift3D";
 import { prefetchApi } from "./ui";
@@ -10,6 +11,7 @@ export interface EventSummary {
   imageUrl: string | null;
   type: string;
   status: "OPEN" | "DRAWN" | "DONE";
+  occasion: Occasion;
   exchangeDate: string;
   budgetMin: number | null;
   budgetMax: number | null;

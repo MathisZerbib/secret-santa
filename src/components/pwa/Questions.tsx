@@ -2,8 +2,10 @@ import { forwardRef, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Send } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { WORDS } from "@/lib/secret-santa/occasions";
 import { ANSWER_MAX, MAX_WAITING, QUESTION_MAX, namesAsker } from "@/lib/secret-santa/questions";
 import { isCalm } from "@/lib/secret-santa/stage";
+import { useMood } from "./mood";
 import { Btn, Card, Sheet, TextArea, apiCall, btnClass } from "./ui";
 
 interface Question { id: string; text: string; answered: boolean; answer: string | null }
@@ -23,12 +25,12 @@ function Letter({ state, received, children }: { state?: "sealing" | "flying"; r
   return (
     <div className={`letter ${received ? "letter--received" : ""}`} data-state={state}>
       <div className="letter__in">
-        <svg aria-hidden viewBox="0 0 400 220" className="letter__back"><path d="M0 0H400V204Q400 220 384 220H16Q0 220 0 204Z" fill="#0a3d2a" /></svg>
+        <svg aria-hidden viewBox="0 0 400 220" className="letter__back"><path d="M0 0H400V204Q400 220 384 220H16Q0 220 0 204Z" fill="rgb(var(--s-pine))" /></svg>
         <svg aria-hidden viewBox="0 0 400 144" className="letter__flap"><path d="M0 144L184 10Q200-2 216 10L400 144Z" /></svg>
         <div className="letter__sheet">{children}</div>
         <svg aria-hidden viewBox="0 0 400 220" className="letter__front">
-          <path d="M0 0L184 108Q200 118 216 108L400 0V204Q400 220 384 220H16Q0 220 0 204Z" fill="#0f5a3c" />
-          <path d="M8 16L180 117Q200 129 220 117L392 16V202Q392 212 382 212H18Q8 212 8 202Z" fill="none" stroke="#fff7ea" strokeOpacity=".38" strokeWidth="1.6" strokeDasharray="6 5" />
+          <path d="M0 0L184 108Q200 118 216 108L400 0V204Q400 220 384 220H16Q0 220 0 204Z" fill="rgb(var(--s-green))" />
+          <path d="M8 16L180 117Q200 129 220 117L392 16V202Q392 212 382 212H18Q8 212 8 202Z" fill="none" stroke="rgb(var(--s-cream))" strokeOpacity=".38" strokeWidth="1.6" strokeDasharray="6 5" />
         </svg>
         <span aria-hidden className="letter__seal">?</span>
       </div>
@@ -36,10 +38,12 @@ function Letter({ state, received, children }: { state?: "sealing" | "flying"; r
   );
 }
 
-const Signature = () => <p className="mt-2 text-center font-display text-[17px] leading-none text-santa-red">Ton Secret Santa</p>;
+const useSanta = () => WORDS[useMood()].santa;
+const Signature = () => <p className="mt-2 text-center font-display text-[17px] leading-none text-santa-red">Ton {useSanta()}</p>;
 
 /** Page du groupe : la question que je reçois, et le signal qu'une réponse m'attend. */
 export function QuestionBox({ eventId, data, reload }: Props) {
+  const santa = useSanta();
   const waiting = data.received.filter((q) => !q.answered);
   const past = data.received.filter((q) => q.answered);
   const box = useRef<HTMLDivElement>(null);
@@ -65,7 +69,7 @@ export function QuestionBox({ eventId, data, reload }: Props) {
       {current && <Received key={current.id} eventId={eventId} question={current} more={waiting.length - 1} reload={reload} />}
       {past.length > 0 && (
         <details className="rounded-[28px] bg-white px-5 sm:px-6">
-          <summary className="flex min-h-[60px] cursor-pointer items-center font-bold">{past.length > 1 ? `Tes ${past.length} réponses à ton Secret Santa` : "Ta réponse à ton Secret Santa"}</summary>
+          <summary className="flex min-h-[60px] cursor-pointer items-center font-bold">{past.length > 1 ? `Tes ${past.length} réponses à ton ${santa}` : `Ta réponse à ton ${santa}`}</summary>
           <ul className="space-y-4 pb-5">{past.map((q) => <li key={q.id}><p className="break-words text-santa-ink/75">{q.text}</p><p className="mt-1 whitespace-pre-wrap break-words text-[18px] font-bold">{q.answer ?? "Tu as préféré ne pas répondre."}</p></li>)}</ul>
         </details>
       )}
@@ -74,18 +78,19 @@ export function QuestionBox({ eventId, data, reload }: Props) {
 }
 
 function Received({ eventId, question, more, reload }: { eventId: string; question: Question; more: number; reload: () => Promise<void> }) {
+  const santa = useSanta();
   const [answer, setAnswer] = useState("");
   const [busy, setBusy] = useState<null | "answer" | "skip">(null);
   const reply = async (skip: boolean) => {
     setBusy(skip ? "skip" : "answer");
     const r = await apiCall(questionsUrl(eventId), { method: "PATCH", body: { id: question.id, ...(skip ? { skip } : { answer }) } });
-    if (r) toast({ title: skip ? "Question passée" : "Réponse envoyée", description: skip ? undefined : "Ton Secret Santa va pouvoir viser juste." });
+    if (r) toast({ title: skip ? "Question passée" : "Réponse envoyée", description: skip ? undefined : `Ton ${santa} va pouvoir viser juste.` });
     await reload();
     setBusy(null);
   };
   return (
     <section className="overflow-hidden rounded-[28px] bg-santa-pink p-5 sm:p-7">
-      <h2 className="font-display text-[clamp(1.9rem,7vw,2.6rem)] leading-[0.98] [text-wrap:balance]">Ton Secret Santa a une question</h2>
+      <h2 className="font-display text-[clamp(1.9rem,7vw,2.6rem)] leading-[0.98] [text-wrap:balance]">Ton {santa} a une question</h2>
       <p className="mb-5 mt-2">{more > 0 ? `Et ${more} autre${more > 1 ? "s" : ""} juste après.` : "Tu ne sauras pas qui demande, c'est le jeu."}</p>
       <Letter received>
         <p className="whitespace-pre-wrap break-words py-3 text-center font-display text-[24px] leading-[1.15] [text-wrap:balance]">{question.text}</p>

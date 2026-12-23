@@ -1,5 +1,6 @@
 import { prisma } from "./server";
 import { appUrl, sendMail } from "./mail";
+import type { Occasion } from "./occasions";
 import { sendPush } from "./push";
 
 /** De quoi joindre une personne, avec ou sans compte. */
@@ -15,7 +16,7 @@ export interface Notice {
   path: string;
   /** S'affiche sur l'écran verrouillé : jamais un prénom tiré ni une réponse. */
   push: { title: string; body: string };
-  mail: { subject: string; title: string; body: string; text?: string; cta: string };
+  mail: { occasion: Occasion; subject: string; title: string; body: string; text?: string; cta: string };
   /** L'e-mail part aussi quand la notification est passée, si lui seul contient tout. */
   alwaysMail?: boolean;
   /** La personne vient de faire l'action elle-même : pas de notification, l'e-mail suffit. */

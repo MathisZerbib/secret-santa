@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ExternalLink, Pencil } from "lucide-react";
 import { CATEGORIES, formatDate, formatPrice } from "@/lib/secret-santa/format";
-import { paperById, PAPERS } from "@/lib/secret-santa/papers";
+import { papersOf } from "@/lib/secret-santa/papers";
 import { euros, offerRange } from "@/lib/secret-santa/products";
 import { applyTweaks, notSaid, type Tweak } from "@/lib/secret-santa/refine";
 import { parseWishes, type ParsedWish } from "@/lib/secret-santa/wishes";
@@ -13,13 +13,13 @@ import { PhotoPicker } from "./PhotoPicker";
 import { TONE } from "./tones";
 import { Btn, Sheet, apiCall } from "./ui";
 import type { Hunt, Hunts } from "./useHunts";
+import { useMood } from "./mood";
 
 /** Le prix du milieu, pour comprendre « moins cher » devant une liste. */
 const middle = (prices: Array<number | null>) => {
   const known = prices.filter((p) => p !== null).sort((a, b) => a - b);
   return known.length ? known[Math.floor(known.length / 2)] : null;
 };
-const paper = paperById("pois") ?? PAPERS[0];
 const STEPS = ["On fait un tour en boutique", "On regarde les prix", "On choisit une jolie photo", "C'est presque prêt"];
 const MISS = {
   none: ["Pas trouvé", "Aucune boutique sûre pour cette recherche. Écris la marque ou le modèle juste au-dessus."],
@@ -29,6 +29,7 @@ const MISS = {
 
 /** Une fiche par envie, à valider avant l'ajout. `onClose` rend les envies qui n'ont pas été ajoutées. */
 export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wishes: ParsedWish[]; hunts: Hunts; originOf?: (w: ParsedWish) => ParsedWish | undefined; onAdded: () => void; onClose: (left: ParsedWish[]) => void }) {
+  const mood = useMood();
   const [queue, setQueue] = useState(wishes);
   const [i, setI] = useState(0);
   // Repérés par leur adresse : de nouvelles boutiques arrivent sans déplacer ce que la personne regarde.
@@ -149,7 +150,7 @@ export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wi
         {hunt.state === "ideas" && <Ideas narrow key={wish.title} wish={wish} ideas={hunt.ideas} more={hunt.more} onPick={pick} />}
 
         {!miss && hunt.state !== "ideas" && (
-          <div className="relative overflow-hidden rounded-[28px] transition-colors duration-500" style={{ background: !settled ? "#ffe9ec" : images.length ? "#fff" : TONE[category] ?? TONE.OTHER }}>
+          <div className="relative overflow-hidden rounded-[28px] transition-colors duration-500" style={{ background: !settled ? "rgb(var(--s-blush))" : images.length ? "#fff" : TONE[category] ?? TONE.OTHER }}>
             <div className="relative flex h-[min(300px,38dvh)] items-center justify-center">
               {/* Le paquet reste jusqu'à ce que la photo soit vraiment affichée. */}
               <div className="absolute inset-0 transition-[opacity,visibility] duration-700" style={settled ? { opacity: 0, visibility: "hidden" } : undefined}><Snowfall /></div>
@@ -158,7 +159,7 @@ export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wi
                 <img key={images[shown]} src={images[shown]} alt={sheet?.name ?? idea?.name ?? ""} referrerPolicy="no-referrer" onError={() => setBroken((b) => [...b, images[shown]])} onLoad={(e) => (e.currentTarget.naturalWidth > 1 ? setLoaded(images[shown]) : setBroken((b) => [...b, images[shown]]))} className={cn("bloom relative h-full w-full object-contain p-5", !ready && "bloom--wait")} />
               ) : settled && <span aria-hidden className="pop text-[110px] leading-none">{cat.emoji}</span>}
             </div>
-            {sheet && settled && <Scraps key={wish.title} paper={paper} count={26} />}
+            {sheet && settled && <Scraps key={wish.title} paper={papersOf(mood)[2]} count={26} />}
             {sheet && settled && (
               <button type="button" onClick={() => setPicking(true)} className="absolute left-4 top-4 z-40 inline-flex min-h-11 items-center gap-2 rounded-full bg-santa-ink px-4 text-[14px] font-bold text-white outline-none active:scale-[0.97] focus-visible:ring-4 focus-visible:ring-santa-gold">
                 <Pencil className="h-4 w-4" aria-hidden />{images.length ? "Changer la photo" : "Ajouter une photo"}
@@ -268,15 +269,16 @@ function ShopRow({ label }: { label?: string }) {
   );
 }
 
-/** Le paquet flotte dans une neige de papier, devant un halo qui respire. */
+/** Le paquet flotte dans une neige de papier (des confettis hors Noël), devant un halo qui respire. */
 function Snowfall() {
+  const mood = useMood();
   return (
     <div className="calm h-full w-full">
       <span aria-hidden className="calm__halo" />
       {Array.from({ length: 14 }, (_, n) => (
         <i key={n} aria-hidden className="calm__flake" style={{ left: `${(n * 37 + 6) % 97}%`, width: 5 + ((n * 5) % 8), "--t": `${12 + ((n * 7) % 8)}s`, "--w": `${-((n * 5.3) % 18)}s`, "--x": `${((n * 13) % 44) - 22}px` } as CSSProperties} />
       ))}
-      <div className="calm__gift"><Gift3D landed paper={paper} size={112} /></div>
+      <div className="calm__gift"><Gift3D landed paper={papersOf(mood)[2]} size={112} /></div>
     </div>
   );
 }

@@ -39,11 +39,12 @@ export default api({
       path: memberPath(event.id, p.inviteCode, p.claimToken),
       push: { title: `Message pour « ${event.name} »`, body: message },
       mail: {
+        occasion: event.occasion,
         subject: `Message du groupe « ${event.name} » · Secret Santa`,
         title: `Un mot pour « ${event.name} »`,
         body: `${safeMessage}<br/><br/><span style="color:#756968">Échange prévu le ${escapeHtml(exchangeDate)}.</span>`,
         text: `${message}\n\nÉchange prévu le ${exchangeDate}.`,
-        cta: "Ouvrir mon Secret Santa",
+        cta: "Ouvrir le groupe",
       },
       // Le message n'est gardé nulle part dans l'app, et la notification le coupe.
       alwaysMail: true,

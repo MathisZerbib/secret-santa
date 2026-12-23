@@ -2,6 +2,7 @@ import { prisma, HttpError, displayName } from "./server";
 import { drawAssignments, DrawImpossibleError, diagnose, isFeasible, type DrawInput } from "./draw";
 import { appUrl, escapeHtml, sendMail } from "./mail";
 import { notifyGroup } from "./notify";
+import { moodOf, OCCASION, WORDS } from "./occasions";
 
 /** Lien personnel : la personne retrouve sa place même si elle se connecte avec une autre adresse. */
 export function personalPath(inviteCode: string, claimToken: string | null) {
@@ -22,16 +23,18 @@ export async function sendInvitation(eventId: string, participantId: string) {
   });
   if (!p?.email || p.status !== "INVITED") return false;
   const e = p.event;
+  const words = WORDS[moodOf(e.occasion)];
   const budget =
     e.budgetMin || e.budgetMax
       ? `<br/>Budget : ${[e.budgetMin, e.budgetMax].filter((x) => x != null).join(" à ")} ${e.currency}`
       : "";
   const ok = await sendMail({
     to: p.email,
-    subject: `🎁 ${displayName(e.organizer)} t'invite au Secret Santa « ${e.name} »`,
-    title: `Tu es invité·e au Secret Santa « ${escapeHtml(e.name)} »`,
+    occasion: e.occasion,
+    subject: `🎁 ${displayName(e.organizer)} t'invite ${words.inGame} « ${e.name} »`,
+    title: `Tu es invité·e ${words.inGame} « ${escapeHtml(e.name)} »`,
     body: `${escapeHtml(displayName(e.organizer))} organise un échange de cadeaux.<br/>Date de l'échange : ${e.exchangeDate.toLocaleDateString("fr-FR")}${budget}`,
-    cta: { label: "Rejoindre le Secret Santa", href: appUrl(personalPath(e.inviteCode, p.claimToken)) },
+    cta: { label: `Rejoindre ${e.occasion === "NOEL" ? "le Secret Santa" : "l'échange"}`, href: appUrl(personalPath(e.inviteCode, p.claimToken)) },
   });
   if (ok) await prisma.participant.update({ where: { id: p.id }, data: { invitedAt: new Date() } });
   return ok;
@@ -126,8 +129,9 @@ export async function runDraw(eventId: string, opts: { relax?: boolean } = {}) {
     path: memberPath(event.id, p.inviteCode, p.claimToken, "/tirage"),
     push: { title: "Le tirage est fait", body: `Ton paquet t'attend dans « ${event.name} ». Ouvre-le pour savoir à qui tu offres.` },
     mail: {
-      subject: `🎅 Le tirage de « ${event.name} » est disponible !`,
-      title: "Ton Secret Santa t'attend",
+      occasion: event.occasion,
+      subject: `${OCCASION[event.occasion].emoji} Le tirage de « ${event.name} » est disponible !`,
+      title: event.occasion === "NOEL" ? "Ton Secret Santa t'attend" : "Ton paquet t'attend",
       body: `Le tirage au sort de <b>${escapeHtml(event.name)}</b> vient d'être effectué. Ouvre l'application pour découvrir à qui tu vas offrir un cadeau.`,
       cta: "Découvrir mon tirage",
     },

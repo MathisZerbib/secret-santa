@@ -41,8 +41,9 @@ test("adresse manquante : dès 21 jours avant, pour avoir le temps de poster", (
   assert.deepEqual(kinds(s, "2026-12-03T09:00:00Z"), []);
   assert.deepEqual(kinds(s, "2026-12-04T09:00:00Z"), ["adresse"]);
   assert.deepEqual(kinds(s, "2026-12-25T09:00:00Z"), []);
-  const m = reminderMessage(["adresse", "envies"], { name: "Famille", exchangeDate: christmas, location: null }, true, at("2026-12-12T09:00:00Z"));
+  const m = reminderMessage(["adresse", "envies"], { name: "Famille", occasion: "FETE", exchangeDate: christmas, location: null }, true, at("2026-12-12T09:00:00Z"));
   assert.equal(m.target, "adresse");
+  assert.match(m.lines[0], /^Ton ami secret a besoin/);
   assert.equal(m.lines.length, 2);
 });
 
@@ -53,7 +54,7 @@ test("un nouveau tirage ou une nouvelle date redonne droit au rappel", () => {
 });
 
 test("tout tient dans un seul message", () => {
-  const event = { name: "Famille", exchangeDate: christmas, location: "Lyon" };
+  const event = { name: "Famille", occasion: "NOEL" as const, exchangeDate: christmas, location: "Lyon" };
   const all = reminderMessage(["paquet", "echange", "envies"], event, false, at("2026-12-23T09:00:00Z"));
   assert.equal(all.target, "tirage");
   assert.equal(all.lines.length, 3);

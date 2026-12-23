@@ -17,7 +17,7 @@ export default api({
     const user = await requireUser(req, res);
     const { event, me } = await loadEventFor(String(req.query.id), user.id);
     if (!me) throw new HttpError(403, "Tu ne participes pas à ce tirage.");
-    const summary = { id: event.id, name: event.name, imageUrl: event.imageUrl, exchangeDate: event.exchangeDate, isRemote: event.isRemote };
+    const summary = { id: event.id, name: event.name, imageUrl: event.imageUrl, occasion: event.occasion, exchangeDate: event.exchangeDate, isRemote: event.isRemote };
     if (event.status === "OPEN") return { drawn: false, event: summary };
     const a = await myAssignment(event.id, me.id);
     if (!a) return { drawn: true, event: summary, assignment: null };

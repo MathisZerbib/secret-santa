@@ -1,10 +1,10 @@
-import { paperById, PAPERS } from "@/lib/secret-santa/papers";
+import { papersOf } from "@/lib/secret-santa/papers";
 import { Gift3D } from "./Gift3D";
-
-const paper = paperById("ecossais") ?? PAPERS[1];
+import { useMood } from "./mood";
 
 /** Chargement plein écran : un paquet fermé tourne, puis la page arrive par-dessus en un seul fondu. */
 export function Spinner() {
+  const paper = papersOf(useMood())[1];
   return (
     <div className="fixed inset-0 z-30 flex flex-col items-center justify-center overflow-hidden bg-santa-pink pb-16 text-santa-ink md:pb-0 md:pt-16" data-loading role="status">
       <div aria-hidden className="rays" />

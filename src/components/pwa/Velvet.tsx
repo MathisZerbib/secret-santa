@@ -1,5 +1,8 @@
 import type { CSSProperties } from "react";
 import { motion, type MotionProps } from "framer-motion";
+import { papersOf } from "@/lib/secret-santa/papers";
+import { Gift3D } from "./Gift3D";
+import { useMood } from "./mood";
 import { useSeen } from "./motion";
 
 /**
@@ -61,12 +64,19 @@ export function Velvet({
   );
 }
 
+/** Hors Noël, les objets de Noël laissent la place à un paquet, toujours le même pour un objet donné. */
+function usePartyPaper(name: VelvetName) {
+  const papers = papersOf("fete");
+  return useMood() === "fete" ? papers[Object.keys(VELVET).indexOf(name) % papers.length] : null;
+}
+
 /** Objet en velours vivant : il saute en place à son arrivée, puis pivote. `hang` le suspend. */
 export function Toy({ name, width, delay = 0, hang, className = "" }: { name: VelvetName; width: number; delay?: number; hang?: boolean; className?: string }) {
   const [ref, seen] = useSeen<HTMLSpanElement>(0.3);
+  const paper = usePartyPaper(name);
   return (
     <span ref={ref} data-seen={seen || undefined} className={`toy ${hang ? "toy--hang" : ""} ${className}`} style={{ "--i": delay } as CSSProperties}>
-      <Velvet name={name} width={width} />
+      {paper ? <Gift3D landed paper={paper} size={width * 0.72} /> : <Velvet name={name} width={width} />}
     </span>
   );
 }

@@ -4,6 +4,7 @@ import { deleteGuestsOf } from "@/lib/secret-santa/guest";
 import { contactUser, notifyGroup, reachable } from "@/lib/secret-santa/notify";
 import { memberPath } from "@/lib/secret-santa/service";
 import { canUnveil, isUnveiled } from "@/lib/secret-santa/unveil";
+import { isOccasion, moodOf, OCCASION, WORDS } from "@/lib/secret-santa/occasions";
 
 export default api({
   GET: async (req, res) => {
@@ -30,6 +31,7 @@ export default api({
         description: event.description,
         type: event.type,
         imageUrl: event.imageUrl,
+        occasion: event.occasion,
         exchangeDate: event.exchangeDate,
         signupDeadline: event.signupDeadline,
         budgetMin: event.budgetMin,
@@ -80,10 +82,11 @@ export default api({
         path: memberPath(event.id, p.inviteCode, p.claimToken, "/jour-j"),
         push: { title: "Le secret est levé", body: `Qui t'a gâté dans « ${event.name} » ? Fais ton pari avant d'ouvrir.` },
         mail: {
-          subject: `🎅 Qui t'a gâté dans « ${event.name} » ?`,
+          occasion: event.occasion,
+          subject: `${OCCASION[event.occasion].emoji} Qui t'a gâté dans « ${event.name} » ?`,
           title: "Le secret est levé",
-          body: `Tu peux enfin savoir qui était ton Secret Santa dans <b>${escapeHtml(event.name)}</b>. Fais ton pari avant d'ouvrir.`,
-          cta: "Découvrir mon Secret Santa",
+          body: `Tu peux enfin savoir qui était ton ${WORDS[moodOf(event.occasion)].santa} dans <b>${escapeHtml(event.name)}</b>. Fais ton pari avant d'ouvrir.`,
+          cta: `Découvrir mon ${WORDS[moodOf(event.occasion)].santa}`,
         },
       }), { except: user.id });
       return { ok: true };
@@ -109,17 +112,19 @@ export default api({
         ...(!drawn && b.budgetMax !== undefined && { budgetMax: int(b.budgetMax) }),
         ...((b.location !== undefined || remote) && { location: place }),
         ...(typeof b.imageUrl === "string" && { imageUrl: str(b.imageUrl, 500) }),
+        ...(isOccasion(b.occasion) && { occasion: b.occasion }),
         ...(typeof b.isRemote === "boolean" && { isRemote: b.isRemote }),
         ...(b.rules !== undefined && { rules: str(b.rules, 2000) }),
       },
     });
     if (drawn && (moved || switched || place !== event.location)) {
       const day = newDate.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Paris" });
-      const news = !switched ? "" : remote ? " Il se fait maintenant à distance : les cadeaux partent par la poste. Donne ton adresse dans le groupe, seul ton Secret Santa la verra." : " Finalement, les cadeaux ne partent plus par la poste : vous vous retrouvez.";
+      const news = !switched ? "" : remote ? ` Il se fait maintenant à distance : les cadeaux partent par la poste. Donne ton adresse dans le groupe, seul ton ${WORDS[moodOf(event.occasion)].santa} la verra.` : " Finalement, les cadeaux ne partent plus par la poste : vous vous retrouvez.";
       await notifyGroup(event.id, (p) => ({
         path: memberPath(event.id, p.inviteCode, p.claimToken),
         push: { title: "Le rendez-vous a changé", body: `« ${event.name} » a lieu le ${day}${place ? `, ${place}` : ""}.${news} Ton tirage ne change pas.` },
         mail: {
+          occasion: event.occasion,
           subject: `📅 Du changement pour « ${event.name} »`,
           title: "Le rendez-vous a changé",
           body: `L'échange de <b>${escapeHtml(event.name)}</b> a lieu le <b>${day}</b>${place ? `, <b>${escapeHtml(place)}</b>` : ""}.${news} Ton tirage, lui, ne change pas.`,

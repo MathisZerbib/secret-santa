@@ -1,15 +1,16 @@
 import { createHash } from "crypto";
 import { formatBudget, formatDate } from "./format";
+import type { Occasion } from "./occasions";
 import { paperFor } from "./papers";
 
 /** Ce qu'un lien partagé montre d'un groupe à quelqu'un qui n'est pas connecté : rien d'autre ne doit sortir d'ici. */
 export const previewSelect = {
-  id: true, name: true, imageUrl: true, description: true, exchangeDate: true, budgetMin: true, budgetMax: true, currency: true,
+  id: true, name: true, imageUrl: true, occasion: true, description: true, exchangeDate: true, budgetMin: true, budgetMax: true, currency: true,
   organizer: { select: { name: true, nickname: true } },
 } as const;
 
 interface PreviewEvent {
-  id: string; name: string; imageUrl: string | null; exchangeDate: Date;
+  id: string; name: string; imageUrl: string | null; occasion: Occasion; exchangeDate: Date;
   budgetMin: number | null; budgetMax: number | null; currency: string;
   organizer: { name: string | null; nickname: string | null };
 }

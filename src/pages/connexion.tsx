@@ -7,7 +7,8 @@ import { getProviders, signIn, signOut, useSession } from "next-auth/react";
 import { Gift3D } from "@/components/pwa/Gift3D";
 import { Btn, Field, Input, Spinner } from "@/components/pwa/ui";
 import { localPath } from "@/lib/secret-santa/format";
-import { PAPERS, paperById } from "@/lib/secret-santa/papers";
+import { paperById, papersOf } from "@/lib/secret-santa/papers";
+import { useMood, useSetMood } from "@/components/pwa/mood";
 
 const ERRORS: Record<string, string> = {
   OAuthAccountNotLinked: "Cet e-mail est déjà associé à une autre méthode de connexion. Utilise celle d'origine.",
@@ -25,7 +26,10 @@ export default function Connexion() {
   const status = guest ? "unauthenticated" : current;
   const callbackUrl = localPath(router.query.callbackUrl);
   const creating = callbackUrl.startsWith("/evenements/nouveau");
-  const paper = paperById(new URLSearchParams(callbackUrl.split("?")[1]).get("paper") ?? "") ?? PAPERS[1];
+  const chosen = paperById(new URLSearchParams(callbackUrl.split("?")[1]).get("paper") ?? "");
+  const mood = useMood();
+  useSetMood(chosen?.mood);
+  const paper = chosen ?? papersOf(mood)[1];
   const accepted = router.query.accepted === "1";
   const verify = router.query.verify === "1";
   const error = typeof router.query.error === "string" ? ERRORS[router.query.error] ?? ERRORS.default : null;
@@ -81,7 +85,7 @@ export default function Connexion() {
   return (
     <div className="grid min-h-[100dvh] grid-cols-1 grid-rows-[auto_1fr] text-santa-ink lg:grid-cols-[1.1fr_1fr] lg:grid-rows-1">
       <Head><title>Connexion · Secret Santa</title></Head>
-      <Seo path="/connexion" title="Entre, il fait froid" description="Connecte-toi pour retrouver tes groupes, tes envies et ton paquet. Sans mot de passe." />
+      <Seo path="/connexion" title="Entre, on t'attendait" description="Connecte-toi pour retrouver tes groupes, tes envies et ton paquet. Sans mot de passe." />
       <aside className="relative flex flex-col overflow-hidden bg-santa-pink px-5 pt-[calc(1rem+env(safe-area-inset-top))] lg:p-10">
         <Link href="/" className="relative z-10 inline-flex min-h-11 items-center self-start font-display text-[24px]">Secret Santa</Link>
         <div className="flex flex-1 items-center justify-center">
@@ -100,7 +104,7 @@ export default function Connexion() {
             </div>
           ) : (
             <>
-              <h1 className="font-display text-[clamp(2.6rem,9vw,4rem)] leading-[0.95]">{creating ? "Presque emballé" : "Entre, il fait froid"}</h1>
+              <h1 className="font-display text-[clamp(2.6rem,9vw,4rem)] leading-[0.95]">{creating ? "Presque emballé" : mood === "noel" ? "Entre, il fait froid" : "Entre, on t'attendait"}</h1>
               <p className="mt-4 text-[18px]">{creating ? "Connecte-toi pour garder ton groupe. Le compte se crée tout seul." : "Pas de mot de passe. Si tu n'as pas de compte, il se crée tout seul."}</p>
               {error && <p role="alert" className="mt-5 rounded-[20px] bg-santa-butter p-4 font-semibold">{error}</p>}
               {consentError ? (
