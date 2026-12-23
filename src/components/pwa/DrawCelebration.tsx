@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { giftRenderer, type GiftPose, type GiftSprite } from "@/lib/secret-santa/giftRenderer";
+import { hush, openSoundStage, play } from "@/lib/secret-santa/audio";
 import { CREAM, festive, isLight, type GiftPaper } from "@/lib/secret-santa/papers";
 import { PaperStorm, buzz, clamp, easeOut, fitCanvas, iris, isCalm, mix, smooth } from "@/lib/secret-santa/stage";
+import type { RollVoice } from "@/lib/secret-santa/sounds";
 import { giftIntro } from "./useGiftMotion";
 import { restingPlace } from "./useUnwrap";
 import { Rising } from "./motion";
+import { SoundToggle } from "./SoundToggle";
 import { Btn } from "./ui";
 
 export interface Player { name: string; me: boolean }
@@ -61,6 +64,9 @@ export function DrawCelebration({ paper, people, done, onContinue, continueLabel
     const [root, cv, fx, veil, sun, ring, names, floorShade] = [shaker.current, gifts.current, storm.current, dark.current, rays.current, tags.current, labels.current, shadow.current];
     if (!root || !cv || !fx || !veil || !sun || !ring || !names || !floorShade) return;
     const calm = isCalm();
+    const leaveStage = openSoundStage();
+    let drum: RollVoice | null = null;
+    let dropped = calm;
     const papers = new PaperStorm(fx, paper);
     const chips = Array.from(ring.children) as HTMLElement[];
     const signs = Array.from(names.children) as HTMLElement[];
@@ -104,6 +110,8 @@ export function DrawCelebration({ paper, people, done, onContinue, continueLabel
         papers.burst(cx, cy, { count: 40, speed: Math.max(600, H * 0.8), spread: 3 });
       }
       buzz([30, 40, 110]);
+      drum = hush(drum);
+      play((k, at) => k.boom(at));
       setAct("out");
     };
 
@@ -121,7 +129,13 @@ export function DrawCelebration({ paper, people, done, onContinue, continueLabel
       if (!shut && sealed > 0) {
         shut = true;
         setAct("mix");
+        if (!calm) play((k, at) => k.thud(at));
         if (!calm) { st.vsq = 3.4; for (const side of [-1, 1]) papers.burst(cx + side * S * 0.5, cy + S * 0.1, { count: 9, speed: 420, angle: -Math.PI / 2 + side * 1.1, spread: 0.5, size: 0.7 }); buzz(40); }
+      }
+      if (!dropped && t > 0.45) { dropped = true; play((k, at) => k.thud(at, 0.7)); }
+      if (mixing > 0 && !boomAt && !calm) {
+        drum ??= play((k, at) => k.roll(at));
+        if (drum) play((_, at) => drum?.swell(at, mixing));
       }
       if (!boomAt && finished.current && (calm || sealed > 1.6)) boom(now);
 
@@ -157,7 +171,7 @@ export function DrawCelebration({ paper, people, done, onContinue, continueLabel
         el.style.zIndex = depth > 0 || d > 0.35 ? "30" : "10";
         el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%) rotate(${(Math.cos(a) * 9 + d * 200).toFixed(1)}deg) scale(${s.toFixed(3)})`;
       });
-      if (gulped > eaten) { eaten = gulped; if (!calm) { st.vsq = -2.4; buzz(8); papers.burst(cx, cy - S * 0.4, { count: 2, speed: 420, spread: 0.6, size: 0.6 }); } }
+      if (gulped > eaten) { if (!calm) play((k, at) => k.plop(at, eaten)); eaten = gulped; if (!calm) { st.vsq = -2.4; buzz(8); papers.burst(cx, cy - S * 0.4, { count: 2, speed: 420, spread: 0.6, size: 0.6 }); } }
 
       const scene: GiftSprite[] = [];
       const base: GiftPose = { ry: st.ry * RAD, rx: 22 * RAD, y: st.y, squash: st.sq, lid: 0, lidY: 0, lidTilt: 0, bow: 1, twist: 0, flex: 0 };
@@ -192,7 +206,7 @@ export function DrawCelebration({ paper, people, done, onContinue, continueLabel
           scene.push({ paper, x, y, size, pose: { ...base, ry: (-34 + (gone && !i ? 0 : ((i * 37) % 30) - 15) + (1 - k) * 420 + (calm ? 0 : 11 * Math.sin(now * 0.9 + i))) * RAD, rx: 20 * RAD, y: 0.02, squash: after && !calm ? 0.2 * Math.exp(-7 * after) * Math.cos(18 * after) : 0, flex: after && !calm ? -0.3 * Math.exp(-5 * after) * Math.cos(15 * after) : 0 } });
           signs[i].dataset.in = go > 0.72 && !gone ? "1" : "";
         });
-        if (down > landed) { landed = down; buzz(9); }
+        if (down > landed) { landed = down; buzz(9); if (!calm) play((k, at) => k.bell(at, (down - 1) % 9, 0.7)); }
         // Mon paquet passe devant les autres.
         if (gone) scene.push(...scene.splice(0, 1));
         if (gone > 0.66) { leftAt = Infinity; next.current(); }
@@ -226,7 +240,7 @@ export function DrawCelebration({ paper, people, done, onContinue, continueLabel
     giftRenderer()?.onPaper.add(wake);
     raf = requestAnimationFrame(tick);
     window.addEventListener("resize", measure);
-    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", measure); giftRenderer()?.onPaper.delete(wake); };
+    return () => { hush(drum); leaveStage(); cancelAnimationFrame(raf); window.removeEventListener("resize", measure); giftRenderer()?.onPaper.delete(wake); };
   }, [paper, cast]);
 
   const out = act === "out";
@@ -255,6 +269,7 @@ export function DrawCelebration({ paper, people, done, onContinue, continueLabel
           {out && <div className="rise mt-5" style={{ animationDelay: "1.1s" }}><Btn autoFocus disabled={leaving} variant={light ? "primary" : "cream"} onClick={() => leave.current()}>{continueLabel}</Btn></div>}
         </div>
       </div>
+      <SoundToggle className="absolute right-5 top-[calc(1rem+env(safe-area-inset-top))] z-50" />
     </dialog>
   );
 }
