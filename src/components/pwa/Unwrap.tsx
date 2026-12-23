@@ -3,6 +3,7 @@ import { ChevronDown, EyeOff } from "lucide-react";
 import { CREAM, isLight, type GiftPaper } from "@/lib/secret-santa/papers";
 import { graphemes, isCalm, leapLetters } from "@/lib/secret-santa/stage";
 import { BackLink } from "./AppShell";
+import { SoundToggle } from "./SoundToggle";
 import { ShareStory, useStorySupport, type StoryText } from "./ShareStory";
 import { SoundToggle } from "./SoundToggle";
 import { Avatar, Btn } from "./ui";
