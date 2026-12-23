@@ -3,6 +3,6 @@
   "regions": ["fra1"],
   "git": { "deploymentEnabled": { "claude/*": false } },
   "schedules": {
-    "rappels": { "schedule": "0 10 * * *", "timezone": "Europe/Paris", "path": "/api/cron/rappels", "requestMethod": "GET" }
+    "rappels": { "schedule": "0,30 10 * * *", "timezone": "Europe/Paris", "path": "/api/cron/rappels", "requestMethod": "GET" }
   }
 }

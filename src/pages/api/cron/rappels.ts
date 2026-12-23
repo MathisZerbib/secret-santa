@@ -1,9 +1,10 @@
 import { api, HttpError } from "@/lib/secret-santa/server";
 import { sendReminders } from "@/lib/secret-santa/sendReminders";
 
-export const config = { maxDuration: 300 };
+// Maximum de l'offre gratuite.
+export const config = { maxDuration: 60 };
 
-/** Appelée chaque matin par Vercel (`schedules` dans vercel.json), qui joint CRON_SECRET. */
+/** Appelée deux fois chaque matin par Vercel (`schedules` dans vercel.json), qui joint CRON_SECRET. */
 export default api({
   GET: async (req) => {
     const secret = process.env.CRON_SECRET;
