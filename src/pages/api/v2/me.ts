@@ -45,6 +45,8 @@ export default api({
   DELETE: async (req, res) => {
     const u = await requireUser(req, res);
     await prisma.$transaction([
+      // Avant de délier le compte : ses questions et ses réponses sont des textes personnels.
+      prisma.question.deleteMany({ where: { OR: [{ asker: { userId: u.id } }, { target: { userId: u.id } }] } }),
       // Participations anonymisées (pour ne pas casser les tirages des autres).
       prisma.participant.updateMany({ where: { userId: u.id }, data: { email: null, giftPreferences: null, displayName: "Compte supprimé" } }),
       prisma.user.delete({ where: { id: u.id } }),

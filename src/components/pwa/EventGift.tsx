@@ -19,6 +19,9 @@ export interface EventSummary {
   participantCount: number;
   myStatus: string | null;
   hasRevealed: boolean;
+  /** Questions de mon Secret Santa sans réponse, et réponses que je n'ai pas encore lues. */
+  questionCount: number;
+  answerCount: number;
 }
 
 export function isPast(e: Pick<EventSummary, "status" | "exchangeDate">) {
@@ -28,6 +31,8 @@ export function statusLine(e: EventSummary) {
   if (isPast(e)) return "Échange terminé";
   if (e.status === "OPEN") return e.participantCount < 3 ? "Il manque du monde" : "Tirage à lancer";
   if (e.myStatus !== "JOINED") return "Tirage fait";
+  if (e.questionCount) return "On te pose une question";
+  if (e.answerCount) return "Tu as une réponse";
   return e.hasRevealed ? "Cadeau à préparer" : "Ton paquet t'attend";
 }
 
