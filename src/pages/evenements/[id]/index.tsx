@@ -14,7 +14,11 @@ import { Avatar, Btn, Card, Confirm, Field, Input, LoadError, Select, Sheet, Spi
 import { toast } from "@/hooks/use-toast";
 import { downloadCalendar } from "@/lib/secret-santa/calendar";
 import { daysUntil, dodos, formatBudget, formatDate } from "@/lib/secret-santa/format";
-import { paperFor } from "@/lib/secret-santa/papers";
+import { isLight, paperFor } from "@/lib/secret-santa/papers";
+import { moodOf, OCCASION, WORDS, type Occasion } from "@/lib/secret-santa/occasions";
+import { isoDay } from "@/lib/secret-santa/days";
+import { DayField } from "@/components/pwa/DayField";
+import { OccasionPicker } from "@/components/pwa/OccasionPicker";
 
 interface Person {
   id: string; displayName: string; status: "INVITED" | "JOINED" | "DECLINED"; avatar: string | null; isMe: boolean; hasAccount: boolean;
@@ -22,7 +26,7 @@ interface Person {
 }
 interface Detail {
   event: {
-    id: string; name: string; description: string | null; imageUrl: string | null; exchangeDate: string; signupDeadline: string | null;
+    id: string; name: string; description: string | null; imageUrl: string | null; occasion: Occasion; exchangeDate: string; signupDeadline: string | null;
     budgetMin: number | null; budgetMax: number | null; currency: string; location: string | null; isRemote: boolean;
     rules: string | null; status: "OPEN" | "DRAWN" | "DONE"; inviteCode: string; organizerName: string;
     unveiled: boolean; canUnveil: boolean;
@@ -69,7 +73,7 @@ export default function EventPage() {
 
   const { event: e, isOrganizer, me, participants } = data;
   const paper = paperFor(e);
-  const light = paper.ink === "#3d0511";
+  const light = isLight(paper);
   const onPaper = light ? "primary" as const : "cream" as const;
   const open = e.status === "OPEN";
   const missed = open && daysUntil(e.exchangeDate) < 0;
@@ -79,7 +83,8 @@ export default function EventPage() {
   const waiting = active.filter((p) => p.status === "INVITED");
   const missing = Math.max(0, 3 - active.length);
   const inviteUrl = `${typeof window === "undefined" ? "" : window.location.origin}/rejoindre/${e.inviteCode}`;
-  const inviteText = `Rejoins mon Secret Santa « ${e.name} »`;
+  const words = WORDS[moodOf(e.occasion)];
+  const inviteText = `Rejoins mon ${words.game} « ${e.name} »`;
   const whatsapp = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
   const api = `/api/v2/events/${e.id}`;
   const blocked = !!check.data && !check.data.feasible;
@@ -135,7 +140,7 @@ export default function EventPage() {
   };
 
   // Une seule action principale, selon l'étape du groupe et le rôle.
-  const main = settled ? { title: me?.santaWaiting ? "Qui t'a gâté ?" : "C'était bien ?", text: "Le secret est levé. Les mots et les photos de tout le groupe sont dans les souvenirs.", cta: <><Link href={`/evenements/${e.id}/jour-j`} className={btnClass({ variant: onPaper })}>{me?.santaWaiting ? "Mon Secret Santa" : "Voir les souvenirs"}</Link>{isOrganizer && <Link href={`/evenements/nouveau?from=${e.id}`} className={btnClass({ variant: light ? "secondary" : "ink" })}>Refaire un tour avec eux</Link>}</> }
+  const main = settled ? { title: me?.santaWaiting ? "Qui t'a gâté ?" : "C'était bien ?", text: "Le secret est levé. Les mots et les photos de tout le groupe sont dans les souvenirs.", cta: <><Link href={`/evenements/${e.id}/jour-j`} className={btnClass({ variant: onPaper })}>{me?.santaWaiting ? `Mon ${words.santa}` : "Voir les souvenirs"}</Link>{isOrganizer && <Link href={`/evenements/nouveau?from=${e.id}`} className={btnClass({ variant: light ? "secondary" : "ink" })}>Refaire un tour avec eux</Link>}</> }
     : missed ? { title: "La date est passée", text: isOrganizer ? "Le tirage n'a pas eu lieu. Choisis une nouvelle date et c'est reparti." : `Le tirage n'a pas eu lieu. ${e.organizerName} peut choisir une nouvelle date.`, cta: isOrganizer ? <Btn variant={onPaper} onClick={() => setSheet("edit")}>Changer la date</Btn> : null }
     : e.canUnveil ? { title: "C'est le jour J", text: isOrganizer ? "Une fois tous les cadeaux ouverts, lève le secret : chacun saura qui l'a gâté." : `Quand tous les cadeaux seront ouverts, ${e.organizerName} lèvera le secret.`, cta: <>{isOrganizer && <Btn variant={onPaper} onClick={() => setSheet("unveil")}>Lever le secret</Btn>}{me && <Link href={`/evenements/${e.id}/tirage`} className={btnClass({ variant: isOrganizer ? (light ? "secondary" : "ink") : onPaper })}>Voir à qui j&apos;offre</Link>}</> }
     : !open ? (me
@@ -144,7 +149,7 @@ export default function EventPage() {
     : isOrganizer ? (missing > 0
       ? { title: `Encore ${missing} pour jouer`, text: "Il faut au moins trois personnes pour lancer le tirage.", cta: <Btn variant={onPaper} onClick={() => setSheet("invite")}><Share2 className="h-5 w-5" />Inviter</Btn> }
       : { title: "Prêt à tirer", text: waiting.length ? `${active.length} dans la boîte, dont ${waiting.length} sans réponse.` : `${active.length} dans la boîte, tout le monde a rejoint.`, cta: <><Btn variant={onPaper} onClick={() => setSheet("draw")}>Lancer le tirage</Btn><Btn variant={light ? "secondary" : "ink"} onClick={() => setSheet("invite")}><Share2 className="h-5 w-5" />Inviter</Btn></> })
-    : { title: "Tu es dans la boîte", text: `${e.organizerName} lancera le tirage. En attendant, aide ton Secret Santa.`, cta: <Link href="/wishlist" className={btnClass({ variant: onPaper })}>Noter mes envies</Link> };
+    : { title: "Tu es dans la boîte", text: `${e.organizerName} lancera le tirage. En attendant, aide ton ${words.santa}.`, cta: <Link href="/wishlist" className={btnClass({ variant: onPaper })}>Noter mes envies</Link> };
 
   const hero = (
     <section className="overflow-hidden" style={{ background: paper.ground, color: paper.ink }}>
@@ -173,7 +178,7 @@ export default function EventPage() {
   const pName = (pid: string) => participants.find((p) => p.id === pid)?.displayName ?? "?";
 
   return (
-    <AppShell title={e.name} top={hero}>
+    <AppShell mood={moodOf(e.occasion)} title={e.name} top={hero}>
       <div className="mt-6 grid items-start gap-6 lg:mt-10 lg:grid-cols-[1.5fr_1fr] lg:gap-8">
         <div className="space-y-6">
           {me && questions.data && <QuestionBox eventId={e.id} data={questions.data} reload={questions.reload} />}
@@ -202,7 +207,7 @@ export default function EventPage() {
                     <p className={`text-[14px] ${p.status === "JOINED" ? "text-santa-green" : "text-santa-ink/65"}`}>{p.status === "JOINED" ? "A rejoint" : p.status === "DECLINED" ? "Ne participe pas" : "Pas encore rejoint"}</p>
                   </div>
                   {isOrganizer && p.claimToken && p.status !== "DECLINED" && (
-                    <Btn size="sm" variant="secondary" aria-label={`Envoyer son lien personnel à ${p.displayName}`} onClick={() => share(`${inviteUrl}?p=${encodeURIComponent(p.claimToken!)}`, `${p.displayName}, voici ta place dans le Secret Santa « ${e.name} »`)}>Son lien</Btn>
+                    <Btn size="sm" variant="secondary" aria-label={`Envoyer son lien personnel à ${p.displayName}`} onClick={() => share(`${inviteUrl}?p=${encodeURIComponent(p.claimToken!)}`, `${p.displayName}, voici ta place dans ${e.occasion === "NOEL" ? "le Secret Santa" : "l'échange de cadeaux"} « ${e.name} »`)}>Son lien</Btn>
                   )}
                   {isOrganizer && !settled && !p.isMe && p.status !== "DECLINED" && <button type="button" aria-label={`Modifier ${p.displayName}`} onClick={() => setPerson(p)} className="flex h-11 w-9 items-center justify-center rounded-full text-santa-ink/60 hover:bg-santa-blush hover:text-santa-ink"><Settings2 className="h-5 w-5" /></button>}
                 </li>
@@ -227,9 +232,9 @@ export default function EventPage() {
 
           {me && open && (
             <Card>
-              <h2 className="font-display text-[26px] leading-tight">Un mot pour ton Secret Santa</h2>
+              <h2 className="font-display text-[26px] leading-tight">Un mot pour ton {words.santa}</h2>
               <p className="mb-4 mt-1 text-santa-ink/75">Seule la personne qui te tire le lira.</p>
-              <TextArea aria-label="Un mot pour ton Secret Santa" maxLength={1000} value={prefs ?? me.giftPreferences ?? ""} onChange={(ev) => setPrefs(ev.target.value)} placeholder="Chocolat noir oui, parfum non. Je fais du 42." />
+              <TextArea aria-label={`Un mot pour ton ${words.santa}`} maxLength={1000} value={prefs ?? me.giftPreferences ?? ""} onChange={(ev) => setPrefs(ev.target.value)} placeholder="Chocolat noir oui, parfum non. Je fais du 42." />
               <div className="mt-4 flex flex-wrap gap-2">
                 <Btn size="sm" disabled={prefs === null} loading={busy && prefs !== null} onClick={async () => { if (await run("POST", "/me", { action: "preferences", giftPreferences: prefs })) { setPrefs(null); toast({ title: "C'est noté" }); } }}>Enregistrer</Btn>
                 <Link href="/wishlist" className={btnClass({ variant: "ghost", size: "sm" })}>Remplir ma liste d&apos;envies</Link>
@@ -359,11 +364,10 @@ function MessageSheet({ onClose, api, count }: { onClose: () => void; api: strin
 }
 
 function EditSheet({ onClose, event: e, drawn, busy, run }: { onClose: () => void; event: Detail["event"]; drawn: boolean; busy: boolean; run: Run }) {
-  const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  // Après le tirage, l'échange ne peut pas reculer dans le passé.
-  const earliest = [day(new Date()), day(new Date(e.exchangeDate))].sort()[0];
+  // L'échange ne peut pas reculer dans le passé.
+  const earliest = [isoDay(new Date()), isoDay(new Date(e.exchangeDate))].sort()[0];
   const [f, setF] = useState({
-    name: e.name, paper: paperFor(e).id, exchangeDate: day(new Date(e.exchangeDate)),
+    name: e.name, occasion: e.occasion, paper: paperFor(e).id, exchangeDate: isoDay(new Date(e.exchangeDate)),
     budgetMin: e.budgetMin?.toString() ?? "", budgetMax: e.budgetMax?.toString() ?? "", location: e.location ?? "", description: e.description ?? "",
   });
   const bad = !!f.budgetMin && !!f.budgetMax && +f.budgetMin > +f.budgetMax;
@@ -372,11 +376,12 @@ function EditSheet({ onClose, event: e, drawn, busy, run }: { onClose: () => voi
         <form className="space-y-5" onSubmit={async (ev) => {
           ev.preventDefault();
           const { paper, exchangeDate, ...rest } = f;
-          if (await run("PATCH", "", { ...rest, imageUrl: `paper:${paper}`, exchangeDate: exchangeDate === day(new Date(e.exchangeDate)) ? undefined : new Date(`${exchangeDate}T18:00:00`).toISOString() })) onClose();
+          if (await run("PATCH", "", { ...rest, imageUrl: `paper:${paper}`, exchangeDate: exchangeDate === isoDay(new Date(e.exchangeDate)) ? undefined : new Date(`${exchangeDate}T18:00:00`).toISOString() })) onClose();
         }}>
           <Field label="Nom"><Input required maxLength={120} value={f.name} onChange={(ev) => setF({ ...f, name: ev.target.value })} /></Field>
-          <PaperPicker value={f.paper} onChange={(paper) => setF({ ...f, paper })} />
-          <Field label="Date de l'échange"><Input required type="date" min={drawn ? earliest : undefined} value={f.exchangeDate} onChange={(ev) => setF({ ...f, exchangeDate: ev.target.value })} /></Field>
+          <OccasionPicker value={f.occasion} onChange={(occasion) => setF({ ...f, occasion, paper: moodOf(occasion) === moodOf(f.occasion) ? f.paper : OCCASION[occasion].paper })} />
+          <PaperPicker mood={moodOf(f.occasion)} value={f.paper} onChange={(paper) => setF({ ...f, paper })} />
+          <DayField label="Date de l'échange" min={earliest} value={f.exchangeDate} onChange={(exchangeDate) => setF({ ...f, exchangeDate })} />
           {!drawn && <div className="grid grid-cols-2 gap-3">
             <Field label="Budget min"><Input inputMode="numeric" value={f.budgetMin} onChange={(ev) => setF({ ...f, budgetMin: digits(ev.target.value) })} /></Field>
             <Field label="Budget max" error={bad ? "Plus petit que le minimum." : null}><Input inputMode="numeric" value={f.budgetMax} onChange={(ev) => setF({ ...f, budgetMax: digits(ev.target.value) })} /></Field>

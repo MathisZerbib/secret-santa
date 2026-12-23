@@ -3,6 +3,7 @@ import { memberPath } from "@/lib/secret-santa/service";
 import { escapeHtml } from "@/lib/secret-santa/mail";
 import { contactUser, notify } from "@/lib/secret-santa/notify";
 import { ANSWER_MAX, MAX_TOTAL, MAX_WAITING, QUESTION_MAX } from "@/lib/secret-santa/questions";
+import { moodOf, WORDS } from "@/lib/secret-santa/occasions";
 
 type Req = Parameters<Parameters<typeof api>[0][string] & {}>[0];
 type Res = Parameters<Parameters<typeof api>[0][string] & {}>[1];
@@ -66,12 +67,14 @@ export default api({
     const question = await prisma.question.create({ data: { ...mine, targetId: receiverId, text }, include: { target: { select: contact } } });
 
     const { target } = question;
+    const { santa } = WORDS[moodOf(event.occasion)];
     const notified = await notify(target, {
       path: memberPath(event.id, event.inviteCode, target.claimToken, "#question"),
-      push: { title: "Ton Secret Santa a une question", body: text },
+      push: { title: `Ton ${santa} a une question`, body: text },
       mail: {
-        subject: `Ton Secret Santa a une question · « ${event.name} »`,
-        title: "Ton Secret Santa a une question",
+        occasion: event.occasion,
+        subject: `Ton ${santa} a une question · « ${event.name} »`,
+        title: `Ton ${santa} a une question`,
         body: `<p style="font-size:20px;font-weight:bold">${escapeHtml(text).replace(/\r\n|\r|\n/g, "<br/>")}</p>Réponds-lui dans l'application. Tu ne sauras pas qui demande, c'est le jeu.`,
         cta: "Répondre",
       },
@@ -101,6 +104,7 @@ export default api({
       path: memberPath(event.id, event.inviteCode, asker.claimToken, "/tirage"),
       push: { title: "Ta question a une réponse", body: `Elle t'attend dans « ${event.name} ». Ouvre ton paquet pour la lire, à l'abri des regards.` },
       mail: {
+        occasion: event.occasion,
         subject: `Ta question a une réponse · « ${event.name} »`,
         title: "Ta question a une réponse",
         body: `Elle t'attend dans <b>${escapeHtml(event.name)}</b>. Ouvre ton paquet pour la lire, à l'abri des regards.`,

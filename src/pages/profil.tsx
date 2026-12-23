@@ -7,11 +7,13 @@ import { Avatar, Btn, Card, Confirm, Field, Input, LoadError, Spinner, Toggle, a
 import { PushToggle } from "@/components/pwa/Reminders";
 import { disablePush } from "@/components/pwa/usePush";
 import { toast } from "@/hooks/use-toast";
+import { useMood } from "@/components/pwa/mood";
 
 interface Me { name: string | null; email: string | null; nickname: string | null; displayName: string; guest: boolean; personalLink: string | null; avatar: string | null; notifyEmail: boolean }
-const AVATARS = ["🎅", "🤶", "🦌", "⛄", "🧝", "🎄", "🐧", "🍪"];
+const AVATARS = { noel: ["🎅", "🤶", "🦌", "⛄", "🧝", "🎄", "🐧", "🍪"], fete: ["🎈", "🪩", "🦊", "🐙", "🌻", "🍉", "🐧", "🍪"] };
 
 export default function Profil() {
+  const mood = useMood();
   const { data, loading, failed, reload } = useApi<Me>("/api/v2/me");
   const [f, setF] = useState<Partial<Me>>({});
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -82,7 +84,7 @@ export default function Profil() {
             </div>
           </div>
           <div role="group" aria-label="Ou choisir un avatar" className="grid grid-cols-8 gap-1.5 sm:gap-3">
-            {AVATARS.map((a) => (
+            {AVATARS[mood].map((a) => (
               <button type="button" aria-label={`Avatar ${a}`} aria-pressed={f.avatar === a} key={a} onClick={() => setF({ ...f, avatar: f.avatar === a ? null : a })} className={`flex aspect-square items-center justify-center rounded-full text-[22px] transition sm:text-[30px] ${f.avatar === a ? "bg-santa-pink ring-[3px] ring-santa-red" : "bg-santa-blush hover:bg-santa-pink"}`}>{a}</button>
             ))}
           </div>

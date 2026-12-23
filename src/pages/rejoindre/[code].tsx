@@ -10,12 +10,13 @@ import { Gift3D } from "@/components/pwa/Gift3D";
 import { Seo } from "@/components/pwa/Seo";
 import { Btn, Confirm, Field, LoadError, Spinner, TextArea, apiCall, btnClass, useApi } from "@/components/pwa/ui";
 import { formatBudget, formatDate } from "@/lib/secret-santa/format";
-import { paperFor } from "@/lib/secret-santa/papers";
+import { isLight, paperFor } from "@/lib/secret-santa/papers";
 import { previewFacts, previewSelect } from "@/lib/secret-santa/preview";
 import prisma from "../../../prisma/prisma";
+import { moodOf, WORDS, type Occasion } from "@/lib/secret-santa/occasions";
 
 interface Invite {
-  id: string; name: string; imageUrl: string | null; description: string | null; organizerName: string; exchangeDate: string; signupDeadline: string | null;
+  id: string; name: string; imageUrl: string | null; occasion: Occasion; description: string | null; organizerName: string; exchangeDate: string; signupDeadline: string | null;
   budgetMin: number | null; budgetMax: number | null; currency: string; location: string | null; isRemote: boolean;
   status: string; joinedCount: number; invitedAs: string | null; isMyLink: boolean; taken: boolean; alreadyJoined: boolean;
 }
@@ -115,18 +116,19 @@ export default function Rejoindre({ meta }: PageProps) {
   );
 
   const paper = paperFor(data);
-  const light = paper.ink === "#3d0511";
+  const light = isLight(paper);
   const open = data.status === "OPEN";
-  const go = open ? "Je joue" : data.status === "DONE" ? "Découvrir mon Secret Santa" : "Ouvrir mon paquet";
+  const { santa } = WORDS[moodOf(data.occasion)];
+  const go = open ? "Je joue" : data.status === "DONE" ? `Découvrir mon ${santa}` : "Ouvrir mon paquet";
   const textLink = "inline-flex min-h-11 items-center font-bold underline underline-offset-4";
-  const hint = open && <div className="mb-4 max-w-lg rounded-[24px] bg-white p-4 text-santa-ink"><Field label="Un indice pour ton Secret Santa ?" hint="Facultatif. Seule la personne qui te tire le lira."><TextArea rows={2} maxLength={1000} value={prefs} onChange={(e) => setPrefs(e.target.value)} placeholder="Du thé, des livres, surtout pas de bougies" /></Field></div>;
+  const hint = open && <div className="mb-4 max-w-lg rounded-[24px] bg-white p-4 text-santa-ink"><Field label={`Un indice pour ton ${santa} ?`} hint="Facultatif. Seule la personne qui te tire le lira."><TextArea rows={2} maxLength={1000} value={prefs} onChange={(e) => setPrefs(e.target.value)} placeholder="Du thé, des livres, surtout pas de bougies" /></Field></div>;
   const login = `/connexion?callbackUrl=${encodeURIComponent(router.asPath)}`;
   const cta = light ? "primary" as const : "cream" as const;
 
   return (
     <>
       <InviteMetadata meta={meta} />
-      <AppShell publicPage top={
+      <AppShell mood={moodOf(data.occasion)} publicPage top={
         <section className="flex min-h-[100dvh] flex-col overflow-hidden px-5 pb-8 pt-[calc(1rem+env(safe-area-inset-top))]" style={{ background: paper.ground, color: paper.ink }}>
           <Link href="/" className="inline-flex min-h-11 items-center self-start font-display text-[22px]">Secret Santa</Link>
           <div className="mx-auto grid w-full max-w-6xl flex-1 items-center lg:grid-cols-2 lg:gap-10">

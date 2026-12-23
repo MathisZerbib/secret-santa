@@ -73,10 +73,10 @@ type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   loading?: boolean;
 };
 const VARIANTS: Record<NonNullable<BtnProps["variant"]>, string> = {
-  primary: "stitch bg-santa-red text-white hover:bg-[#b80e23]",
+  primary: "stitch bg-santa-red text-white hover:bg-santa-redder",
   green: "stitch bg-santa-green text-white hover:bg-santa-pine",
   cream: "stitch bg-santa-cream text-santa-red hover:bg-white",
-  ink: "stitch bg-santa-ink text-santa-cream hover:bg-[#55091a]",
+  ink: "stitch bg-santa-ink text-santa-cream hover:bg-santa-inker",
   secondary: "bg-white text-santa-ink ring-1 ring-inset ring-santa-ink/15 hover:ring-santa-ink/40",
   ghost: "text-santa-red hover:bg-santa-red/[0.07]",
   danger: "bg-white text-santa-red ring-1 ring-inset ring-santa-red/30 hover:bg-santa-red/[0.06]",
@@ -161,7 +161,7 @@ export function LoadError({ onRetry, denied }: { onRetry: () => void; denied?: b
 
 export { Spinner } from "./Spinner";
 
-const TONES = ["#cf1129", "#0f5a3c", "#8c0a1b", "#c2410c", "#0a3d2a", "#a3225a"];
+const TONES = ["rgb(var(--s-red))", "rgb(var(--s-green))", "rgb(var(--s-dark))", "#c2410c", "rgb(var(--s-pine))", "#a3225a"];
 export function Avatar({ name, src, size = 44, className }: { name: string; src?: string | null; size?: number; className?: string }) {
   const tone = TONES[Array.from(name).reduce((a, c) => a + c.charCodeAt(0), 0) % TONES.length];
   const box = cn("inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full", className);
@@ -169,7 +169,7 @@ export function Avatar({ name, src, size = 44, className }: { name: string; src?
     // eslint-disable-next-line @next/next/no-img-element
     return <img src={src} alt="" referrerPolicy="no-referrer" width={size} height={size} className={cn(box, "object-cover")} style={{ width: size, height: size }} />;
   return (
-    <span aria-hidden className={cn(box, "font-display text-white")} style={{ width: size, height: size, background: src ? "#ffc4cf" : tone, fontSize: size * (src ? 0.55 : 0.46) }}>
+    <span aria-hidden className={cn(box, "font-display text-white")} style={{ width: size, height: size, background: src ? "rgb(var(--s-pink))" : tone, fontSize: size * (src ? 0.55 : 0.46) }}>
       {src || name.trim().charAt(0).toUpperCase()}
     </span>
   );

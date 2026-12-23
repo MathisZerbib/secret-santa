@@ -103,6 +103,7 @@ async function tellPeople(eventId: string, affected: string[], leaver: string | 
       path: memberPath(event.id, event.inviteCode, p.claimToken, "/tirage"),
       push: { title: "Ton paquet a changé", body: `Quelqu'un ne participe plus à « ${event.name} ». Ouvre ton nouveau paquet pour savoir à qui tu offres.` },
       mail: {
+        occasion: event.occasion,
         subject: `🎁 Ton paquet a changé dans « ${event.name} »`,
         title: "Un nouveau paquet t'attend",
         body: `Quelqu'un ne participe plus à <b>${escapeHtml(event.name)}</b>, et ton tirage a dû être refait. Oublie le prénom d'avant : ouvre ton nouveau paquet pour savoir à qui tu offres.`,
@@ -116,6 +117,7 @@ async function tellPeople(eventId: string, affected: string[], leaver: string | 
       path: `/evenements/${event.id}`,
       push: { title: `${leaver} ne participe plus`, body: `« ${event.name} ». ${next}` },
       mail: {
+        occasion: event.occasion,
         subject: `${leaver} ne participe plus à « ${event.name} »`,
         title: `${leaver} ne participe plus`,
         body: `${escapeHtml(leaver)} vient de quitter <b>${escapeHtml(event.name)}</b>. ${next}`,

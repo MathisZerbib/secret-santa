@@ -109,11 +109,21 @@ enum GiftCategory {
   OTHER
 }
 
+// Ce que le groupe fête : donne l'ambiance (Noël ou hors Noël) et les mots de l'app.
+enum Occasion {
+  NOEL
+  ANNIVERSAIRE
+  DEPART
+  COLLEGUES
+  FETE
+}
+
 model Event {
   id                   String        @id @default(cuid())
   name                 String        @db.VarChar(120)
   description          String?
   type                 EventType     @default(FRIENDS)
+  occasion             Occasion      @default(NOEL)
   imageUrl             String?
   exchangeDate         DateTime
   signupDeadline       DateTime?

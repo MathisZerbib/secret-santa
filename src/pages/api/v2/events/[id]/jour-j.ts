@@ -14,7 +14,7 @@ export default api({
   GET: async (req, res) => {
     const user = await requireUser(req, res);
     const { event, me, isOrganizer } = await loadEventFor(String(req.query.id), user.id);
-    const base = { event: { id: event.id, name: event.name, imageUrl: event.imageUrl, exchangeDate: event.exchangeDate, organizerName: displayName(event.organizer) }, isOrganizer };
+    const base = { event: { id: event.id, name: event.name, imageUrl: event.imageUrl, occasion: event.occasion, exchangeDate: event.exchangeDate, organizerName: displayName(event.organizer) }, isOrganizer };
     if (!isUnveiled(event)) return { ...base, unveiled: false };
     const mine = me && (await received(me.id));
     const open = !mine || !!mine.unveiledAt;
@@ -68,6 +68,7 @@ export default api({
         path: memberPath(event.id, event.inviteCode, mine.giver.claimToken, "/jour-j"),
         push: { title: `${me.displayName} te dit merci`, body: thanks ? `« ${thanks} »` : "Une photo de ton cadeau t'attend." },
         mail: {
+          occasion: event.occasion,
           subject: `💌 ${me.displayName} te dit merci`,
           title: `${me.displayName} te dit merci`,
           body: `${thanks ? `« ${escapeHtml(thanks).replace(/\r\n|\r|\n/g, "<br/>")} »` : "Une photo de ton cadeau t'attend."}<br/><br/>${escapeHtml(event.name)}`,

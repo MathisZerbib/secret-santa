@@ -1,6 +1,7 @@
 import { formatBudget } from "./format";
+import type { Occasion } from "./occasions";
 
-interface CalendarEvent { id: string; name: string; description: string | null; exchangeDate: string; budgetMin: number | null; budgetMax: number | null; currency: string; location: string | null }
+interface CalendarEvent { id: string; name: string; occasion: Occasion; description: string | null; exchangeDate: string; budgetMin: number | null; budgetMax: number | null; currency: string; location: string | null }
 
 const esc = (v: string) => v.replace(/\\/g, "\\\\").replace(/\r?\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
 const day = (d: Date) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
@@ -15,7 +16,7 @@ export function calendarFile(e: CalendarEvent, url: string, now = new Date()): s
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Secret Santa//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "BEGIN:VEVENT",
     `UID:${e.id}@secret-santa`, `DTSTAMP:${now.toISOString().replace(/[-:]|\.\d{3}/g, "")}`,
     `DTSTART;VALUE=DATE:${day(start)}`, `DTEND;VALUE=DATE:${day(end)}`,
-    `SUMMARY:${esc(`Secret Santa : ${e.name}`)}`, `DESCRIPTION:${esc(description)}`,
+    `SUMMARY:${esc(`${e.occasion === "NOEL" ? "Secret Santa" : "Échange de cadeaux"} : ${e.name}`)}`, `DESCRIPTION:${esc(description)}`,
     ...(e.location ? [`LOCATION:${esc(e.location)}`] : []), `URL:${url}`, "END:VEVENT", "END:VCALENDAR",
   ].join("\r\n");
 }

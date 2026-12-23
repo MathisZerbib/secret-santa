@@ -1,6 +1,6 @@
 import { useEffect, useRef, type PointerEvent } from "react";
 import { GiftRenderer, giftRenderer, type GiftPose } from "@/lib/secret-santa/giftRenderer";
-import type { GiftPaper } from "@/lib/secret-santa/papers";
+import { festive, type GiftPaper } from "@/lib/secret-santa/papers";
 import { PaperStorm, buzz, clamp, easeOut, fitCanvas, iris, isCalm, mix, smooth } from "@/lib/secret-santa/stage";
 import { giftIntro } from "./useGiftMotion";
 
@@ -229,7 +229,7 @@ export function useUnwrap(options: Options) {
       if (calm) veil.style.visibility = "hidden";
       else if (act === "closed") iris(veil, st.px, st.py, u < 0.01 ? far + 1 : mix(S * 1.15, far, (1 - smooth(u)) ** 1.6), far);
       else if (act === "hush") iris(veil, st.px, st.py, S * (mix(1.15, 0.86, easeOut(hush / HUSH)) + 0.07 * beat(hush)), far);
-      else iris(veil, st.px, st.py, S * 0.86 + (far * 1.05) * easeOut(since / 0.62) ** 1.15, far, [paper.accent, "#f5b83d", "#cf1129"]);
+      else iris(veil, st.px, st.py, S * 0.86 + (far * 1.05) * easeOut(since / 0.62) ** 1.15, far, [paper.accent, ...festive(paper).veil]);
       if (shaker.current) {
         const k = act === "open" && !calm ? 15 * Math.exp(-5.5 * since) : 0;
         shaker.current.style.transform = k > 0.2 ? `translate(${(Math.sin(now * 58) * k).toFixed(1)}px,${(Math.cos(now * 47) * k).toFixed(1)}px) rotate(${(Math.sin(now * 39) * k * 0.05).toFixed(3)}deg)` : "";

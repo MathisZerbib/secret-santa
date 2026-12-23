@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import type { GiftPaper } from "@/lib/secret-santa/papers";
+import { festive, type GiftPaper } from "@/lib/secret-santa/papers";
 import { cn } from "@/lib/utils";
 import { useGiftMotion, type GiftMove } from "./useGiftMotion";
 
@@ -31,7 +31,7 @@ export function Gift3D({ paper, size: W, open, shake, turnable, move = "sway", a
       className={cn("gift", shake && "gift--shake", turnable && "cursor-grab touch-pan-y active:cursor-grabbing", className)}
       style={{ width: W * 1.56, height: W * 1.74, viewTransitionName: hero ? "paquet" : undefined }}
     >
-      <div ref={shadow} aria-hidden className="gift__shadow" style={{ position: "absolute", left: "8%", right: "8%", bottom: "4%", height: "20%", borderRadius: "50%", background: "radial-gradient(closest-side,rgba(61,5,17,.42),rgba(61,5,17,0))" }} />
+      <div ref={shadow} aria-hidden className="gift__shadow" style={{ position: "absolute", left: "8%", right: "8%", bottom: "4%", height: "20%", borderRadius: "50%", background: "radial-gradient(closest-side,rgb(var(--s-ink)/.42),rgb(var(--s-ink)/0))" }} />
       <canvas ref={canvas} aria-hidden width={1} height={1} className="gift__canvas" />
       {/* Appareil sans WebGL : l'image du paquet, sans mouvement. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -45,7 +45,7 @@ export function Gift3D({ paper, size: W, open, shake, turnable, move = "sway", a
 
 /** Pluie de chutes de papier aux couleurs du groupe. */
 export function Scraps({ paper, count = 46 }: { paper: GiftPaper; count?: number }) {
-  const colors = [paper.accent, "#cf1129", "#fff7ea", "#f5b83d", "#ffc4cf", "#0f5a3c"];
+  const colors = [paper.accent, ...festive(paper).scraps];
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
       {Array.from({ length: count }, (_, i) => {

@@ -9,10 +9,11 @@ import { Btn, Empty, LoadError, Spinner, apiCall, useApi } from "@/components/pw
 import { WishItem, WishTag } from "@/components/pwa/Wishes";
 import { formatBudget, formatDate } from "@/lib/secret-santa/format";
 import { paperFor } from "@/lib/secret-santa/papers";
+import { moodOf, type Occasion } from "@/lib/secret-santa/occasions";
 
 interface Mine {
   drawn: boolean;
-  event: { id: string; name: string; imageUrl: string | null; exchangeDate: string };
+  event: { id: string; name: string; imageUrl: string | null; occasion: Occasion; exchangeDate: string };
   assignment?: {
     revealedAt: string | null; remade?: boolean;
     receiver: { displayName: string; avatar: string | null; giftPreferences: string | null; hasAccount: boolean };
@@ -35,9 +36,9 @@ export default function Tirage() {
   const back = `/evenements/${id}`;
   if (loading) return <AppShell back={back}><Spinner /></AppShell>;
   if (failed || !data) return <AppShell back={back}><LoadError onRetry={reload} denied={denied} /></AppShell>;
-  if (!data.drawn) return <AppShell back={back}><Empty art="clochettes" title="Pas encore tiré" text="Dès que le tirage est lancé, ton paquet apparaît ici." /></AppShell>;
+  if (!data.drawn) return <AppShell mood={moodOf(data.event.occasion)} back={back}><Empty art="clochettes" title="Pas encore tiré" text="Dès que le tirage est lancé, ton paquet apparaît ici." /></AppShell>;
   const a = data.assignment;
-  if (!a) return <AppShell back={back}><Empty art="galet-flocon" title="Tu ne fais pas partie de ce tirage" /></AppShell>;
+  if (!a) return <AppShell mood={moodOf(data.event.occasion)} back={back}><Empty art="galet-flocon" title="Tu ne fais pas partie de ce tirage" /></AppShell>;
 
   const name = a.receiver.displayName;
   const { budget } = data;
@@ -59,7 +60,7 @@ export default function Tirage() {
   );
 
   return (
-    <AppShell title={data.event.name} top={scene}>
+    <AppShell mood={moodOf(data.event.occasion)} title={data.event.name} top={scene}>
       {open && (
         <section ref={wishes} className="scroll-mt-6 pt-10 md:scroll-mt-20">
           <h2 className="font-display text-[clamp(2rem,6vw,3.25rem)] leading-none">De quoi {name} a envie</h2>

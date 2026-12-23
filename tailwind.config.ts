@@ -14,17 +14,20 @@ const config: Config = {
   			display: ['var(--font-display)', 'Georgia', 'serif']
   		},
   		colors: {
+  			// Valeurs dans globals.css : elles changent avec l'ambiance (data-mood). Hors Noël, « red » est cobalt et « green » canard.
   			santa: {
-  				red: '#cf1129',
-  				dark: '#8c0a1b',
-  				ink: '#3d0511',
-  				cream: '#fff7ea',
-  				green: '#0f5a3c',
-  				pine: '#0a3d2a',
-  				pink: '#ffc4cf',
-  				blush: '#ffe9ec',
-  				gold: '#f5b83d',
-  				butter: '#ffdf8e'
+  				red: 'rgb(var(--s-red) / <alpha-value>)',
+  				redder: 'rgb(var(--s-redder) / <alpha-value>)',
+  				dark: 'rgb(var(--s-dark) / <alpha-value>)',
+  				ink: 'rgb(var(--s-ink) / <alpha-value>)',
+  				inker: 'rgb(var(--s-inker) / <alpha-value>)',
+  				cream: 'rgb(var(--s-cream) / <alpha-value>)',
+  				green: 'rgb(var(--s-green) / <alpha-value>)',
+  				pine: 'rgb(var(--s-pine) / <alpha-value>)',
+  				pink: 'rgb(var(--s-pink) / <alpha-value>)',
+  				blush: 'rgb(var(--s-blush) / <alpha-value>)',
+  				gold: 'rgb(var(--s-gold) / <alpha-value>)',
+  				butter: 'rgb(var(--s-butter) / <alpha-value>)'
   			},
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',

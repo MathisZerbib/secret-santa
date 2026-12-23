@@ -2,6 +2,7 @@ import NextAuth, { NextAuthOptions } from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
 import EmailProvider from "next-auth/providers/email";
 import AppleProvider from "next-auth/providers/apple";
+import { seasonMood } from "@/lib/secret-santa/occasions";
 import { sendMail } from "@/lib/secret-santa/mail";
 import { Adapter } from "next-auth/adapters";
 import prisma from "../../../../prisma/prisma";
@@ -23,7 +24,8 @@ export const authOptions: NextAuthOptions = {
 			async sendVerificationRequest({ identifier, url }) {
 				const sent = await sendMail({
 					to: identifier,
-					subject: "🎅 Ton lien de connexion Secret Santa",
+					occasion: seasonMood() === "noel" ? "NOEL" : "FETE",
+					subject: "🎁 Ton lien de connexion Secret Santa",
 					title: "Connexion à Secret Santa",
 					body: "Clique sur le bouton ci-dessous pour te connecter. Ce lien est valable 24 heures.",
 					cta: { label: "Me connecter", href: url },

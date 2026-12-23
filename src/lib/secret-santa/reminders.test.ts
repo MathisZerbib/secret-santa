@@ -43,7 +43,7 @@ test("un nouveau tirage ou une nouvelle date redonne droit au rappel", () => {
 });
 
 test("tout tient dans un seul message", () => {
-  const event = { name: "Famille", exchangeDate: christmas, location: "Lyon" };
+  const event = { name: "Famille", occasion: "NOEL" as const, exchangeDate: christmas, location: "Lyon" };
   const all = reminderMessage(["paquet", "echange", "envies"], event, false, at("2026-12-23T09:00:00Z"));
   assert.equal(all.target, "tirage");
   assert.equal(all.lines.length, 3);

@@ -6,13 +6,14 @@ import { Ribbon, Thanks } from "@/components/pwa/Souvenirs";
 import { Unwrap } from "@/components/pwa/Unwrap";
 import { Avatar, Btn, Empty, LoadError, Spinner, apiCall, btnClass, useApi } from "@/components/pwa/ui";
 import { formatDate } from "@/lib/secret-santa/format";
-import { paperFor } from "@/lib/secret-santa/papers";
+import { isLight, paperFor } from "@/lib/secret-santa/papers";
 import type { Souvenir } from "@/lib/secret-santa/souvenirs";
 import { cn } from "@/lib/utils";
+import { moodOf, WORDS, type Occasion } from "@/lib/secret-santa/occasions";
 
 interface Face { id: string; name: string; avatar: string | null }
 interface Day {
-  event: { id: string; name: string; imageUrl: string | null; exchangeDate: string; organizerName: string };
+  event: { id: string; name: string; imageUrl: string | null; occasion: Occasion; exchangeDate: string; organizerName: string };
   isOrganizer: boolean;
   unveiled: boolean;
   mine?: { open: boolean; candidates: Face[] } | null;
@@ -36,10 +37,11 @@ export default function JourJ() {
   if (loading) return <AppShell back={back}><Spinner /></AppShell>;
   if (failed || !data) return <AppShell back={back}><LoadError onRetry={reload} denied={denied} /></AppShell>;
   const { event } = data;
-  if (!data.unveiled) return <AppShell back={back}><Empty art="clochettes" title="Le secret tient encore" text={`${data.isOrganizer ? "Tu pourras le lever" : `${event.organizerName} le lèvera`} le jour de l'échange, une fois tous les cadeaux ouverts.`} /></AppShell>;
+  if (!data.unveiled) return <AppShell mood={moodOf(event.occasion)} back={back}><Empty art="clochettes" title="Le secret tient encore" text={`${data.isOrganizer ? "Tu pourras le lever" : `${event.organizerName} le lèvera`} le jour de l'échange, une fois tous les cadeaux ouverts.`} /></AppShell>;
 
+  const santaWord = WORDS[moodOf(event.occasion)].santa;
   const paper = paperFor(event);
-  const light = paper.ink === "#3d0511";
+  const light = isLight(paper);
   const cta = light ? "primary" as const : "cream" as const;
   const mine = data.souvenirs?.find((s) => s.mine);
   const guessing = data.mine && !data.mine.open && !bet;
@@ -72,7 +74,7 @@ export default function JourJ() {
   else if (live) top = (
     <Unwrap
       paper={paper} name={santa?.name ?? "…"} avatar={santa?.avatar ?? null} back={back} again={false}
-      note={!picked ? "Ton Secret Santa, depuis le début." : santa?.right ? "Bien vu, tu l'avais deviné." : `Tu pensais à ${picked.name}. Bien caché !`}
+      note={!picked ? `Ton ${santaWord}, depuis le début.` : santa?.right ? "Bien vu, tu l'avais deviné." : `Tu pensais à ${picked.name}. Bien caché !`}
       words={{ title: "C'était qui ?", text: picked ? `Tu paries sur ${picked.name}. Tire sur le ruban.` : "Tire sur le ruban pour savoir.", lead: "C'était", next: "Dire merci" }}
       onReveal={async () => {
         const r = await apiCall<{ name: string; avatar: string | null; right: boolean }>(api, { method: "POST", body: { action: "open", guessId: picked?.id } });
@@ -90,7 +92,7 @@ export default function JourJ() {
         <div className="settle mt-7 flex flex-wrap items-center gap-x-8 gap-y-5">
           {mine && <Avatar name={mine.giver.name} src={mine.giver.avatar} size={112} className="ring-[7px] ring-white" />}
           <div className="min-w-0">
-            <p className="text-[19px] font-bold">{mine ? "Ton Secret Santa, c'était" : formatDate(event.exchangeDate)}</p>
+            <p className="text-[19px] font-bold">{mine ? `Ton ${santaWord}, c'était` : formatDate(event.exchangeDate)}</p>
             <h1 className="mt-1 break-words font-display text-[clamp(3.2rem,14vw,7rem)] leading-[0.9]">{mine ? mine.giver.name : "Les souvenirs"}</h1>
           </div>
         </div>
@@ -101,7 +103,7 @@ export default function JourJ() {
   const items = data.souvenirs;
   const right = items?.filter((s) => s.guessedRight).length ?? 0;
   return (
-    <AppShell title={event.name} top={top}>
+    <AppShell mood={moodOf(event.occasion)} title={event.name} top={top}>
       {items && !guessing && (!live || shown) && (
         <div ref={below} className="scroll-mt-4 pt-8 md:scroll-mt-20 md:pt-12">
           <div className={cn("grid items-start gap-10", mine && "lg:grid-cols-[1fr_1.1fr] lg:gap-14")}>

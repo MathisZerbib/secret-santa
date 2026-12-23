@@ -120,7 +120,7 @@ void main() {
 const FRAG = `
 precision highp float;
 varying vec3 vNor, vPos, vEye; varying vec2 vUv;
-uniform int uMat; uniform sampler2D uTex; uniform vec2 uTile; uniform vec3 uCam; uniform float uGlow;
+uniform int uMat; uniform sampler2D uTex; uniform vec2 uTile; uniform vec3 uCam; uniform float uGlow; uniform vec3 uDeep, uBody, uSheen, uShade;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 void main() {
   vec3 N = normalize(vNor); if (!gl_FrontFacing && uMat == 3) N = -N;
@@ -138,14 +138,13 @@ void main() {
     vec3 hit = vPos + d * k;
     float depth = (hit.y + half_.y) / (2.0 * half_.y);
     float side = t.x < t.z ? 0.82 : 1.0;
-    col = mix(vec3(0.17, 0.01, 0.04), vec3(0.64, 0.06, 0.14), smoothstep(-0.1, 1.05, depth)) * side;
+    col = mix(uDeep * 0.56, uBody * 0.8, smoothstep(-0.1, 1.05, depth)) * side;
     col = mix(col, mix(vec3(1.0, 0.95, 0.76), vec3(0.98, 0.70, 0.22), depth) * (0.4 + 0.6 * side), uGlow);
   } else if (uMat == 3 || uMat == 1 || uMat == 4) {
     // Velours : ombre douce, reflet rasant, grain, et une couture le long des bords.
     float wrap = clamp(nd * 0.62 + 0.38, 0.0, 1.0);
-    vec3 deep = vec3(0.30, 0.012, 0.055), body = vec3(0.80, 0.055, 0.145), sheen = vec3(1.0, 0.46, 0.50);
-    col = mix(deep, body, smoothstep(0.0, 0.85, wrap));
-    col += sheen * (pow(1.0 - nv, 3.0) * 0.30 * wrap + pow(max(nd, 0.0), 6.0) * 0.13);
+    col = mix(uDeep, uBody, smoothstep(0.0, 0.85, wrap));
+    col += uSheen * (pow(1.0 - nv, 3.0) * 0.30 * wrap + pow(max(nd, 0.0), 6.0) * 0.13);
     col *= 0.965 + 0.07 * hash(floor(vPos.xz * 420.0) + floor(vPos.y * 420.0));
     if (uMat >= 3) {
       bool tail = vUv.x > 1.5; float s = tail ? vUv.x - 2.0 : vUv.x; float e = abs(vUv.y - 0.5);
@@ -158,7 +157,7 @@ void main() {
   } else {
     vec3 paper = texture2D(uTex, vUv / uTile + 0.5).rgb;
     float lit = 0.70 + 0.40 * nd;
-    col = mix(paper * vec3(0.62, 0.40, 0.46), paper, clamp(lit, 0.0, 1.0));
+    col = mix(paper * uShade, paper, clamp(lit, 0.0, 1.0));
     col *= clamp(lit + 0.24, 0.45, 1.06);
     vec3 h = normalize(L + V);
     col += pow(max(dot(N, h), 0.0), 28.0) * 0.16;
@@ -247,7 +246,7 @@ export class GiftRenderer {
     this.use(this.fixed);
     gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, i, gl.STATIC_DRAW);
-    for (const name of ["uModel", "uRoom", "uView", "uSoft", "uBow", "uShift", "uUntie", "uGlow", "uMat", "uTex", "uTile", "uCam"]) this.u[name] = gl.getUniformLocation(prog, name);
+    for (const name of ["uModel", "uRoom", "uView", "uSoft", "uBow", "uShift", "uUntie", "uGlow", "uMat", "uTex", "uTile", "uCam", "uDeep", "uBody", "uSheen", "uShade"]) this.u[name] = gl.getUniformLocation(prog, name);
     gl.enable(gl.DEPTH_TEST);
     // Tous les motifs d'un coup : aucun paquet n'apparaît d'abord uni.
     PAPERS.forEach((p) => this.paper(p));
@@ -377,11 +376,22 @@ export class GiftRenderer {
     this.use(this.fixed);
   }
 
+  /** Velours du ruban, et ombre du papier. Vaut aussi pour le ruban libre, dessiné après son paquet. */
+  private velvet(p: GiftPaper) {
+    const c = p.ribbon && [1, 3, 5].map((k) => parseInt(p.ribbon!.slice(k, k + 2), 16) / 255);
+    const set = (name: string, v: number[]) => this.gl.uniform3f(this.u[name], v[0], v[1], v[2]);
+    set("uDeep", c ? c.map((v) => v * 0.36) : [0.3, 0.012, 0.055]);
+    set("uBody", c || [0.8, 0.055, 0.145]);
+    set("uSheen", c ? c.map((v) => v + (1 - v) * 0.45) : [1, 0.46, 0.5]);
+    set("uShade", p.mood === "fete" ? [0.5, 0.47, 0.62] : [0.62, 0.4, 0.46]);
+  }
+
   private gift(p: GiftPaper, pose: GiftPose, view: GiftView, shift: number) {
     const gl = this.gl;
     const { tex, aspect } = this.paper(p);
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.uniform2f(this.u.uTile, p.scale, p.scale * aspect);
+    this.velvet(p);
     this.frame(view, shift);
     gl.uniform1f(this.u.uGlow, pose.glow ?? 0);
 

@@ -1,4 +1,4 @@
-import type { GiftPaper } from "./papers";
+import { festive, type GiftPaper } from "./papers";
 
 /** Outils de mise en scène du tirage : chutes de papier, rideau rond, lettres qui sautent, vibrations. */
 
@@ -29,7 +29,7 @@ export class PaperStorm {
   /** Versos, dans l'ombre. */
   private backs: HTMLCanvasElement[] = [];
   private dirty = false;
-  constructor(private cv: HTMLCanvasElement, paper: GiftPaper) {
+  constructor(private cv: HTMLCanvasElement, private paper: GiftPaper) {
     const cut = (w: number, h: number, paint: (c: CanvasRenderingContext2D) => void) => {
       const k = document.createElement("canvas");
       k.width = w; k.height = h;
@@ -38,7 +38,7 @@ export class PaperStorm {
       this.kinds.push(k);
       return k;
     };
-    for (const color of [paper.accent, "#cf1129", "#fff7ea", "#f5b83d", "#ffc4cf", "#0f5a3c"]) cut(28, 44, (c) => { c.fillStyle = color; c.fillRect(0, 0, 28, 44); });
+    for (const color of [paper.accent, ...festive(paper).scraps]) cut(28, 44, (c) => { c.fillStyle = color; c.fillRect(0, 0, 28, 44); });
     // Un vrai morceau du papier du groupe, bord cranté.
     const img = new Image();
     const patterned = [0, 1].map(() => cut(72, 60, (c) => { c.fillStyle = paper.base; c.fillRect(0, 0, 72, 60); }));
@@ -54,7 +54,7 @@ export class PaperStorm {
     img.src = paper.image.slice(5, -2);
     // Étoile dorée découpée.
     cut(56, 56, (c) => {
-      c.fillStyle = "#f5b83d";
+      c.fillStyle = festive(paper).star;
       c.beginPath();
       for (let i = 0; i < 10; i++) { const r = i % 2 ? 12 : 27; const a = (i * Math.PI) / 5 - Math.PI / 2; c.lineTo(28 + Math.cos(a) * r, 28 + Math.sin(a) * r); }
       c.fill();
@@ -70,7 +70,7 @@ export class PaperStorm {
     const c = k.getContext("2d")!;
     c.drawImage(face, 0, 0);
     c.globalCompositeOperation = "source-atop";
-    c.fillStyle = "rgba(140,10,27,.24)";
+    c.fillStyle = festive(this.paper).back;
     c.fillRect(0, 0, k.width, k.height);
     return (this.backs[kind] = k);
   }

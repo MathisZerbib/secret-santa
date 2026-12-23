@@ -1,66 +1,78 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import Head from "next/head";
 import Link from "next/link";
+import type { GetStaticProps } from "next";
 import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
 import ClickSpark, { type ClickSparkHandle } from "@/components/bits/ClickSpark";
 import { Gift3D, Scraps } from "@/components/pwa/Gift3D";
 import { Rising, Stagger, useSeen } from "@/components/pwa/motion";
+import { ServerMood, useMood, useSetMood } from "@/components/pwa/mood";
 import { PaperPicker } from "@/components/pwa/PaperPicker";
 import { Btn, Input, TextArea, btnClass } from "@/components/pwa/ui";
 import { Toy } from "@/components/pwa/Velvet";
 import { Seo } from "@/components/pwa/Seo";
 import { ParsedWishes, useSettledWishes } from "@/components/pwa/Wishes";
 import { daysUntil } from "@/lib/secret-santa/format";
-import { PAPERS, paperById } from "@/lib/secret-santa/papers";
+import { OCCASION, OCCASIONS, seasonMood, WORDS, type Mood } from "@/lib/secret-santa/occasions";
+import { festive, isLight, paperById, papersOf, PAPERS } from "@/lib/secret-santa/papers";
 
 const FAQ: Array<[string, string]> = [
   ["C'est vraiment gratuit ?", "Oui. Pas de version payante, pas de pub, pas de carte bancaire."],
   ["Et si quelqu'un n'a pas de compte ?", "Tu ajoutes son prénom, l'app te donne son lien personnel. Il ouvre son paquet et note ses envies avec, sans rien créer. Pratique pour les enfants et les grands-parents."],
   ["L'organisateur peut-il tricher ?", "Non. L'app montre à chacun son propre paquet et rien d'autre, même à la personne qui a créé le groupe."],
   ["On peut éviter que les couples se tirent ?", "Oui. Tu sépares deux personnes en deux clics. Si tes règles rendent le tirage impossible, l'app te dit lesquelles."],
-  ["On ne se voit pas à Noël, ça marche ?", "Oui. Coche « Échange à distance » et envoyez-vous les paquets par la poste."],
+  ["C'est seulement pour Noël ?", "Non. Anniversaire, pot de départ, fête entre collègues : tu dis ce que vous fêtez, l'app change de couleurs et de mots. Le tirage, lui, reste le même."],
+  ["On habite loin les uns des autres, ça marche ?", "Oui. Coche « Échange à distance » et envoyez-vous les paquets par la poste."],
 ];
 
 const NAMES = ["Léa", "Hugo", "Mamie Jo", "Inès", "Marc", "Camille"];
 
-export default function Landing() {
+/** Refaite au plus une fois par heure : la page change d'ambiance toute seule après Noël. */
+export const getStaticProps: GetStaticProps<{ mood: Mood }> = async () => ({ props: { mood: seasonMood() }, revalidate: 3600 });
+
+export default function Landing({ mood }: { mood: Mood }) {
+  useSetMood(mood);
   const { status } = useSession();
   const authed = status === "authenticated";
   return (
-    <div className="overflow-x-clip bg-santa-pink text-santa-ink">
-      <Head>
-        <title>Secret Santa : le tirage au sort de Noël, gratuit et vraiment secret</title>
-      </Head>
-      <Seo path="/" title="Secret Santa : qui offre à qui ? Mystère." description="Crée ton groupe, envoie le lien, lance le tirage. Gratuit, sans pub, et vraiment secret : même toi, tu ne sauras pas." />
-      <Hero authed={authed} />
-      <Reveal />
-      <Secret />
-      <WishesDemo />
-      <section className="bg-santa-cream pb-24 pt-20 md:pb-32 md:pt-28">
-        <div className="mx-auto grid max-w-6xl px-5 md:px-10 gap-10 lg:grid-cols-[1fr_1.3fr]">
-          <Rising lines={["Avant de te lancer"]} className="font-display text-[clamp(2.6rem,7vw,5rem)] leading-[0.95]" />
-          <Stagger>
-            {FAQ.map(([q, a]) => (
-              <details key={q} className="group border-b-2 border-dashed border-santa-ink/20 py-1">
-                <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 text-[19px] font-bold [&::-webkit-details-marker]:hidden">{q}<span aria-hidden className="text-[30px] font-normal leading-none text-santa-red transition-transform group-open:rotate-45">+</span></summary>
-                <p className="max-w-[56ch] pb-5 text-[18px] leading-relaxed">{a}</p>
-              </details>
-            ))}
-          </Stagger>
-        </div>
-      </section>
-      <Final authed={authed} />
-    </div>
+    <ServerMood.Provider value={mood}>
+      <div className="overflow-x-clip bg-santa-pink text-santa-ink">
+        <Head>
+          <title>{`Secret Santa : le tirage au sort de ${mood === "noel" ? "Noël" : "cadeaux"}, gratuit et vraiment secret`}</title>
+        </Head>
+        <Seo path="/" title="Secret Santa : qui offre à qui ? Mystère." description="Crée ton groupe, envoie le lien, lance le tirage. Gratuit, sans pub, et vraiment secret : même toi, tu ne sauras pas." image={mood === "noel" ? undefined : "/og/site-fete.jpg"} />
+        <Hero authed={authed} />
+        <Reveal />
+        <Secret />
+        <WishesDemo />
+        <section className="bg-santa-cream pb-24 pt-20 md:pb-32 md:pt-28">
+          <div className="mx-auto grid max-w-6xl px-5 md:px-10 gap-10 lg:grid-cols-[1fr_1.3fr]">
+            <Rising lines={["Avant de te lancer"]} className="font-display text-[clamp(2.6rem,7vw,5rem)] leading-[0.95]" />
+            <Stagger>
+              {FAQ.map(([q, a]) => (
+                <details key={q} className="group border-b-2 border-dashed border-santa-ink/20 py-1">
+                  <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 text-[19px] font-bold [&::-webkit-details-marker]:hidden">{q}<span aria-hidden className="text-[30px] font-normal leading-none text-santa-red transition-transform group-open:rotate-45">+</span></summary>
+                  <p className="max-w-[56ch] pb-5 text-[18px] leading-relaxed">{a}</p>
+                </details>
+              ))}
+            </Stagger>
+          </div>
+        </section>
+        <Final authed={authed} />
+      </div>
+    </ServerMood.Provider>
   );
 }
 
 function Hero({ authed }: { authed: boolean }) {
   const router = useRouter();
   const [name, setName] = useState("");
-  const [paperId, setPaperId] = useState("berlingot");
+  const mood = useMood();
+  const { example } = OCCASION[mood === "noel" ? "NOEL" : "ANNIVERSAIRE"];
+  const [paperId, setPaperId] = useState(papersOf(mood)[0].id);
   const paper = paperById(paperId) ?? PAPERS[0];
-  const light = paper.ink === "#3d0511";
+  const light = isLight(paper);
   const start = () => {
     const to = `/evenements/nouveau?${new URLSearchParams({ ...(name.trim() ? { name: name.trim() } : {}), paper: paperId })}`;
     void router.push(authed ? to : `/connexion?callbackUrl=${encodeURIComponent(to)}`);
@@ -77,16 +89,16 @@ function Hero({ authed }: { authed: boolean }) {
           <p className="mt-6 max-w-[38ch] text-[19px] leading-snug">Donne un nom à ton groupe, envoie le lien, lance le tirage. Chacun ouvre son paquet, personne ne voit celui des autres.</p>
           <form onSubmit={(e) => { e.preventDefault(); start(); }} className="mt-7 max-w-lg rounded-[30px] bg-white p-3 text-santa-ink">
             <div className="flex flex-col gap-2 sm:flex-row">
-              <Input aria-label="Nom de ton groupe" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder="Noël chez Mamie" className="flex-1 border-transparent bg-santa-blush" />
+              <Input aria-label="Nom de ton groupe" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} placeholder={example} className="flex-1 border-transparent bg-santa-blush" />
               <Btn type="submit">Créer mon groupe</Btn>
             </div>
-            <PaperPicker value={paperId} onChange={setPaperId} className="justify-between px-2 pb-1.5 pt-4 sm:justify-start sm:gap-4" />
+            <PaperPicker mood={mood} value={paperId} onChange={setPaperId} className="justify-between px-2 pb-1.5 pt-4 sm:justify-start sm:gap-4" />
           </form>
         </div>
         <div className="relative mt-4 flex justify-center lg:mt-0">
           <Gift3D hero paper={paper} size={210} turnable move="spin" className="lg:hidden" />
           <Gift3D hero paper={paper} size={350} turnable move="spin" className="hidden lg:block" />
-          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-[24%] flex justify-center"><div className="tag max-w-[74%]"><p className={`rotate-[-5deg] truncate rounded-[14px] px-5 py-3 font-display text-[22px] shadow-[0_10px_24px_-10px_rgba(61,5,17,.6)] lg:text-[28px] ${light ? "bg-santa-ink text-santa-cream" : "bg-santa-cream text-santa-ink"}`}>{name.trim() || "Noël chez Mamie"}</p></div></div>
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-[24%] flex justify-center"><div className="tag max-w-[74%]"><p className={`rotate-[-5deg] truncate rounded-[14px] px-5 py-3 font-display text-[22px] shadow-[0_10px_24px_-10px_rgb(var(--s-ink)/.6)] lg:text-[28px] ${light ? "bg-santa-ink text-santa-cream" : "bg-santa-cream text-santa-ink"}`}>{name.trim() || example}</p></div></div>
         </div>
       </div>
     </header>
@@ -109,7 +121,7 @@ function Reveal() {
     const loop = window.setInterval(() => { setTease(true); stop = window.setTimeout(() => setTease(false), 520); }, 3600);
     return () => { window.clearInterval(loop); window.clearTimeout(stop); setTease(false); };
   }, [seen, turn, state]);
-  const paper = paperById("sapins") ?? PAPERS[4];
+  const paper = papersOf(useMood())[4];
   const name = NAMES[turn % NAMES.length];
   const tap = () => {
     if (state === "shaking") return;
@@ -123,7 +135,7 @@ function Reveal() {
       <div aria-hidden className="pinked absolute inset-x-0 -top-[13px] bg-santa-green" />
       <div className="mx-auto grid max-w-6xl items-center gap-4 px-5 py-20 md:px-10 lg:grid-cols-2 lg:py-28">
         <div ref={box} className="flex justify-center">
-          <ClickSpark ref={spark} sparkColor={["#f5b83d", "#ffc4cf", "#fff7ea"]} sparkCount={16} sparkRadius={110} sparkSize={15} shape="star" duration={800} className="!h-auto !w-auto">
+          <ClickSpark ref={spark} sparkColor={festive(paper).scraps.slice(1, 4)} sparkCount={16} sparkRadius={110} sparkSize={15} shape="star" duration={800} className="!h-auto !w-auto">
             <button type="button" onClick={tap} aria-label={state === "open" ? "Refermer le paquet d'essai" : "Ouvrir le paquet d'essai"} className="rounded-[40px] outline-none focus-visible:ring-4 focus-visible:ring-santa-gold">
               <Gift3D paper={paper} size={220} shake={state === "shaking" || (tease && state === "closed")} open={state === "open"}>
                 <span className="block text-center font-display leading-[0.9] text-santa-cream" style={{ fontSize: name.length > 6 ? 58 : 82 }}>{name}</span>
@@ -143,6 +155,7 @@ function Reveal() {
 
 /** La liste des duos, caviardée : elle refuse de se laisser lire. */
 function Secret() {
+  const noel = useMood() === "noel";
   const [poked, setPoked] = useState<number | null>(null);
   const [tries, setTries] = useState(0);
   const [list, seen] = useSeen<HTMLUListElement>(0.4);
@@ -166,7 +179,7 @@ function Secret() {
               </li>
             ))}
           </ul>
-          <p aria-live="polite" className="mt-5 min-h-[1.6em] text-[17px] text-santa-pink">{tries === 0 ? "Vas-y, essaie de lire." : tries < 4 ? "Raté." : "Tu es du genre à secouer les paquets sous le sapin."}</p>
+          <p aria-live="polite" className="mt-5 min-h-[1.6em] text-[17px] text-santa-pink">{tries === 0 ? "Vas-y, essaie de lire." : tries < 4 ? "Raté." : `Tu es du genre à secouer les paquets ${noel ? "sous le sapin" : "en cachette"}.`}</p>
         </div>
       </div>
     </section>
@@ -176,6 +189,7 @@ function Secret() {
 const EXAMPLE = "un arbre à chat, une tomme de fromage, un masque FPV et un polar à 10 €";
 
 function WishesDemo() {
+  const { santa } = WORDS[useMood()];
   const [text, setText] = useState("");
   const [card, seen] = useSeen<HTMLDivElement>(0.35);
   const mine = useRef(false);
@@ -200,7 +214,7 @@ function WishesDemo() {
       <div className="mx-auto grid max-w-6xl items-center gap-10 px-5 py-20 md:px-10 lg:grid-cols-2 lg:py-28">
         <div className="lg:order-2">
           <Rising lines={["Fini, les bougies par défaut"]} className="font-display text-[clamp(2.8rem,8vw,5.6rem)] leading-[0.92]" />
-          <p className="mt-6 max-w-[42ch] text-[19px] leading-relaxed">Chacun écrit ses envies comme elles viennent. L&apos;app les trie, et ton Secret Santa réserve son idée sans que tu le saches.</p>
+          <p className="mt-6 max-w-[42ch] text-[19px] leading-relaxed">Chacun écrit ses envies comme elles viennent. L&apos;app les trie, et ton {santa} réserve son idée sans que tu le saches.</p>
           <div className="drift mt-8 hidden lg:block"><Toy name="botte" width={170} hang /></div>
         </div>
         <div ref={card} className="rounded-[32px] bg-white p-5 sm:p-7">
@@ -214,7 +228,36 @@ function WishesDemo() {
   );
 }
 
+const NEW_GROUP = "/evenements/nouveau";
+const signInTo = (authed: boolean, to: string) => (authed ? to : `/connexion?callbackUrl=${encodeURIComponent(to)}`);
+
 function Final({ authed }: { authed: boolean }) {
+  return (
+    <footer className="relative overflow-hidden bg-santa-red text-santa-cream">
+      <div className="mx-auto max-w-6xl px-5 pb-10 pt-20 text-center md:px-10 md:pt-28">
+        {useMood() === "noel" ? <Countdown authed={authed} /> : <Parties authed={authed} />}
+        <div aria-hidden className="mt-14 flex items-end justify-center gap-3 md:gap-14">
+          <Toy name="pain-epices" width={78} /><Toy name="sapin" width={140} delay={1} /><Toy name="bonhomme-neige" width={92} delay={2} />
+        </div>
+        <Link href="/confidentialite" className="mt-10 inline-flex min-h-11 items-center underline underline-offset-4">Conditions et confidentialité</Link>
+      </div>
+    </footer>
+  );
+}
+
+/** Hors Noël, pas de compte à rebours : chacun part de ce qu'il fête. */
+function Parties({ authed }: { authed: boolean }) {
+  return (
+    <>
+      <Rising lines={["Et vous,", "on fête quoi ?"]} className="font-display text-[clamp(3.2rem,13vw,9rem)] leading-[0.88]" />
+      <div className="mx-auto mt-10 flex max-w-3xl flex-wrap justify-center gap-3">
+        {OCCASIONS.filter((o) => o !== "NOEL").map((o) => <Link key={o} href={signInTo(authed, `${NEW_GROUP}?occasion=${o}`)} className={btnClass({ variant: "cream" })}>{OCCASION[o].label}</Link>)}
+      </div>
+    </>
+  );
+}
+
+function Countdown({ authed }: { authed: boolean }) {
   // Calculé dans le navigateur : la page est générée à l'avance, la date du serveur serait fausse.
   const [nights, setNights] = useState<number | null>(null);
   useEffect(() => {
@@ -234,17 +277,10 @@ function Final({ authed }: { authed: boolean }) {
     return () => window.clearTimeout(t);
   }, [seen, nights]);
   const shown = (nights ?? 0) + extra;
-  const to = "/evenements/nouveau";
   return (
-    <footer className="relative overflow-hidden bg-santa-red text-santa-cream">
-      <div className="mx-auto max-w-6xl px-5 pb-10 pt-20 text-center md:px-10 md:pt-28">
-        <p ref={count} className="font-display text-[clamp(3.4rem,14vw,10rem)] leading-[0.86]">{nights === 0 ? <>C&apos;est<br />Noël !</> : nights ? <><span className="sr-only">Plus que {nights} dodo{nights > 1 ? "s" : ""}</span><span aria-hidden>Plus que<br /><span key={shown} className="pop inline-block tabular-nums">{shown}</span> dodo{shown > 1 ? "s" : ""}</span></> : <>Noël<br />approche</>}</p>
-        <Link href={authed ? to : `/connexion?callbackUrl=${encodeURIComponent(to)}`} className={btnClass({ variant: "cream" }, "mt-10")}>Créer mon groupe</Link>
-        <div aria-hidden className="mt-14 flex items-end justify-center gap-3 md:gap-14">
-          <Toy name="pain-epices" width={78} /><Toy name="sapin" width={140} delay={1} /><Toy name="bonhomme-neige" width={92} delay={2} />
-        </div>
-        <Link href="/confidentialite" className="mt-10 inline-flex min-h-11 items-center underline underline-offset-4">Conditions et confidentialité</Link>
-      </div>
-    </footer>
+    <>
+      <p ref={count} className="font-display text-[clamp(3.4rem,14vw,10rem)] leading-[0.86]">{nights === 0 ? <>C&apos;est<br />Noël !</> : nights ? <><span className="sr-only">Plus que {nights} dodo{nights > 1 ? "s" : ""}</span><span aria-hidden>Plus que<br /><span key={shown} className="pop inline-block tabular-nums">{shown}</span> dodo{shown > 1 ? "s" : ""}</span></> : <>Noël<br />approche</>}</p>
+      <Link href={signInTo(authed, NEW_GROUP)} className={btnClass({ variant: "cream" }, "mt-10")}>Créer mon groupe</Link>
+    </>
   );
 }
