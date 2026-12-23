@@ -7,8 +7,8 @@ const group = (goal: number, ...amounts: number[]): GiftGroup => ({ goal, member
 test("les parts s'additionnent et disent ce qui manque", () => {
   assert.deepEqual(progress(group(230, 50, 80)), { total: 130, left: 100, percent: 56 });
   assert.equal(progressText(group(230, 50, 80)), "Il manque 100 €");
-  assert.equal(progressText(group(100, 60, 40)), "Le compte y est");
-  assert.equal(progressText(group(100, 60, 55)), "Le compte y est, avec 15 € de trop");
+  assert.equal(progressText(group(100, 60, 40)), "Prix atteint");
+  assert.equal(progressText(group(100, 60, 55)), "15 € de plus que le prix");
 });
 
 test("la barre n'est pleine que si le compte y est", () => {

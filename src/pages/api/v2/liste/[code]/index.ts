@@ -60,15 +60,15 @@ export default api({
           else if (item.takenKey === key) await update({ takenKey: next.key });
         } else if (item.takenKey === key) await update({ takenKey: null });
       } else if (b.action === "buy") {
-        if (!mine) throw new HttpError(409, "Ajoute d'abord ta part.");
+        if (!mine) throw new HttpError(409, "Dis d'abord combien tu mets.");
         await update({ takenKey: key });
       } else if (item.shares.length || !item.takenKey || item.takenKey === key) {
         const name = str(b.name, 40);
         const amount = readAmount(b.amount);
         const goal = readAmount(b.goal);
         if (!name) throw new HttpError(400, "Écris ton prénom, pour que les autres sachent qui participe.");
-        if (!amount) throw new HttpError(400, "Ta part doit être d'au moins 1 €.");
-        if (!mine && item.shares.length >= MAX_MEMBERS) throw new HttpError(400, "Ce groupe est complet.");
+        if (!amount) throw new HttpError(400, "Écris un montant d'au moins 1 €.");
+        if (!mine && item.shares.length >= MAX_MEMBERS) throw new HttpError(400, `Vous êtes déjà ${MAX_MEMBERS} à participer, c'est le maximum.`);
         if (!item.shares.length) {
           if (!goal) throw new HttpError(400, "Indique le prix du cadeau.");
           await update({ takenKey: key, groupGoal: goal });

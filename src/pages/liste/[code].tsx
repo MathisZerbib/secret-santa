@@ -149,10 +149,10 @@ export default function Liste({ code, name, paper: paperId, items, mine, image, 
             {invitedItem && !joined(invitedItem) && (
               <section className="mt-6 flex flex-col gap-4 rounded-[28px] bg-santa-butter p-5 sm:flex-row sm:items-center sm:p-6">
                 <div className="min-w-0 flex-1">
-                  <h2 className="text-[19px] font-bold">Un cadeau à plusieurs ?</h2>
-                  <p className="mt-1 max-w-[56ch] break-words">On te propose de participer à «&nbsp;{invitedItem.title}&nbsp;». Regarde qui en est, et ajoute ta part si tu veux.</p>
+                  <h2 className="text-[19px] font-bold">On t&apos;invite à un cadeau commun</h2>
+                  <p className="mt-1 max-w-[56ch] break-words">Des proches veulent offrir «&nbsp;{invitedItem.title}&nbsp;» à {name ?? "cette personne"}. Regarde qui participe, et ajoute ton montant si tu veux.</p>
                 </div>
-                <Btn variant="ink" loading={busy === `groupe-${invitedItem.id}`} onClick={() => openGroup(invitedItem)}><Users aria-hidden className="h-5 w-5" />Voir le groupe</Btn>
+                <Btn variant="ink" loading={busy === `groupe-${invitedItem.id}`} onClick={() => openGroup(invitedItem)}><Users aria-hidden className="h-5 w-5" />Voir qui participe</Btn>
               </section>
             )}
             {!mine && !all && (
@@ -182,10 +182,10 @@ export default function Liste({ code, name, paper: paperId, items, mine, image, 
                   footer={mine ? undefined : state === "other"
                     ? <span className="ml-auto flex min-h-11 items-center font-bold text-santa-ink/65">Déjà pris</span>
                     : group
-                    ? <Btn size="sm" className="ml-auto" loading={busy === `groupe-${w.id}`} variant={share ? "green" : "secondary"} aria-label={`${share ? `Ma part, ${share.amount} €` : "Participer"} : ${w.title}`} onClick={() => openGroup(w)}><Users aria-hidden className="h-4 w-4" />{share ? `Ma part : ${share.amount} €` : "Participer"}</Btn>
+                    ? <Btn size="sm" className="ml-auto" loading={busy === `groupe-${w.id}`} variant={share ? "green" : "secondary"} aria-label={`${share ? `Je participe, ${share.amount} €` : "Participer"} : ${w.title}`} onClick={() => openGroup(w)}><Users aria-hidden className="h-4 w-4" />{share ? `Je participe : ${share.amount} €` : "Participer"}</Btn>
                     : <div className="ml-auto flex flex-wrap justify-end gap-2">
-                        {worthSharing(w) && <Btn size="sm" variant="ghost" loading={busy === `groupe-${w.id}`} aria-label={`À plusieurs : ${w.title}`} onClick={() => openGroup(w)}><Users aria-hidden className="h-4 w-4" />À plusieurs</Btn>}
-                        <Btn size="sm" loading={busy === w.id} variant={state ? "green" : "secondary"} aria-pressed={!!state} aria-label={`${state ? "Je l'offre" : "Je m'en occupe"} : ${w.title}`} onClick={() => toggle(w)}>{state ? <><Check aria-hidden className="h-4 w-4" />Je l&apos;offre</> : "Je m'en occupe"}</Btn>
+                        {worthSharing(w) && <Btn size="sm" variant="ghost" loading={busy === `groupe-${w.id}`} aria-label={`L'offrir à plusieurs : ${w.title}`} onClick={() => openGroup(w)}><Users aria-hidden className="h-4 w-4" />L&apos;offrir à plusieurs</Btn>}
+                        <Btn size="sm" loading={busy === w.id} variant={state ? "green" : "secondary"} aria-pressed={!!state} aria-label={`${state ? "Réservé par toi" : "Je l'offre"} : ${w.title}`} onClick={() => toggle(w)}>{state ? <><Check aria-hidden className="h-4 w-4" />Réservé par toi</> : "Je l'offre"}</Btn>
                       </div>} />;
               })}
             </div>

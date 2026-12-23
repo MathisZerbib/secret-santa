@@ -15,7 +15,7 @@ export function GroupProgress({ group, className }: { group: GiftGroup; classNam
   return (
     <div className={className}>
       <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-[15px]">
-        <span><strong>{euros(total)}</strong> sur {euros(group.goal)}</span>
+        <span><strong>{euros(total)}</strong> promis sur {euros(group.goal)}</span>
         <span className="font-bold">{progressText(group)}</span>
       </p>
       <div aria-hidden className="mt-2 h-3 overflow-hidden rounded-full bg-santa-ink/10">
@@ -47,8 +47,9 @@ export function GroupSheet({ item, state, who, url, onClose, onJoin, onBuy, onLe
       onSubmit={async (b) => { if (await run("join", () => onJoin(b))) setEditing(false); }} />
   );
   return (
-    <Sheet open onClose={onClose} title={group ? "Un cadeau à plusieurs" : "L'offrir à plusieurs"}>
+    <Sheet open onClose={onClose} title={group ? "Un cadeau commun" : "L'offrir à plusieurs"}>
       <p className="text-[17px]"><strong className="break-words">{item.title}</strong>, pour {who}.</p>
+      {!group && <p className="mt-2">Dis combien tu mets. Tu pourras ensuite envoyer un lien aux autres, pour qu&apos;ils ajoutent leur montant.</p>}
       {group && (
         <>
           <GroupProgress group={group} className="mt-5" />
@@ -57,7 +58,7 @@ export function GroupSheet({ item, state, who, url, onClose, onJoin, onBuy, onLe
               <li key={i} className="flex min-h-[54px] items-center gap-3 py-2">
                 <span className="min-w-0 flex-1">
                   <span className="block break-words font-bold">{m.name}{m.me && <span className="font-normal"> (toi)</span>}</span>
-                  {m.buyer && <span className="flex items-center gap-1.5 text-[14px] text-santa-ink/75"><ShoppingBag aria-hidden className="h-4 w-4" />S&apos;occupe de l&apos;achat</span>}
+                  {m.buyer && <span className="flex items-center gap-1.5 text-[14px] text-santa-ink/75"><ShoppingBag aria-hidden className="h-4 w-4" />{m.me ? "Tu te charges de l'acheter" : "Se charge de l'acheter"}</span>}
                 </span>
                 <span className="shrink-0 font-bold">{euros(m.amount)}</span>
               </li>
@@ -68,19 +69,19 @@ export function GroupSheet({ item, state, who, url, onClose, onJoin, onBuy, onLe
       {me ? (
         <>
           <div className="mt-3 flex flex-wrap gap-2">
-            {!me.buyer && <Btn size="sm" variant="secondary" loading={busy === "buy"} disabled={!!busy} onClick={() => run("buy", onBuy)}>Je m&apos;occupe de l&apos;achat</Btn>}
-            <Btn size="sm" variant="secondary" aria-expanded={editing} disabled={!!busy} onClick={() => setEditing(!editing)}>Modifier ma part</Btn>
+            {!me.buyer && <Btn size="sm" variant="secondary" loading={busy === "buy"} disabled={!!busy} onClick={() => run("buy", onBuy)}>C&apos;est moi qui l&apos;achète</Btn>}
+            <Btn size="sm" variant="secondary" aria-expanded={editing} disabled={!!busy} onClick={() => setEditing(!editing)}>Changer mon montant</Btn>
           </div>
           {editing && <div className="mt-5">{form}</div>}
-          <h3 className="mb-3 mt-7 text-[19px] font-bold">Fais venir les autres</h3>
-          <p className="mb-4">Envoie ce lien à ceux qui voudraient participer, mais pas à {who}.</p>
-          <ShareLink url={url} title="Un cadeau à plusieurs" text={`On se groupe pour offrir « ${item.title} » à ${who} ?`} />
+          <h3 className="mb-3 mt-7 text-[19px] font-bold">Invite les autres à participer</h3>
+          <p className="mb-4">Envoie-leur ce lien. Surtout pas à {who} : c&apos;est une surprise.</p>
+          <ShareLink url={url} title="Un cadeau commun" text={`Cadeau commun pour ${who}, « ${item.title} ». Dis combien tu mets ici`} />
           <div className="mt-5 border-t-2 border-dashed border-santa-ink/15 pt-4">
-            <Btn size="sm" variant="ghost" loading={busy === "leave"} disabled={!!busy} onClick={() => run("leave", onLeave)}>Quitter le groupe</Btn>
+            <Btn size="sm" variant="ghost" loading={busy === "leave"} disabled={!!busy} onClick={() => run("leave", onLeave)}>Ne plus participer</Btn>
           </div>
         </>
       ) : <div className="mt-5">{form}</div>}
-      <p className="mt-4 text-[14px] text-santa-ink/75">L&apos;app note les parts, elle ne prend pas d&apos;argent. Remboursez-vous entre vous, comme d&apos;habitude.</p>
+      <p className="mt-4 text-[14px] text-santa-ink/75">Aucun paiement dans l&apos;app : vous vous remboursez entre vous.</p>
     </Sheet>
   );
 }
@@ -94,7 +95,7 @@ function ShareForm({ item, group, busy, onSubmit }: { item: WishItem; group: Gif
   const [goal, setGoal] = useState(String(group?.goal ?? item.priceMax ?? item.priceMin ?? ""));
   // Dit dans le champ : un message d'erreur en haut de l'écran serait caché par la fenêtre.
   const [tried, setTried] = useState(false);
-  const wrong = (v: string) => (tried && !readAmount(v) ? "Un montant, 1 € au moins." : null);
+  const wrong = (v: string) => (tried && !readAmount(v) ? "Écris un montant d'au moins 1 €." : null);
   return (
     <form className="grid gap-4" onSubmit={(e) => {
       e.preventDefault();
@@ -105,10 +106,10 @@ function ShareForm({ item, group, busy, onSubmit }: { item: WishItem; group: Gif
     }}>
       <Field label="Ton prénom"><Input required maxLength={40} autoComplete="given-name" value={name} onChange={(e) => setName(e.target.value)} /></Field>
       <div className={setsGoal ? "grid grid-cols-2 gap-3" : undefined}>
-        {setsGoal && <Field label="Prix du cadeau, en €" error={wrong(goal)}><Input required inputMode="decimal" maxLength={10} value={goal} onChange={(e) => setGoal(e.target.value)} /></Field>}
-        <Field label="Ta part, en €" error={wrong(amount)}><Input required inputMode="decimal" maxLength={10} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
+        {setsGoal && <Field label="Prix du cadeau (€)" error={wrong(goal)}><Input required inputMode="decimal" maxLength={10} value={goal} onChange={(e) => setGoal(e.target.value)} /></Field>}
+        <Field label="Ta participation (€)" error={wrong(amount)}><Input required inputMode="decimal" maxLength={10} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field>
       </div>
-      <Btn type="submit" block loading={busy}>{me ? "Enregistrer" : group ? "Participer" : "Lancer le groupe"}</Btn>
+      <Btn type="submit" block loading={busy}>{me ? "Enregistrer" : group ? "Participer" : "Proposer un cadeau commun"}</Btn>
     </form>
   );
 }

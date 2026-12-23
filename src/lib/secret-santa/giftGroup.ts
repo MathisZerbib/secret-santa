@@ -40,5 +40,5 @@ export function progress(g: GiftGroup) {
 export function progressText(g: GiftGroup) {
   const { left } = progress(g);
   if (left > 0) return `Il manque ${euros(left)}`;
-  return left < 0 ? `Le compte y est, avec ${euros(-left)} de trop` : "Le compte y est";
+  return left < 0 ? `${euros(-left)} de plus que le prix` : "Prix atteint";
 }
