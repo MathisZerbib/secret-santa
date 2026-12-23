@@ -1,0 +1,209 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ExternalLink, Search } from "lucide-react";
+import { CATEGORIES, formatDate, formatPrice } from "@/lib/secret-santa/format";
+import { paperById, PAPERS } from "@/lib/secret-santa/papers";
+import { euros, offerRange, type ProductResult } from "@/lib/secret-santa/products";
+import type { ParsedWish } from "@/lib/secret-santa/wishes";
+import { cn } from "@/lib/utils";
+import { Gift3D, Scraps } from "./Gift3D";
+import { TONE } from "./tones";
+import { Btn, Input, Sheet, apiCall } from "./ui";
+
+type Hunt = { state: "searching" } | { state: "found"; result: ProductResult } | { state: "none" | "limit" | "error" };
+const paper = paperById("pois") ?? PAPERS[0];
+const STEPS = ["On fait les vitrines", "On ouvre les boutiques", "On compare les prix", "On choisit la bonne photo", "On vérifie tout"];
+const MISS = {
+  none: ["Pas trouvé", "Aucune boutique sûre pour cette recherche. Ajoute la marque ou le modèle, puis relance."],
+  limit: ["Assez cherché pour aujourd'hui", "La recherche revient demain. Tu peux quand même ajouter l'envie telle quelle."],
+  error: ["La recherche ne répond pas", "Réessaie dans un instant, ou ajoute l'envie telle quelle."],
+};
+
+/** Une fiche par envie, à valider avant l'ajout. `onClose` rend les envies qui n'ont pas été ajoutées. */
+export function ProductSheet({ wishes, onAdded, onClose }: { wishes: ParsedWish[]; onAdded: () => void; onClose: (left: ParsedWish[]) => void }) {
+  const [queue, setQueue] = useState(wishes);
+  const [i, setI] = useState(0);
+  const [hunts, setHunts] = useState<Record<number, Hunt>>({});
+  const [option, setOption] = useState(0);
+  const [photo, setPhoto] = useState(0);
+  const [broken, setBroken] = useState<string[]>([]);
+  const [refining, setRefining] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const asked = useRef<Record<number, number>>({});
+  const skipped = useRef<ParsedWish[]>([]);
+  const top = useRef<HTMLDivElement>(null);
+  const wish = queue[i];
+  const hunt: Hunt = hunts[i] ?? { state: "searching" };
+  const result = hunt.state === "found" ? hunt.result : null;
+  const options = result?.options ?? [];
+  const sheet = options[option] ?? null;
+
+  const search = useCallback(async (n: number, w: ParsedWish) => {
+    const turn = (asked.current[n] ?? 0) + 1;
+    asked.current[n] = turn;
+    setHunts((h) => ({ ...h, [n]: { state: "searching" } }));
+    let status = 0;
+    const found = await apiCall<ProductResult>("/api/v2/products", { method: "POST", quiet: true, body: { title: w.title, url: w.url, priceMax: w.priceMax }, onStatus: (s) => { status = s; } });
+    if (asked.current[n] !== turn) return; // une recherche plus récente est partie
+    setHunts((h) => ({ ...h, [n]: found ? { state: "found", result: found } : { state: status === 404 ? "none" : status === 429 ? "limit" : "error" } }));
+  }, []);
+
+  // La fiche affichée et la suivante : on n'attend qu'une fois.
+  useEffect(() => {
+    for (const n of [i, i + 1]) if (queue[n] && !asked.current[n]) void search(n, queue[n]);
+  }, [i, queue, search]);
+
+  const leave = () => onClose([...skipped.current, ...queue.slice(i)]);
+  const next = (keep: boolean) => {
+    if (keep) skipped.current.push(wish);
+    if (i + 1 >= queue.length) return onClose(skipped.current);
+    setI(i + 1); setOption(0); setPhoto(0); setBroken([]); setRefining(false);
+    top.current?.closest("dialog")?.scrollTo({ top: 0 });
+  };
+  const add = async () => {
+    setSaving(true);
+    const range = offerRange(sheet?.offers ?? []);
+    const body = sheet ? {
+      title: sheet.name, description: sheet.summary, category: sheet.category, offers: sheet.offers,
+      url: wish.url ?? sheet.offers[0]?.url ?? null, imageUrl: images[shown] ?? null,
+      priceMin: range.min ?? wish.priceMin, priceMax: range.max ?? wish.priceMax,
+    } : wish;
+    const ok = await apiCall("/api/v2/wishlist", { method: "POST", body });
+    setSaving(false);
+    if (ok) { onAdded(); next(false); }
+  };
+  const refine = (title: string) => {
+    const better = { ...wish, title, url: null };
+    setQueue((q) => q.map((w, n) => (n === i ? better : w)));
+    setOption(0); setPhoto(0); setBroken([]); setRefining(false);
+    void search(i, better);
+  };
+
+  const images = (sheet?.images ?? []).filter((u) => !broken.includes(u));
+  const shown = Math.min(photo, Math.max(0, images.length - 1));
+  const range = offerRange(sheet?.offers ?? []);
+  const cheapest = (sheet?.offers.filter((o) => o.price !== null).length ?? 0) > 1 ? sheet!.offers[0].url : null;
+  const category = sheet?.category ?? wish.category;
+  const cat = CATEGORIES[category] ?? CATEGORIES.OTHER;
+  const miss = hunt.state === "none" || hunt.state === "limit" || hunt.state === "error" ? MISS[hunt.state] : null;
+
+  return (
+    <Sheet open onClose={leave} title={sheet ? (options.length > 1 ? "Lequel te plaît ?" : "C'est bien ça ?") : miss ? miss[0] : "On te le trouve"}>
+      <div ref={top}>
+        {queue.length > 1 && <p className="-mt-3 mb-4 text-[15px] font-bold text-santa-ink/70">Cadeau {i + 1} sur {queue.length}</p>}
+
+        {options.length > 1 && (
+          <div role="radiogroup" aria-label="Choisir le modèle" className="-mx-5 mb-4 flex snap-x gap-2 overflow-x-auto px-5 pb-1 sm:-mx-8 sm:px-8">
+            {options.map((o, n) => {
+              const from = offerRange(o.offers).min;
+              return (
+                <button key={o.name} type="button" role="radio" aria-checked={n === option} onClick={() => { setOption(n); setPhoto(0); }}
+                  className={cn("w-[150px] shrink-0 snap-start rounded-[20px] border-[3px] bg-white px-3 py-2.5 text-left outline-none transition focus-visible:ring-4 focus-visible:ring-santa-gold", n === option ? "border-santa-red" : "border-transparent")}>
+                  <span className="line-clamp-2 text-[14px] font-bold leading-tight">{o.name}</span>
+                  <span className="mt-1 block text-[14px] text-santa-ink/70">{from !== null ? formatPrice(from, from) : "Prix sur le site"}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {!miss && (
+          <div className="relative overflow-hidden rounded-[28px] transition-colors duration-500" style={{ background: sheet && images.length ? "#fff" : TONE[category] ?? TONE.OTHER }}>
+            <div className="flex h-[min(300px,38dvh)] items-center justify-center">
+              {!sheet ? <Gift3D landed shake paper={paper} size={118} /> : images.length ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={images[shown]} src={images[shown]} alt={sheet.name} referrerPolicy="no-referrer" onError={() => setBroken((b) => [...b, images[shown]])} className="pop h-full w-full object-contain p-5" />
+              ) : <span aria-hidden className="pop text-[110px] leading-none">{cat.emoji}</span>}
+            </div>
+            {sheet && <Scraps key={sheet.name} paper={paper} count={26} />}
+            {sheet && range.min !== null && (
+              <div className="absolute bottom-4 right-4 z-40 -rotate-3">
+                <p key={option} className="pop stitch rounded-[20px] bg-santa-red px-5 py-3 font-display text-[26px] leading-none text-white">{formatPrice(range.min, range.max)}</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {images.length > 1 && (
+          <div role="radiogroup" aria-label="Choisir la photo" className="mt-3 flex gap-2">
+            {images.map((u, n) => (
+              <button key={u} type="button" role="radio" aria-checked={n === shown} aria-label={`Photo ${n + 1}`} onClick={() => setPhoto(n)}
+                className={cn("h-14 w-14 shrink-0 overflow-hidden rounded-[16px] border-[3px] bg-white outline-none focus-visible:ring-4 focus-visible:ring-santa-gold", n === shown ? "border-santa-red" : "border-transparent")}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={u} alt="" referrerPolicy="no-referrer" onError={() => setBroken((b) => [...b, u])} className="h-full w-full object-contain" />
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div aria-live="polite">
+          {hunt.state === "searching" && <Searching title={wish.title} />}
+          {miss && <p className="text-[17px] text-santa-ink/80"><strong className="break-words">« {wish.title} »</strong><br />{miss[1]}</p>}
+          {sheet && (
+            <div className="rise mt-5">
+              <h3 className="break-words font-display text-[30px] leading-[1.02]">{sheet.name}</h3>
+              <p className="mt-2 max-w-[56ch] text-[17px] leading-relaxed text-santa-ink/85">{sheet.summary}</p>
+              <p className="mt-2 text-[15px] text-santa-ink/70"><span aria-hidden>{cat.emoji} </span>{cat.label}</p>
+              <h4 className="mt-6 text-[17px] font-bold">Où l&apos;acheter</h4>
+              {sheet.offers.length ? (
+                <>
+                  <ul className="mt-2 divide-y-2 divide-dashed divide-santa-ink/12 rounded-[24px] bg-white px-4">
+                    {sheet.offers.map((o) => (
+                      <li key={o.url}>
+                        <a href={o.url} target="_blank" rel="noopener noreferrer nofollow" className="flex min-h-[60px] items-center gap-3 py-2 hover:text-santa-red">
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-bold">{o.shop}</span>
+                            {o.url === cheapest && <span className="block text-[14px] font-bold text-santa-green">Le moins cher</span>}
+                          </span>
+                          <span className={cn("shrink-0", o.price !== null ? "text-[18px] font-bold" : "text-[14px] text-santa-ink/70")}>{o.price !== null ? euros(o.price) : "Prix sur le site"}</span>
+                          <ExternalLink aria-label="Ouvrir la boutique" className="h-4 w-4 shrink-0" />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-[14px] text-santa-ink/70">Prix relevés le {formatDate(result?.checkedAt, { day: "numeric", month: "long" })}. Ils peuvent changer.</p>
+                </>
+              ) : <p className="mt-1 text-santa-ink/75">Pas de boutique sûre trouvée. Tu pourras ajouter un lien toi-même.</p>}
+            </div>
+          )}
+        </div>
+
+        {(refining || hunt.state === "none") && <Refine key={i} initial={wish.title} onSearch={refine} />}
+
+        {hunt.state !== "searching" && (
+          <div className="mt-6 flex flex-col gap-2">
+            {hunt.state === "error" && <Btn block onClick={() => void search(i, wish)}>Réessayer</Btn>}
+            <Btn block variant={miss ? "secondary" : "primary"} loading={saving} onClick={add}>{sheet ? "Oui, je l'ajoute" : "Ajouter telle quelle"}</Btn>
+            <div className="flex flex-wrap justify-center gap-x-2">
+              {sheet && !refining && <Btn size="sm" variant="ghost" disabled={saving} onClick={() => setRefining(true)}>Non, chercher autre chose</Btn>}
+              {i + 1 < queue.length && <Btn size="sm" variant="ghost" disabled={saving} onClick={() => next(true)}>Passer au suivant</Btn>}
+            </div>
+          </div>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
+function Searching({ title }: { title: string }) {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 2600);
+    return () => window.clearInterval(t);
+  }, []);
+  return (
+    <div className="mt-5 text-center">
+      <p className="break-words font-display text-[28px] leading-[1.05]">{title}</p>
+      <p key={step} className="rise mt-2 text-[17px] text-santa-ink/80">{STEPS[step]}<span aria-hidden className="dots"><i>.</i><i>.</i><i>.</i></span></p>
+    </div>
+  );
+}
+
+function Refine({ initial, onSearch }: { initial: string; onSearch: (title: string) => void }) {
+  const [v, setV] = useState(initial);
+  return (
+    <form className="rise mt-5 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (v.trim().length > 1) onSearch(v.trim()); }}>
+      <Input autoFocus aria-label="Préciser la recherche" maxLength={150} value={v} onChange={(e) => setV(e.target.value)} placeholder="Marque, modèle, taille…" />
+      <Btn type="submit" className="px-5" aria-label="Relancer la recherche" disabled={v.trim().length < 2}><Search className="h-5 w-5" /></Btn>
+    </form>
+  );
+}

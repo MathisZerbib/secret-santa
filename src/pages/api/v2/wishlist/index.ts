@@ -1,6 +1,13 @@
+import { Prisma } from "@prisma/client";
+import { cleanOffers } from "@/lib/secret-santa/products";
 import { api, requireUser, prisma, HttpError, str, int, url } from "@/lib/secret-santa/server";
 
 export const CATEGORIES = ["FASHION", "BEAUTY", "HOME", "CULTURE", "FOOD", "TECH", "EXPERIENCE", "OTHER"] as const;
+
+const offersJson = (v: unknown) => {
+  const offers = cleanOffers(v);
+  return offers.length ? (offers as unknown as Prisma.InputJsonArray) : Prisma.DbNull;
+};
 
 export function parseItem(b: Record<string, unknown>) {
   return {
@@ -11,6 +18,8 @@ export function parseItem(b: Record<string, unknown>) {
     category: (CATEGORIES as readonly string[]).includes(String(b.category)) ? (b.category as (typeof CATEGORIES)[number]) : "OTHER",
     priceMin: int(b.priceMin),
     priceMax: int(b.priceMax),
+    // Absent : on ne touche pas aux boutiques déjà enregistrées.
+    ...(b.offers === undefined ? {} : { offers: offersJson(b.offers) }),
   };
 }
 
@@ -21,7 +30,7 @@ export default api({
     return prisma.wishlistItem.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: "desc" },
-      select: { id: true, title: true, description: true, url: true, imageUrl: true, category: true, priceMin: true, priceMax: true },
+      select: { id: true, title: true, description: true, url: true, imageUrl: true, category: true, priceMin: true, priceMax: true, offers: true },
     });
   },
   POST: async (req, res) => {

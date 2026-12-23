@@ -13,7 +13,7 @@ const toForm = (w: WishItem) => ({
 
 export default function Wishlist() {
   const { data, loading, failed, reload } = useApi<WishItem[]>("/api/v2/wishlist");
-  const [edit, setEdit] = useState<{ id: string; f: ReturnType<typeof toForm> } | null>(null);
+  const [edit, setEdit] = useState<{ id: string; url: string; f: ReturnType<typeof toForm> } | null>(null);
   const [remove, setRemove] = useState<WishItem | null>(null);
   const [saving, setSaving] = useState(false);
   const set = (k: keyof ReturnType<typeof toForm>, v: string) => setEdit((s) => s && { ...s, f: { ...s.f, [k]: v } });
@@ -22,7 +22,8 @@ export default function Wishlist() {
   const save = async () => {
     if (!edit) return;
     setSaving(true);
-    const ok = await apiCall(`/api/v2/wishlist/${edit.id}`, { method: "PATCH", body: edit.f });
+    // Un nouveau lien remplace les boutiques trouvées par la recherche.
+    const ok = await apiCall(`/api/v2/wishlist/${edit.id}`, { method: "PATCH", body: edit.f.url === edit.url ? edit.f : { ...edit.f, offers: null } });
     setSaving(false);
     if (ok) { setEdit(null); void reload(); }
   };
@@ -30,7 +31,7 @@ export default function Wishlist() {
   return (
     <AppShell title="Tes envies">
       <section className="rounded-[32px] bg-santa-pink p-5 sm:p-8">
-        <p className="mb-4 max-w-[54ch] text-[17px]">Écris en vrac, avec des virgules. Ajoute un prix ou un lien si tu veux, l&apos;app range tout.</p>
+        <p className="mb-4 max-w-[54ch] text-[17px]">Écris en vrac, avec des virgules. L&apos;app retrouve chaque cadeau avec sa photo, son prix et où l&apos;acheter. Tu n&apos;as plus qu&apos;à valider.</p>
         <QuickWishes onSaved={reload} />
       </section>
       {loading ? <Spinner /> : failed ? <LoadError onRetry={reload} /> : !data?.length ? (
@@ -40,7 +41,7 @@ export default function Wishlist() {
           {data.map((w) => (
             <WishTag key={w.id} item={w} footer={
               <span className="ml-auto flex gap-1">
-                <Btn size="sm" variant="ghost" aria-label={`Modifier ${w.title}`} onClick={() => setEdit({ id: w.id, f: toForm(w) })}><Pencil className="h-4 w-4" />Modifier</Btn>
+                <Btn size="sm" variant="ghost" aria-label={`Modifier ${w.title}`} onClick={() => setEdit({ id: w.id, url: w.url ?? "", f: toForm(w) })}><Pencil className="h-4 w-4" />Modifier</Btn>
                 <Btn size="sm" variant="ghost" className="px-3" aria-label={`Supprimer ${w.title}`} onClick={() => setRemove(w)}><Trash2 className="h-4 w-4" /></Btn>
               </span>
             } />
