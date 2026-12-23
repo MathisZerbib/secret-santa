@@ -192,6 +192,8 @@ model Assignment {
   receiverId String      @unique
   receiver   Participant @relation("Receiver", fields: [receiverId], references: [id], onDelete: Cascade)
   revealedAt DateTime?
+  // « Mon cadeau est prêt ». L'organisateur n'en voit que le total, jamais le détail.
+  readyAt    DateTime?
   createdAt  DateTime    @default(now())
   // Jour J, écrit par la personne qui a reçu le cadeau : son pari, sa découverte, son merci.
   guessedId  String?

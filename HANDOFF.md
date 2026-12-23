@@ -98,6 +98,11 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - Après le tirage, date, lieu, nom et papier restent modifiables (e-mail au groupe si date ou lieu changent), pas le budget.
 - `unveil.ts` : statut `DONE` = secret levé, par l'organisateur dès le jour de l'échange, ou tout seul 48 h après. `/evenements/[id]/jour-j` : pari, ouverture (scène `Unwrap`), merci et photo (`GiftPhoto`), puis `Ribbon` (qui a gâté qui). Les souvenirs ne sont envoyés qu'après avoir ouvert le sien.
 
+## « Mon cadeau est prêt » (23/12)
+- `Assignment.readyAt`, écrit par la personne qui offre (`POST /api/v2/events/[id]/me`, action `ready`), réversible jusqu'à la levée du secret. Il faut avoir ouvert son paquet. Bouton sur la page du groupe et sous le tirage (`GiftReady.tsx`).
+- L'organisateur ne reçoit que deux nombres (`gifts: { ready, total }`). Ne jamais y ajouter de nom, de date ni de notification à chaque cadeau prêt : l'heure suffirait à deviner qui. Les autres participants ne reçoivent rien.
+- Un paquet refait après un désistement repart à « pas prêt », puisque la ligne `Assignment` est neuve.
+
 ## Points d'attention connus
 - Supprimer un compte supprime aussi les événements qu'il organise (cascade) ; à revoir si on veut transférer l'organisation.
 - Pas encore de tests d'API/E2E (seul l'algorithme est testé).

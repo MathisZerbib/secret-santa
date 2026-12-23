@@ -3,6 +3,7 @@ import { useRouter } from "next/router";
 import { Check, MessageCircleQuestion } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
 import { GiftIdeas } from "@/components/pwa/GiftIdeas";
+import { MyGiftReady } from "@/components/pwa/GiftReady";
 import { Answers, AskQuestion, questionsUrl, type Questions } from "@/components/pwa/Questions";
 import { Unwrap } from "@/components/pwa/Unwrap";
 import { Btn, Empty, LoadError, Spinner, apiCall, useApi } from "@/components/pwa/ui";
@@ -14,7 +15,7 @@ interface Mine {
   drawn: boolean;
   event: { id: string; name: string; imageUrl: string | null; exchangeDate: string };
   assignment?: {
-    revealedAt: string | null; remade?: boolean;
+    revealedAt: string | null; ready: boolean; canSetReady: boolean; remade?: boolean;
     receiver: { displayName: string; avatar: string | null; giftPreferences: string | null; hasAccount: boolean };
     wishlist: WishItem[];
   } | null;
@@ -80,6 +81,7 @@ export default function Tirage() {
               </div>
             </>
           )}
+          {a.canSetReady && <div className="mt-10 max-w-2xl"><MyGiftReady eventId={data.event.id} ready={a.ready} reload={reload} /></div>}
           {questions.data?.open && <AskQuestion ref={ask} eventId={data.event.id} name={name} hasAccount={a.receiver.hasAccount} data={questions.data} reload={questions.reload} />}
         </section>
       )}
