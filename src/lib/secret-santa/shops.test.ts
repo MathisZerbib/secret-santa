@@ -13,8 +13,8 @@ test("Amazon reçoit l'identifiant de partenaire, dans le lien lui-même", () =>
 });
 
 test("les marchands Awin passent par le lien de suivi, les autres non", () => {
-  const p = { awin: "9999", awinShops: "fnac.com:12, cultura.com:34" };
-  assert.deepEqual(withPartner("https://www.cultura.com/x?a=1&b=2", p), { url: "https://www.awin1.com/cread.php?awinmid=34&awinaffid=9999&ued=https%3A%2F%2Fwww.cultura.com%2Fx%3Fa%3D1%26b%3D2", paid: true });
+  const p = { awin: "9999", awinShops: "fnac.com:12, decathlon.fr:34" };
+  assert.deepEqual(withPartner("https://www.decathlon.fr/x?a=1&b=2", p), { url: "https://www.awin1.com/cread.php?awinmid=34&awinaffid=9999&ued=https%3A%2F%2Fwww.decathlon.fr%2Fx%3Fa%3D1%26b%3D2", paid: true });
   assert.equal(withPartner("https://www.etsy.com/fr/", p).paid, false);
 });
 

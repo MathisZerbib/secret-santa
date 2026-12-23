@@ -1,5 +1,5 @@
 /** Où acheter une idée cadeau, et le code d'affiliation quand il est configuré. Ces identifiants sont publics : ils se lisent dans les liens. */
-type ShopId = "amazon" | "fnac" | "cultura" | "etsy" | "nature" | "decathlon";
+type ShopId = "amazon" | "fnac" | "etsy" | "nature" | "decathlon";
 export interface ShopLink {
   shop: string;
   url: string;
@@ -11,20 +11,19 @@ export interface Partners {
   amazon?: string;
   /** Identifiant d'éditeur Awin. */
   awin?: string;
-  /** Marchands Awin acceptés : « fnac.com:1234,cultura.com:5678 ». */
+  /** Marchands Awin acceptés : « fnac.com:1234,natureetdecouvertes.com:5678 ». */
   awinShops?: string;
 }
 
 const SHOPS: Record<ShopId, { name: string; search: (q: string) => string }> = {
   amazon: { name: "Amazon", search: (q) => `https://www.amazon.fr/s?k=${q}` },
   fnac: { name: "Fnac", search: (q) => `https://www.fnac.com/SearchResult/ResultList.aspx?Search=${q}` },
-  cultura: { name: "Cultura", search: (q) => `https://www.cultura.com/search/results?search_query=${q}` },
   etsy: { name: "Etsy", search: (q) => `https://www.etsy.com/fr/search?q=${q}` },
-  nature: { name: "Nature & Découvertes", search: (q) => `https://www.natureetdecouvertes.com/recherche?q=${q}` },
+  nature: { name: "Nature & Découvertes", search: (q) => `https://www.natureetdecouvertes.com/?query=${q}` },
   decathlon: { name: "Decathlon", search: (q) => `https://www.decathlon.fr/search?Ntt=${q}` },
 };
 const BY_CATEGORY: Record<string, ShopId[]> = {
-  CULTURE: ["fnac", "cultura", "amazon"],
+  CULTURE: ["fnac", "amazon"],
   TECH: ["fnac", "amazon"],
   HOME: ["amazon", "nature", "etsy"],
   FASHION: ["etsy", "amazon"],
