@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Search } from "lucide-react";
+import { ExternalLink, Pencil, Search } from "lucide-react";
 import { CATEGORIES, formatDate, formatPrice } from "@/lib/secret-santa/format";
 import { paperById, PAPERS } from "@/lib/secret-santa/papers";
 import { euros, offerRange } from "@/lib/secret-santa/products";
 import type { ParsedWish } from "@/lib/secret-santa/wishes";
 import { cn } from "@/lib/utils";
 import { Gift3D, Scraps } from "./Gift3D";
+import { PhotoPicker } from "./PhotoPicker";
 import { TONE } from "./tones";
 import { Btn, Input, Sheet, apiCall } from "./ui";
 import type { Hunt, Hunts } from "./useHunts";
@@ -25,6 +26,9 @@ export function ProductSheet({ wishes, hunts, onAdded, onClose }: { wishes: Pars
   const [option, setOption] = useState(0);
   const [photo, setPhoto] = useState(0);
   const [broken, setBroken] = useState<string[]>([]);
+  // Photo choisie par la personne : undefined tant qu'elle n'a rien changé, null si elle n'en veut pas.
+  const [own, setOwn] = useState<string | null | undefined>();
+  const [picking, setPicking] = useState(false);
   const [refining, setRefining] = useState(false);
   const [saving, setSaving] = useState(false);
   const skipped = useRef<ParsedWish[]>([]);
@@ -46,7 +50,7 @@ export function ProductSheet({ wishes, hunts, onAdded, onClose }: { wishes: Pars
   const next = (keep: boolean) => {
     if (keep) skipped.current.push(wish);
     if (i + 1 >= queue.length) return onClose(skipped.current);
-    setI(i + 1); setOption(0); setPhoto(0); setBroken([]); setRefining(false);
+    setOwn(undefined); setI(i + 1); setOption(0); setPhoto(0); setBroken([]); setRefining(false);
     top.current?.closest("dialog")?.scrollTo({ top: 0 });
   };
   const add = async () => {
@@ -54,7 +58,7 @@ export function ProductSheet({ wishes, hunts, onAdded, onClose }: { wishes: Pars
     const range = offerRange(sheet?.offers ?? []);
     const body = sheet ? {
       title: sheet.name, description: sheet.summary, category: sheet.category, offers: sheet.offers,
-      url: wish.url ?? sheet.offers[0]?.url ?? null, imageUrl: images[shown] ?? null,
+      url: wish.url ?? sheet.offers[0]?.url ?? null, imageUrl: images[shown] ?? null, photos: sheet.images,
       priceMin: range.min ?? wish.priceMin, priceMax: range.max ?? wish.priceMax,
     } : wish;
     const ok = await apiCall("/api/v2/wishlist", { method: "POST", body });
@@ -64,11 +68,11 @@ export function ProductSheet({ wishes, hunts, onAdded, onClose }: { wishes: Pars
   const refine = (title: string) => {
     const better = { ...wish, title, url: null };
     setQueue((q) => q.map((w, n) => (n === i ? better : w)));
-    setOption(0); setPhoto(0); setBroken([]); setRefining(false);
+    setOwn(undefined); setOption(0); setPhoto(0); setBroken([]); setRefining(false);
     search(better);
   };
 
-  const images = (sheet?.images ?? []).filter((u) => !broken.includes(u));
+  const images = own === null ? [] : [...new Set([...(own ? [own] : []), ...(sheet?.images ?? [])])].filter((u) => !broken.includes(u));
   const shown = Math.min(photo, Math.max(0, images.length - 1));
   const range = offerRange(sheet?.offers ?? []);
   const [first, second] = sheet?.offers ?? [];
@@ -87,7 +91,7 @@ export function ProductSheet({ wishes, hunts, onAdded, onClose }: { wishes: Pars
             {options.map((o, n) => {
               const from = offerRange(o.offers).min;
               return (
-                <button key={o.name} type="button" role="radio" aria-checked={n === option} onClick={() => { setOption(n); setPhoto(0); }}
+                <button key={o.name} type="button" role="radio" aria-checked={n === option} onClick={() => { setOption(n); setPhoto(0); setOwn(undefined); }}
                   className={cn("w-[150px] shrink-0 snap-start rounded-[20px] border-[3px] bg-white px-3 py-2.5 text-left outline-none transition focus-visible:ring-4 focus-visible:ring-santa-gold", n === option ? "border-santa-red" : "border-transparent")}>
                   <span className="line-clamp-2 text-[14px] font-bold leading-tight">{o.name}</span>
                   <span className="mt-1 block text-[14px] text-santa-ink/70">{from !== null ? formatPrice(from, from) : "Prix sur le site"}</span>
@@ -106,6 +110,11 @@ export function ProductSheet({ wishes, hunts, onAdded, onClose }: { wishes: Pars
               ) : <span aria-hidden className="pop text-[110px] leading-none">{cat.emoji}</span>}
             </div>
             {sheet && <Scraps key={sheet.name} paper={paper} count={26} />}
+            {sheet && (
+              <button type="button" onClick={() => setPicking(true)} className="absolute bottom-4 left-4 z-40 inline-flex min-h-11 items-center gap-2 rounded-full bg-santa-ink px-4 text-[14px] font-bold text-white outline-none active:scale-[0.97] focus-visible:ring-4 focus-visible:ring-santa-gold">
+                <Pencil className="h-4 w-4" aria-hidden />{images.length ? "Changer la photo" : "Ajouter une photo"}
+              </button>
+            )}
             {sheet && range.min !== null && (
               <div className="absolute bottom-4 right-4 z-40 -rotate-3">
                 <p key={option} className="pop stitch rounded-[20px] bg-santa-red px-5 py-3 font-display text-[26px] leading-none text-white">{formatPrice(range.min, range.max)}</p>
@@ -157,6 +166,11 @@ export function ProductSheet({ wishes, hunts, onAdded, onClose }: { wishes: Pars
             </div>
           )}
         </div>
+
+        {picking && sheet && (
+          <PhotoPicker value={images[shown] ?? null} photos={sheet.images} onClose={() => setPicking(false)}
+            onPick={(u) => { setOwn(u && sheet.images.includes(u) ? undefined : u); setPhoto(u ? Math.max(0, sheet.images.filter((x) => !broken.includes(x)).indexOf(u)) : 0); }} />
+        )}
 
         {(refining || hunt.state === "none") && <Refine key={i} initial={wish.title} onSearch={refine} />}
 

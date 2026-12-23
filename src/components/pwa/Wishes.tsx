@@ -6,6 +6,7 @@ import { euros, offerRange, type Offer } from "@/lib/secret-santa/products";
 import { closedWishes, parseWishes, wishText, type ParsedWish } from "@/lib/secret-santa/wishes";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { PhotoButton } from "./PhotoPicker";
 import { ProductSheet } from "./ProductSheet";
 import { TONE } from "./tones";
 import { Btn, TextArea, apiCall } from "./ui";
@@ -21,23 +22,29 @@ export interface WishItem {
   priceMin: number | null;
   priceMax: number | null;
   offers?: Offer[] | null;
+  /** Photos trouvées par la recherche, pour en changer. */
+  photos?: string[] | null;
   reservedByMe?: boolean;
   reservedByOther?: boolean;
 }
 
-/** Une envie, présentée comme une étiquette cadeau. `footer` accueille les actions propres à l'écran. */
-export function WishTag({ item, footer }: { item: WishItem; footer?: React.ReactNode }) {
+/** La photo d'une envie, ou l'emoji de son rayon s'il n'y en a pas ou si elle ne charge plus. */
+export function WishPhoto({ item }: { item: Pick<WishItem, "imageUrl" | "category" | "offers"> }) {
+  const [broken, setBroken] = useState<string | null>(null);
+  if (item.imageUrl && item.imageUrl !== broken)
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img key={item.imageUrl} src={item.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(item.imageUrl)} className={cn("pop h-20 w-20 shrink-0 rounded-[18px]", item.offers?.length && !item.imageUrl.startsWith("/") ? "bg-white object-contain" : "bg-santa-blush object-cover")} />;
+  return <span aria-hidden className="flex h-20 w-20 shrink-0 items-center justify-center rounded-[18px] text-[36px]" style={{ background: TONE[item.category] ?? TONE.OTHER }}>{(CATEGORIES[item.category] ?? CATEGORIES.OTHER).emoji}</span>;
+}
+
+/** Une envie, présentée comme une étiquette cadeau. `footer` accueille les actions propres à l'écran, `onPhoto` rend la photo modifiable. */
+export function WishTag({ item, footer, onPhoto }: { item: WishItem; footer?: React.ReactNode; onPhoto?: () => void }) {
   const cat = CATEGORIES[item.category] ?? CATEGORIES.OTHER;
   const price = formatPrice(item.priceMin, item.priceMax);
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-[28px] bg-white">
       <div className="flex gap-4 p-4">
-        {item.imageUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={item.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className={cn("h-20 w-20 shrink-0 rounded-[18px]", item.offers?.length ? "bg-white object-contain" : "bg-santa-blush object-cover")} />
-        ) : (
-          <span aria-hidden className="flex h-20 w-20 shrink-0 items-center justify-center rounded-[18px] text-[36px]" style={{ background: TONE[item.category] ?? TONE.OTHER }}>{cat.emoji}</span>
-        )}
+        {onPhoto ? <PhotoButton label={`Changer la photo de ${item.title}`} onClick={onPhoto} className="h-20 w-20 shrink-0 rounded-[18px]"><WishPhoto item={item} /></PhotoButton> : <WishPhoto item={item} />}
         <div className="min-w-0 flex-1 self-center">
           <h3 className="break-words text-[18px] font-bold leading-tight">{item.title}</h3>
           <p className="mt-1 text-[14px] text-santa-ink/70">{[price, cat.label].filter(Boolean).join(", ")}</p>
