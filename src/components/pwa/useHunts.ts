@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { QueryClient, useQueries } from "@tanstack/react-query";
+import { QueryClient, QueryObserver, useQueries } from "@tanstack/react-query";
 import type { Idea, IdeaResult } from "@/lib/secret-santa/ideas";
 import type { ProductResult } from "@/lib/secret-santa/products";
 import { searchKey, type ParsedWish } from "@/lib/secret-santa/wishes";
 
-export type Hunt = { state: "searching" } | { state: "ideas"; ideas: Idea[] } | { state: "found"; result: ProductResult } | { state: "none" | "limit" | "error" };
+export type Hunt = { state: "searching"; idea?: Idea } | { state: "ideas"; ideas: Idea[] } | { state: "found"; result: ProductResult; /** D'autres boutiques arrivent encore. */ more: boolean; idea?: Idea } | { state: "none" | "limit" | "error" };
 export interface Hunts {
   of: (w: ParsedWish) => Hunt | undefined;
   /** Cherche sans attendre la fin de la frappe. Sans `again`, une envie déjà cherchée ne repart pas. */
   search: (w: ParsedWish, again?: boolean) => void;
   /** Le produit est choisi : recherche complète, sans proposer de pistes. */
-  choose: (w: ParsedWish) => void;
+  choose: (w: ParsedWish, from?: { wish: ParsedWish; idea: Idea }) => void;
+  /** Attend la fiche complète, même si l'envie a quitté l'écran. */
+  complete: (w: ParsedWish) => Promise<ProductResult | null>;
 }
 
 const PAUSE = 1100; // une envie inchangée depuis ce délai est considérée comme finie
@@ -47,15 +49,49 @@ async function inLine<T>(signal: AbortSignal, job: () => Promise<T>): Promise<T>
   }
 }
 
+/** La piste choisie pour chaque recherche : son nom et son prix s'affichent tout de suite, sa page est lue en premier. */
+const picked = new Map<string, { key: string; idea: Idea }>();
+
 /** Null quand la recherche a abouti sans rien trouver. */
 const findProduct = (w: ParsedWish, signal: AbortSignal) => inLine(signal, async (): Promise<ProductResult | null> => {
+  const from = picked.get(searchKey(w));
   const res = await fetch("/api/v2/products", {
     method: "POST", signal, headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title: [w.title, w.wants].filter(Boolean).join(" "), url: w.url, priceMax: w.priceMax }),
+    body: JSON.stringify({ title: [w.title, w.wants].filter(Boolean).join(" "), url: w.url, priceMax: w.priceMax, idea: from?.idea.url ? { key: from.key, url: from.idea.url } : undefined }),
   });
   if (res.status === 404) return null;
-  if (!res.ok) throw new HuntError(res.status === 429 ? "limit" : "error");
-  return res.json();
+  if (!res.ok || !res.body) throw new HuntError(res.status === 429 ? "limit" : "error");
+  // Une fiche par ligne : chacune remplace la précédente à l'écran.
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let last: ProductResult | null = null;
+  let rest = "";
+  const take = (line: string) => {
+    if (!line.trim() || signal.aborted) return;
+    last = JSON.parse(line) as ProductResult;
+    client.setQueryData(["produit", searchKey(w)], last);
+  };
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const lines = (rest + value).split("\n");
+      rest = lines.pop() ?? "";
+      lines.forEach(take);
+    }
+    take(rest);
+  } catch (e) {
+    // Connexion coupée en route : ce qui est déjà arrivé reste bon.
+    if (!last || signal.aborted) throw e;
+  }
+  if (!last) throw new HuntError("error");
+  return last;
+});
+
+/** L'envie est ajoutée avant la fin : un observateur garde la recherche en vie jusqu'au bout. */
+const complete = (w: ParsedWish) => new Promise<ProductResult | null>((resolve) => {
+  const watch = new QueryObserver<ProductResult | null>(client, { queryKey: ["produit", searchKey(w)], queryFn: ({ signal }) => findProduct(w, signal) });
+  const end = watch.subscribe((r) => { if (!r.isFetching) { resolve(r.data ?? null); window.setTimeout(() => end()); } });
+  if (!watch.getCurrentResult().isFetching) { resolve(watch.getCurrentResult().data ?? null); end(); }
 });
 
 /** Des produits précis à proposer. Une panne ne bloque rien : null, et la recherche complète prend le relais. */
@@ -114,22 +150,23 @@ export function useHunts(wishes: ParsedWish[]): Hunts {
     else setAsked((a) => (a[key] ? a : { ...a, [key]: w }));
   }, []);
 
-  const choose = useCallback((w: ParsedWish) => {
+  const choose = useCallback((w: ParsedWish, from?: { wish: ParsedWish; idea: Idea }) => {
     const key = searchKey(w);
+    if (from) picked.set(key, { key: searchKey(from.wish), idea: from.idea });
     setChosen((c) => (c.includes(key) ? c : [...c, key]));
     setAsked((a) => (a[key] ? a : { ...a, [key]: w }));
   }, []);
 
   return {
-    search, choose,
+    search, choose, complete,
     of: (w) => {
       const n = keys.indexOf(searchKey(w));
       const r = results[n];
       if (!r) return undefined;
       const list = ideas[n].data?.ideas;
       if (!full[n]) return list?.length ? { state: "ideas", ideas: list } : { state: "searching" };
-      if (r.data) return { state: "found", result: r.data };
-      if (r.isFetching || r.isPending) return { state: "searching" };
+      if (r.data) return { state: "found", result: r.data, more: r.isFetching, idea: picked.get(keys[n])?.idea };
+      if (r.isFetching || r.isPending) return { state: "searching", idea: picked.get(keys[n])?.idea };
       if (r.isError) return { state: r.error instanceof HuntError ? r.error.kind : "error" };
       return { state: "none" };
     },

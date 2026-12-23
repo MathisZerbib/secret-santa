@@ -45,7 +45,7 @@ test("« elrs, dji o4 pro » : la bonne variante, et la précision suit le produ
     { url: "https://a.fr/p/1", title: "GEPRC Vapor-D5 O4 Pro TBS Nano RX", snippet: "DJI O4 Pro, récepteur TBS. 515 €" },
     { url: "https://b.fr/p/2", title: "GEPRC Cinebot35 DJI O4 Pro", snippet: "Récepteur ELRS 2.4G. 441 €" },
   ];
-  assert.deepEqual(findIdeas("Drone geprc", hits, { wants }).ideas, [{ name: "GEPRC Cinebot35 DJI O4 Pro", price: 441, spec: "elrs" }]);
+  assert.deepEqual(findIdeas("Drone geprc", hits, { wants }).ideas, [{ name: "GEPRC Cinebot35 DJI O4 Pro", price: 441, spec: "elrs", url: "https://b.fr/p/2" }]);
   assert.deepEqual(notSaid(tweaks, "GEPRC Cinebot35 DJI O4 Pro"), ["elrs"]);
 });
 test("un article annonce un autre produit", () => {

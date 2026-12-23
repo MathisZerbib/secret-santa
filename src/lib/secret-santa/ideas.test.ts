@@ -18,7 +18,7 @@ test("« drone gerpc » propose des modèles nommés, avec le prix du tableau d'
     hit("https://www.studiosport.fr/drone-geprc-cinelog35.html", "Drone GEPRC CineLog35 V2 | StudioSport", "En stock 611 €"),
     hit("https://exemple.fr/c/drones", "Tous les drones FPV", "Pas de lien ici"),
   ]);
-  assert.deepEqual(r.ideas, [{ name: "GEPRC Racer FPV Racing Drone PNP", price: 299 }, { name: "Drone GEPRC CineLog35 V2", price: 611 }]);
+  assert.deepEqual(r.ideas, [{ name: "GEPRC Racer FPV Racing Drone PNP", price: 299 }, { name: "Drone GEPRC CineLog35 V2", price: 611, url: "https://www.studiosport.fr/drone-geprc-cinelog35.html" }]);
   assert.equal(r.precise, false);
 });
 
@@ -48,4 +48,10 @@ test("un nom choisi reste une seule envie une fois réécrit dans la phrase", ()
     const back = parseWishes(wishText({ title: name, category: "CULTURE", priceMin: null, priceMax: 40, url: null }));
     assert.deepEqual([back.length, back[0].title, back[0].priceMax], [1, name, 40]);
   }
+});
+
+test("les pièces détachées sont écartées, sauf si on les demande", () => {
+  const hits = [hit("https://a.fr/p/1", "Récepteur GEPRC ELRS Nano"), hit("https://b.fr/p/2", "GEPRC Cinebot35 ELRS")];
+  assert.deepEqual(names("Drone geprc elrs", hits), ["GEPRC Cinebot35 ELRS"]);
+  assert.ok(names("Récepteur geprc elrs", hits).includes("Récepteur GEPRC ELRS Nano"));
 });

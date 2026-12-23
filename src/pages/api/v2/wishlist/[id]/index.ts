@@ -13,6 +13,12 @@ export default api({
       return { ok: true };
     }
     const data = parseItem(b);
+    // Les boutiques trouvées après l'ajout : rien d'autre ne change.
+    if (Object.keys(b).length && Object.keys(b).every((k) => ["offers", "photos", "priceMin", "priceMax"].includes(k))) {
+      const { offers, photos, priceMin, priceMax } = data;
+      await prisma.wishlistItem.update({ where: { id }, data: { offers, photos, priceMin, priceMax } });
+      return { ok: true };
+    }
     const title = data.title;
     if (!title) throw new HttpError(400, "Donne un nom à ton idée cadeau.");
     await prisma.$transaction(async (db) => {

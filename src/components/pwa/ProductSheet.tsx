@@ -31,8 +31,10 @@ const MISS = {
 export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wishes: ParsedWish[]; hunts: Hunts; originOf?: (w: ParsedWish) => ParsedWish | undefined; onAdded: () => void; onClose: (left: ParsedWish[]) => void }) {
   const [queue, setQueue] = useState(wishes);
   const [i, setI] = useState(0);
-  const [option, setOption] = useState(0);
-  const [photo, setPhoto] = useState(0);
+  // Repérés par leur adresse : de nouvelles boutiques arrivent sans déplacer ce que la personne regarde.
+  const [anchor, setAnchor] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState<string | null>(null);
   const [broken, setBroken] = useState<string[]>([]);
   // Photo choisie par la personne : undefined tant qu'elle n'a rien changé, null si elle n'en veut pas.
   const [own, setOwn] = useState<string | null | undefined>();
@@ -46,9 +48,14 @@ export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wi
   const hunt: Hunt = hunts.of(wish) ?? { state: "searching" };
   const result = hunt.state === "found" ? hunt.result : null;
   const options = result?.options ?? [];
+  const option = Math.max(0, options.findIndex((o) => o.offers.some((x) => x.url === anchor)));
   const sheet = options[option] ?? null;
+  const more = hunt.state === "found" && hunt.more;
+  const idea = hunt.state === "searching" ? hunt.idea : undefined;
 
-  const { search, choose } = hunts;
+  const { search, choose, complete } = hunts;
+  const seen = sheet?.offers[0]?.url;
+  if (seen && !options.some((o) => o.offers.some((x) => x.url === anchor))) setAnchor(seen);
 
   // La fiche affichée et la suivante : on n'attend qu'une fois.
   useEffect(() => {
@@ -60,7 +67,7 @@ export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wi
     if (keep) skipped.current.push(wish);
     if (i + 1 >= queue.length) return onClose(skipped.current);
     setTrail({ from: originOf?.(queue[i + 1]) ?? queue[i + 1], tweaks: [] });
-    setOwn(undefined); setI(i + 1); setOption(0); setPhoto(0); setBroken([]);
+    setOwn(undefined); setI(i + 1); setAnchor(null); setPhoto(null); setBroken([]);
     top.current?.closest("[data-scroll]")?.scrollTo({ top: 0 });
   };
   const add = async () => {
@@ -71,16 +78,25 @@ export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wi
       url: wish.url ?? sheet.offers[0]?.url ?? null, imageUrl: images[shown] ?? null, photos: sheet.images,
       priceMin: range.min ?? wish.priceMin, priceMax: range.max ?? wish.priceMax,
     } : { ...wish, title: [wish.title, wish.wants].filter(Boolean).join(" ") };
-    const ok = await apiCall("/api/v2/wishlist", { method: "POST", body });
+    const ok = await apiCall<{ id: string }>("/api/v2/wishlist", { method: "POST", body });
     setSaving(false);
-    if (ok) { onAdded(); next(false); }
+    if (!ok) return;
+    onAdded();
+    next(false);
+    if (!sheet || !more) return;
+    // Ajoutée sans attendre : les dernières boutiques la rejoignent dès qu'elles sont lues.
+    const mine = sheet.offers.map((o) => o.url);
+    const full = (await complete(wish))?.options.find((o) => o.offers.some((x) => mine.includes(x.url)));
+    if (!full || full.offers.length <= mine.length) return;
+    const all = offerRange(full.offers);
+    if (await apiCall(`/api/v2/wishlist/${ok.id}`, { method: "PATCH", quiet: true, body: { offers: full.offers, photos: full.images, priceMin: all.min ?? body.priceMin, priceMax: all.max ?? body.priceMax } })) onAdded();
   };
   const show = (better: ParsedWish) => {
     setQueue((q) => q.map((w, n) => (n === i ? better : w)));
-    setOwn(undefined); setOption(0); setPhoto(0); setBroken([]);
+    setOwn(undefined); setAnchor(null); setPhoto(null); setBroken([]);
     top.current?.closest("[data-scroll]")?.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const pick = (w: ParsedWish) => { choose(w); show(w); };
+  const pick: Hunts["choose"] = (w, from) => { choose(w, from); show(w); };
   // Un autre produit : on repart des suggestions, sans l'ancien budget ni les anciennes précisions.
   const replace = (typed: string) => {
     const w = parseWishes(typed)[0] ?? { ...wish, title: typed, wants: undefined, url: null };
@@ -93,7 +109,9 @@ export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wi
   };
 
   const images = own === null ? [] : [...new Set([...(own ? [own] : []), ...(sheet?.images ?? [])])].filter((u) => !broken.includes(u));
-  const shown = Math.min(photo, Math.max(0, images.length - 1));
+  const shown = Math.max(0, images.indexOf(photo ?? ""));
+  const ready = !!images.length && loaded === images[shown];
+  const settled = ready || (!!sheet && !images.length && !more);
   const range = offerRange(sheet?.offers ?? []);
   const details = sheet ? notSaid(trail.tweaks, sheet.name) : [];
   const [first, second] = sheet?.offers ?? [];
@@ -102,47 +120,53 @@ export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wi
   const cat = CATEGORIES[category] ?? CATEGORIES.OTHER;
   const miss = hunt.state === "none" || hunt.state === "limit" || hunt.state === "error" ? MISS[hunt.state] : null;
 
+  // Un modèle déjà choisi : les voisins vont en bas, pour ne pas pousser la fiche pendant qu'on la lit.
+  const precise = hunt.state === "found" && !!hunt.idea;
+  const models = options.length > 1 && (
+    <div role="radiogroup" aria-label="Choisir le modèle" className="-mx-5 mb-4 flex snap-x gap-2 overflow-x-auto px-5 pb-1 sm:-mx-8 sm:px-8">
+      {options.map((o, n) => {
+        const from = offerRange(o.offers).min;
+        return (
+          <button key={o.name} type="button" role="radio" aria-checked={n === option} onClick={() => { setAnchor(o.offers[0]?.url ?? null); setPhoto(null); setOwn(undefined); if (precise) top.current?.closest("[data-scroll]")?.scrollTo({ top: 0, behavior: "smooth" }); }}
+            className={cn("w-[150px] shrink-0 snap-start rounded-[20px] border-[3px] bg-white px-3 py-2.5 text-left outline-none transition focus-visible:ring-4 focus-visible:ring-santa-gold", n === option ? "border-santa-red" : "border-transparent")}>
+            <span className="line-clamp-2 text-[14px] font-bold leading-tight">{o.name}</span>
+            <span className="mt-1 block text-[14px] text-santa-ink/70">{from !== null ? formatPrice(from, from) : "Prix sur le site"}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+
   return (
-    <Sheet open onClose={leave} title={sheet ? (options.length > 1 ? "Lequel te plaît ?" : "C'est bien ça ?") : miss ? miss[0] : hunt.state === "ideas" ? "Tu penses à quoi ?" : "On te cherche ça"}>
+    <Sheet open onClose={leave} title={sheet ? (options.length > 1 && !precise ? "Lequel te plaît ?" : "C'est bien ça ?") : miss ? miss[0] : hunt.state === "ideas" ? "Tu penses à quoi ?" : idea ? "Bon choix !" : "On te cherche ça"}>
       <div ref={top}>
         {queue.length > 1 && <p className="-mt-3 mb-4 text-[15px] font-bold text-santa-ink/70">Cadeau {i + 1} sur {queue.length}</p>}
 
         <TweakBar key={`t${i}`} base={trail.from.title} tweaks={trail.tweaks} price={hunt.state === "ideas" ? middle(hunt.ideas.map((x) => x.price)) : range.min} disabled={saving} onChange={tweak} onReplace={replace} />
 
-        {options.length > 1 && (
-          <div role="radiogroup" aria-label="Choisir le modèle" className="-mx-5 mb-4 flex snap-x gap-2 overflow-x-auto px-5 pb-1 sm:-mx-8 sm:px-8">
-            {options.map((o, n) => {
-              const from = offerRange(o.offers).min;
-              return (
-                <button key={o.name} type="button" role="radio" aria-checked={n === option} onClick={() => { setOption(n); setPhoto(0); setOwn(undefined); }}
-                  className={cn("w-[150px] shrink-0 snap-start rounded-[20px] border-[3px] bg-white px-3 py-2.5 text-left outline-none transition focus-visible:ring-4 focus-visible:ring-santa-gold", n === option ? "border-santa-red" : "border-transparent")}>
-                  <span className="line-clamp-2 text-[14px] font-bold leading-tight">{o.name}</span>
-                  <span className="mt-1 block text-[14px] text-santa-ink/70">{from !== null ? formatPrice(from, from) : "Prix sur le site"}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+        {!precise && models}
 
         {hunt.state === "ideas" && <Ideas narrow key={wish.title} wish={wish} ideas={hunt.ideas} onPick={pick} />}
 
         {!miss && hunt.state !== "ideas" && (
-          <div className="relative overflow-hidden rounded-[28px] transition-colors duration-500" style={{ background: !sheet ? "#ffe9ec" : images.length ? "#fff" : TONE[category] ?? TONE.OTHER }}>
-            <div className="flex h-[min(300px,38dvh)] items-center justify-center">
-              {!sheet ? <Snowfall /> : images.length ? (
+          <div className="relative overflow-hidden rounded-[28px] transition-colors duration-500" style={{ background: !settled ? "#ffe9ec" : images.length ? "#fff" : TONE[category] ?? TONE.OTHER }}>
+            <div className="relative flex h-[min(300px,38dvh)] items-center justify-center">
+              {/* Le paquet reste jusqu'à ce que la photo soit vraiment affichée. */}
+              <div className="absolute inset-0 transition-[opacity,visibility] duration-700" style={settled ? { opacity: 0, visibility: "hidden" } : undefined}><Snowfall /></div>
+              {images.length && sheet ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img key={images[shown]} src={images[shown]} alt={sheet.name} referrerPolicy="no-referrer" onError={() => setBroken((b) => [...b, images[shown]])} className="pop h-full w-full object-contain p-5" />
-              ) : <span aria-hidden className="pop text-[110px] leading-none">{cat.emoji}</span>}
+                <img key={images[shown]} src={images[shown]} alt={sheet.name} referrerPolicy="no-referrer" onError={() => setBroken((b) => [...b, images[shown]])} onLoad={(e) => (e.currentTarget.naturalWidth > 1 ? setLoaded(images[shown]) : setBroken((b) => [...b, images[shown]]))} className={cn("bloom relative h-full w-full object-contain p-5", !ready && "bloom--wait")} />
+              ) : settled && <span aria-hidden className="pop text-[110px] leading-none">{cat.emoji}</span>}
             </div>
-            {sheet && <Scraps key={sheet.name} paper={paper} count={26} />}
-            {sheet && (
+            {sheet && settled && <Scraps key={wish.title} paper={paper} count={26} />}
+            {sheet && settled && (
               <button type="button" onClick={() => setPicking(true)} className="absolute left-4 top-4 z-40 inline-flex min-h-11 items-center gap-2 rounded-full bg-santa-ink px-4 text-[14px] font-bold text-white outline-none active:scale-[0.97] focus-visible:ring-4 focus-visible:ring-santa-gold">
                 <Pencil className="h-4 w-4" aria-hidden />{images.length ? "Changer la photo" : "Ajouter une photo"}
               </button>
             )}
-            {sheet && range.min !== null && (
+            {(range.min !== null || idea?.price != null) && (
               <div className="absolute bottom-4 right-4 z-40 -rotate-3">
-                <p key={option} className="pop stitch rounded-[20px] bg-santa-red px-5 py-3 font-display text-[26px] leading-none text-white">{formatPrice(range.min, range.max)}</p>
+                <p className="pop stitch rounded-[20px] bg-santa-red px-5 py-3 font-display text-[26px] leading-none text-white">{range.min !== null ? formatPrice(range.min, range.max) : `≈ ${euros(idea?.price ?? 0)}`}</p>
               </div>
             )}
           </div>
@@ -151,7 +175,7 @@ export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wi
         {images.length > 1 && (
           <div role="radiogroup" aria-label="Choisir la photo" className="mt-3 flex gap-2">
             {images.map((u, n) => (
-              <button key={u} type="button" role="radio" aria-checked={n === shown} aria-label={`Photo ${n + 1}`} onClick={() => setPhoto(n)}
+              <button key={u} type="button" role="radio" aria-checked={n === shown} aria-label={`Photo ${n + 1}`} onClick={() => setPhoto(u)}
                 className={cn("h-14 w-14 shrink-0 overflow-hidden rounded-[16px] border-[3px] bg-white outline-none focus-visible:ring-4 focus-visible:ring-santa-gold", n === shown ? "border-santa-red" : "border-transparent")}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={u} alt="" referrerPolicy="no-referrer" onError={() => setBroken((b) => [...b, u])} className="h-full w-full object-contain" />
@@ -161,7 +185,7 @@ export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wi
         )}
 
         <div aria-live="polite">
-          {hunt.state === "searching" && <Searching title={wish.title} />}
+          {hunt.state === "searching" && <Searching title={idea?.name ?? wish.title} />}
           {miss && <p className="text-[17px] text-santa-ink/80"><strong className="break-words">« {[wish.title, wish.wants].filter(Boolean).join(" ")} »</strong><br />{hunt.state === "none" && trail.tweaks.length ? "Rien avec tous ces critères. Enlèves-en un, ou change les mots." : miss[1]}</p>}
           {sheet && (
             <div className="rise mt-5">
@@ -174,7 +198,7 @@ export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wi
                 <>
                   <ul className="mt-2 divide-y-2 divide-dashed divide-santa-ink/12 rounded-[24px] bg-white px-4">
                     {sheet.offers.map((o) => (
-                      <li key={o.url}>
+                      <li key={o.url} className="rise">
                         <a href={o.url} target="_blank" rel="noopener noreferrer nofollow" className="flex min-h-[60px] items-center gap-3 py-2 hover:text-santa-red">
                           <span className="min-w-0 flex-1">
                             <span className="block truncate font-bold">{o.shop}</span>
@@ -185,6 +209,7 @@ export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wi
                         </a>
                       </li>
                     ))}
+                    {more && <ShopRow label="On regarde ailleurs" />}
                   </ul>
                   <p className="mt-2 text-[14px] text-santa-ink/70">Prix relevés le {formatDate(result?.checkedAt, { day: "numeric", month: "long" })}. Ils peuvent changer.</p>
                 </>
@@ -193,9 +218,11 @@ export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wi
           )}
         </div>
 
+        {precise && models && !more && <div className="rise mt-6"><h4 className="mb-2 text-[17px] font-bold">Tu hésites ? Modèles proches</h4>{models}</div>}
+
         {picking && sheet && (
           <PhotoPicker value={images[shown] ?? null} photos={sheet.images} onClose={() => setPicking(false)}
-            onPick={(u) => { setOwn(u && sheet.images.includes(u) ? undefined : u); setPhoto(u ? Math.max(0, sheet.images.filter((x) => !broken.includes(x)).indexOf(u)) : 0); }} />
+            onPick={(u) => { setOwn(u && sheet.images.includes(u) ? undefined : u); setPhoto(u); }} />
         )}
 
         {hunt.state !== "searching" && hunt.state !== "ideas" && (
@@ -212,21 +239,32 @@ export function ProductSheet({ wishes, hunts, originOf, onAdded, onClose }: { wi
   );
 }
 
-/** L'attente dure une quinzaine de secondes : tout y respire lentement, rien ne presse. */
+/** La fiche est déjà là, à sa place : le nom d'abord, puis la photo et les boutiques quand elles arrivent. */
 function Searching({ title }: { title: string }) {
   const [step, setStep] = useState(0);
   useEffect(() => {
-    const t = window.setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 4600);
+    const t = window.setInterval(() => setStep((s) => Math.min(s + 1, STEPS.length - 1)), 3600);
     return () => window.clearInterval(t);
   }, []);
   return (
-    <div className="mt-6 text-center">
-      <p className="break-words text-balance font-display text-[24px] leading-[1.15]">{title}</p>
-      <p className="sr-only">Recherche en cours, une quinzaine de secondes.</p>
+    <div className="rise mt-5">
+      <h3 className="break-words font-display text-[30px] leading-[1.02]">{title}</h3>
+      <p className="sr-only">On cherche les boutiques.</p>
       <p aria-hidden className="mt-2 grid text-[17px] text-santa-ink/75">
         {STEPS.map((s, n) => <span key={s} className="hush" data-on={n === step || undefined}>{s}</span>)}
       </p>
+      <ul aria-hidden className="mt-6 divide-y-2 divide-dashed divide-santa-ink/12 rounded-[24px] bg-white px-4"><ShopRow /><ShopRow /></ul>
     </div>
+  );
+}
+
+/** La place d'une boutique qui arrive. */
+function ShopRow({ label }: { label?: string }) {
+  return (
+    <li className="flex min-h-[60px] items-center gap-3 py-2 text-[15px] text-santa-ink/70">
+      <span className="min-w-0 flex-1">{label ?? <span className="skeleton block h-4 w-32 rounded-full bg-santa-blush" />}</span>
+      <span aria-hidden className="skeleton h-4 w-16 rounded-full bg-santa-pink" />
+    </li>
   );
 }
 

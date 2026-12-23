@@ -7,6 +7,8 @@ export interface Idea {
   price: number | null;
   /** Précisions demandées et lues dans l'annonce, absentes du nom : elles gardent la bonne variante. */
   spec?: string;
+  /** La page où la piste a été vue : lue en premier si on la choisit. */
+  url?: string;
 }
 export interface IdeaResult {
   ideas: Idea[];
@@ -20,6 +22,7 @@ const LISTING_URL = /\/(c|r|s|f|m|cat|collections?|brands?|marques?|auteurs?|eve
 const NOT_A_NAME = /meilleur prix|moins cher|compar|guide|\bavis\b|\btests?\b|critique|nouveaut|retrait|category|catégorie|\bpage\b|\bsoldes?\b|promo|quand acheter|\btous? les\b|\btoutes les\b|%|résultats|livraison|voir |en savoir|univers|accessoires|\bexperts?\b|\bblog\b|\bprix\b|\bdès\b|articles? de|rupture|disparu|\bmonde\b|\ben ligne\b|à ne pas manquer|à dévorer|^(polars|romans|livres)\b|…$|€|\$|\?|https?:|\.(com|fr)\b/i;
 // Pages en allemand, espagnol, italien… : le nom ne parlerait à personne.
 const FOREIGN = (u: URL) => !isFrench(u) && (/\.(de|at|es|it|nl|pl|pt|dk|se)$/.test(u.hostname) || /^\/(de|at|es|it|nl|pl|pt|dk|se)(-\w+)?\//.test(u.pathname));
+const PART = /\b(?:récepteurs?|receiver|hélices?|propellers?|moteurs?|motors?|batteries?|battery|coques?|étuis?|housses?|câbles?|supports?|chargeurs?|charger|protections?|protecteurs?|coussinets?|pièces? détachées?|spare parts?|frame kit)\b/i;
 const EMPTY = /^(the|and|with|for|avec|sans|pour|sur|dans|par|un|une|des|du|de|la|le|les|d|l|en|a|et|ou|dernier|derniere|nouveau|nouvelle|petit|petite|grand|grande|beau|belle|paris|france|officiel|site|boutique|shop|online)$/;
 /** Mots de rayon : ils ne distinguent pas deux produits. */
 const GENERIC = /^(aspirateur|balai|fil|sans|audio|console|chaussures?|shoes|baskets|sneakers|vacuum|cleaner|one|color|noir|noire|black|blanc|blanche|white|acheter|gaming|pouces|inch)$/;
@@ -93,6 +96,7 @@ function onlyPrice(text: string): number | null {
 export function findIdeas(query: string, hits: SearchHit[], { max = null, min = null, not = [], wants = "" }: { max?: number | null; min?: number | null; not?: string[]; wants?: string } = {}): IdeaResult {
   const wanted = keywords(query);
   const seen: Array<Idea & { score: number; fit: number; asked: string[] }> = [];
+  let page: string | undefined;
   const options = keywords(wants);
   // Ce qu'un nom ajoute à la demande : « Dyson V15 Detect » et « Aspirateur sans fil Dyson V15 Detect » ajoutent « detect ».
   const rest = (name: string) => keywords(name).filter((w) => !GENERIC.test(w) && !wanted.some((q) => close(q, w))).sort().join(" ");
@@ -101,6 +105,9 @@ export function findIdeas(query: string, hits: SearchHit[], { max = null, min = 
     const own = keywords(name);
     if (price && ((max && price > max) || (min && price < min))) return;
     if (not.some((n) => matched(keywords(n), name) === 1)) return;
+    // Une pièce ou un accessoire, sauf si c'est ce qui est demandé.
+    const part = name.match(PART)?.[0];
+    if (part && !matched(keywords(part), query)) return;
     // « Montres Casio » : un rayon, pas un produit.
     if (own.some((w) => wanted.some((q) => w === `${q}s`)) && !/\d/.test(name)) return;
     if (name.length < 4 || own.length < 2 || NOT_A_NAME.test(name) || matched(wanted, `${name} ${context}`) < 0.5) return;
@@ -110,16 +117,18 @@ export function findIdeas(query: string, hits: SearchHit[], { max = null, min = 
     // « Casque sans fil », « GEPRC 5 pouces ».
     if (!rest(name.replace(/\b\d+ (?:pouces|inch)\b/gi, "")) && !own.some((w) => /\d/.test(w) && wanted.includes(w))) return;
     const twin = seen.find((s) => sameModel(s.name, name) || rest(s.name) === rest(name));
-    if (!twin) { seen.push({ name, price, score, fit, asked }); return; }
+    if (!twin) { seen.push({ name, price, score, fit, asked, url: page }); return; }
     twin.score += 1;
     twin.fit = Math.max(twin.fit, fit);
     if (asked.length > twin.asked.length) twin.asked = asked;
     twin.price ??= price;
+    twin.url ??= page;
     if (name.length < twin.name.length && modelOf(name).length >= modelOf(twin.name).length && matched(wanted, name) >= matched(wanted, twin.name)) twin.name = name;
   };
   hits.forEach((h, rank) => {
     const u = webUrl(h.url);
     if (!u || FOREIGN(u)) return;
+    page = undefined;
     const [site, title, snippet] = [u.hostname.replace(/^www\./, ""), h.title ?? "", h.snippet ?? ""];
     const base = (isFrench(u) ? 3 : 0) - rank / 10;
     if (site === "cards.keenable.ai") {
@@ -133,6 +142,7 @@ export function findIdeas(query: string, hits: SearchHit[], { max = null, min = 
       for (const m of snippet.matchAll(/\[\s*([^\][]{6,140}?)\s*\]\([^)]+\)/g)) if (n < 4 && matched(wanted, m[1]) >= 0.5) { n++; add(m[1], site, null, "", base - 1 - n / 10); }
       return;
     }
+    page = u.toString();
     add(title, site, onlyPrice(snippet), `${title} ${snippet.slice(0, 300)}`, base, `${title} ${u.pathname.replace(/[-/_]/g, " ")}`);
   });
   // Si des produits portent tous les mots demandés, les à-peu-près ne servent plus.
@@ -143,9 +153,9 @@ export function findIdeas(query: string, hits: SearchHit[], { max = null, min = 
     // Avec un budget, un prix connu rassure : il passe devant.
     .sort((a, b) => (max || min ? Number(b.price !== null) - Number(a.price !== null) : 0) || b.asked.length - a.asked.length || b.score - a.score)
     // Un nom raccourci en route peut en rejoindre un autre.
-    .filter((i, n, all) => all.findIndex((x) => rest(x.name) === rest(i.name)) === n).slice(0, MAX).map(({ name, price, asked }) => {
+    .filter((i, n, all) => all.findIndex((x) => rest(x.name) === rest(i.name)) === n).slice(0, MAX).map(({ name, price, asked, url }) => {
       const spec = asked.filter((o) => !matched([o], name)).join(" ");
-      return { name, price, ...(spec ? { spec } : {}) };
+      return { name, price, ...(spec ? { spec } : {}), ...(url ? { url } : {}) };
     });
   return { ideas, precise: wanted.length >= 2 && ideas.length === 1 && rest(ideas[0].name) === "" };
 }

@@ -93,11 +93,11 @@ export function QuickWishes({ onSaved, autoFocus }: { onSaved: () => void; autoF
   const write = (v: string) => { setText(v); setRefined(null); };
   const rewrite = (list: ParsedWish[]) => write(list.map(wishText).join(", "));
   const swap = (i: number, w: ParsedWish) => rewrite(wishes.map((x, n) => (n === i ? w : x)));
-  const pick = (i: number, choice: ParsedWish) => {
+  const pick = (i: number, choice: ParsedWish, from?: { wish: ParsedWish; idea: Idea }) => {
     // Relu comme il le sera dans la phrase, pour garder la même clé.
     const w = parseWishes(wishText(choice))[0] ?? choice;
     if (choice.title !== wishes[i].title) setBefore((b) => ({ ...b, [searchKey(w)]: wishes[i] }));
-    hunts.choose(w);
+    hunts.choose(w, from);
     swap(i, w);
   };
   // Option : un petit modèle tourne sur l'appareil. En cas d'échec, on garde le tri simple.
@@ -132,7 +132,7 @@ export function QuickWishes({ onSaved, autoFocus }: { onSaved: () => void; autoF
             const origin = before[searchKey(w)];
             const locked = busy || !!aiStep;
             return hunt?.state === "ideas" ? (
-              <li key={i} className="col-span-full min-w-0"><IdeasCard wish={w} ideas={hunt.ideas} disabled={locked} onPick={(c) => pick(i, c)} /></li>
+              <li key={i} className="col-span-full min-w-0"><IdeasCard wish={w} ideas={hunt.ideas} disabled={locked} onPick={(c, from) => pick(i, c, from)} /></li>
             ) : (
               <li key={i} className="relative min-w-0">
                 <HuntChip wish={w} hunt={hunt} disabled={locked} inset={!!origin} onOpen={() => setOpen({ list: [w], rest: wishes.filter((_, n) => n !== i) })} />
@@ -169,7 +169,7 @@ export function QuickWishes({ onSaved, autoFocus }: { onSaved: () => void; autoF
 }
 
 /** Trop vague pour chercher un prix : l'app propose d'abord des produits précis. */
-function IdeasCard({ wish, ideas, disabled, onPick }: { wish: ParsedWish; ideas: Idea[]; disabled?: boolean; onPick: (w: ParsedWish) => void }) {
+function IdeasCard({ wish, ideas, disabled, onPick }: { wish: ParsedWish; ideas: Idea[]; disabled?: boolean; onPick: (w: ParsedWish, from?: { wish: ParsedWish; idea: Idea }) => void }) {
   return (
     <div className="unfold rounded-[24px] bg-white">
       <div className="min-h-0 overflow-hidden p-2">
@@ -194,6 +194,7 @@ function HuntChip({ wish, hunt, disabled, inset, onOpen }: { wish: ParsedWish; h
   const searching = hunt?.state === "searching";
   const image = options[0]?.images.find((u) => !broken.includes(u));
   const category = options[0]?.category ?? wish.category;
+  const idea = hunt?.state === "searching" ? hunt.idea : undefined;
   const asked = formatPrice(wish.priceMin, wish.priceMax);
   const range = offerRange(options.flatMap((o) => o.offers));
   const price = range.min === null ? "Prix sur le site" : options.length > 1 ? `dès ${euros(range.min)}` : formatPrice(range.min, range.max);
@@ -218,7 +219,7 @@ function HuntChip({ wish, hunt, disabled, inset, onOpen }: { wish: ParsedWish; h
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[16px] font-bold leading-tight">{options.length === 1 ? options[0].name : wish.title}</span>
         {searching ? (
-          <span className="mt-2 flex gap-2"><span className="sr-only">Recherche en cours</span><span aria-hidden className="skeleton h-3.5 w-14 rounded-full bg-santa-pink" /><span aria-hidden className="skeleton h-3.5 w-24 rounded-full bg-santa-blush" /></span>
+          <span className="mt-2 flex gap-2"><span className="sr-only">Recherche en cours</span>{idea?.price != null ? <span className="text-[14px] leading-none text-santa-ink/75">≈ {euros(idea.price)}</span> : <span aria-hidden className="skeleton h-3.5 w-14 rounded-full bg-santa-pink" />}<span aria-hidden className="skeleton h-3.5 w-24 rounded-full bg-santa-blush" /></span>
         ) : options.length ? (
           <span className="rise mt-1 flex items-baseline gap-2 text-[14px]"><strong className="shrink-0 text-santa-red">{price}</strong>{more && <span className="truncate text-santa-ink/70">{more}</span>}</span>
         ) : <span className="mt-1 block truncate text-[14px] text-santa-ink/70">{note}</span>}
