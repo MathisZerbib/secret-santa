@@ -59,6 +59,7 @@ export default function EventPage() {
   const [sheet, setSheet] = useState<null | "invite" | "draw" | "rules" | "message" | "edit" | "delete" | "unveil" | "leave">(null);
   const [person, setPerson] = useState<Person | null>(null);
   const [draw, setDraw] = useState<null | "drawing" | "done">(null);
+  const [news, setNews] = useState<Parameters<typeof toast>[0] | null>(null);
   const [prefs, setPrefs] = useState<string | null>(null);
   const [names, setNames] = useState("");
   const [busy, setBusy] = useState(false);
@@ -121,13 +122,15 @@ export default function EventPage() {
     setSheet(null);
     setDraw("drawing");
     const [r] = await Promise.all([
-      apiCall<{ count: number; relaxed?: string[] }>(`${api}/draw`, { method: "POST", body: { relax: blocked } }),
+      apiCall<{ count: number; relaxed?: string[]; missed?: string[] }>(`${api}/draw`, { method: "POST", body: { relax: blocked } }),
       new Promise((res) => setTimeout(res, DRAW_TIME)),
     ]);
     if (!r) return setDraw(null);
     await reload();
     setDraw("done");
-    if (r.relaxed?.length) toast({ title: "Une règle a été assouplie", description: "Sans ça, le tirage était impossible avec ce groupe." });
+    // Dit en quittant la scène du tirage, qui couvre tout l'écran.
+    if (r.missed?.length) setNews({ title: "Tout le monde n'est pas prévenu", description: `Le tirage est bon, mais le message n'est pas parti pour : ${r.missed.join(", ")}. Préviens-les toi-même.`, variant: "destructive", duration: 30_000 });
+    else if (r.relaxed?.length) setNews({ title: "Une règle a été assouplie", description: "Sans ça, le tirage était impossible avec ce groupe." });
   };
 
   const addNames = async () => {
@@ -307,7 +310,7 @@ export default function EventPage() {
       <Unveil open={sheet === "unveil"} onClose={() => setSheet(null)} api={api} onDone={async () => { if (me) await router.push(`/evenements/${e.id}/jour-j`); else await reload(); }} />
 
       {draw && <DrawCelebration paper={paper} people={active.map((p) => ({ name: p.displayName, me: p.id === me?.id }))} done={draw === "done"} continueLabel={me ? "Ouvrir mon paquet" : "Revenir au groupe"}
-        onContinue={() => { if (me) void router.push(`/evenements/${e.id}/tirage`); else setDraw(null); }} />}
+        onContinue={() => { if (news) toast(news); if (me) void router.push(`/evenements/${e.id}/tirage`); else setDraw(null); }} />}
     </AppShell>
   );
 }

@@ -9,6 +9,7 @@ import { DayField } from "@/components/pwa/DayField";
 import { OccasionPicker } from "@/components/pwa/OccasionPicker";
 import { PaperPicker } from "@/components/pwa/PaperPicker";
 import { Avatar, Btn, Empty, Field, Input, Select, TextArea, Toggle, apiCall, btnClass, useApi } from "@/components/pwa/ui";
+import { toast } from "@/hooks/use-toast";
 import { diagnose } from "@/lib/secret-santa/draw";
 import { daysUntil, formatBudget, formatDate } from "@/lib/secret-santa/format";
 import { dayOf, isoDay } from "@/lib/secret-santa/days";
@@ -135,7 +136,7 @@ export default function Nouveau() {
   const submit = async () => {
     setSaving(true);
     const index = (k: number) => (k === ME ? -1 : people.findIndex((p) => p.key === k));
-    const r = await apiCall<{ id: string }>("/api/v2/events", {
+    const r = await apiCall<{ id: string; missed?: string[] }>("/api/v2/events", {
       method: "POST",
       body: {
         name: f.name.trim(), imageUrl: `paper:${f.paper}`, occasion: f.occasion, type: f.occasion === "COLLEGUES" ? "COMPANY" : "FAMILY", description: f.description, currency: f.currency,
@@ -147,6 +148,7 @@ export default function Nouveau() {
         exclusions: activePairs.map(([a, b]) => [index(a), index(b)]),
       },
     });
+    if (r?.missed?.length) toast({ title: "Des invitations ne sont pas parties", description: `Envoie son lien toi-même à : ${r.missed.join(", ")}.`, variant: "destructive", duration: 30_000 });
     if (r) await router.replace(`/evenements/${r.id}?created=1`);
     setSaving(false);
   };

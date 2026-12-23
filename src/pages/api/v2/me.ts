@@ -1,5 +1,6 @@
 import { api, requireUser, prisma, str, date, displayName, HttpError } from "@/lib/secret-santa/server";
 import { deleteGuestsOf } from "@/lib/secret-santa/guest";
+import { readPhoto } from "@/lib/secret-santa/photo";
 import { personalPath } from "@/lib/secret-santa/service";
 import { isUnveiled } from "@/lib/secret-santa/unveil";
 import { withdraw } from "@/lib/secret-santa/withdraw";
@@ -31,10 +32,10 @@ export default api({
     if (b.avatar !== undefined) {
       if (b.avatar === null) avatar = null;
       else if (typeof b.avatar !== "string") throw new HttpError(400, "Cette photo n'est pas valide.");
-      else if (/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/.test(b.avatar) && b.avatar.length <= 80_000) avatar = b.avatar;
+      else if (b.avatar.length <= 80_000 && readPhoto(b.avatar)) avatar = b.avatar;
       else if (/^https?:\/\/[\S]{1,1990}$/.test(b.avatar)) avatar = b.avatar;
       else if (Array.from(b.avatar).length <= 16 && !/[\u0000-\u001f]/.test(b.avatar) && !b.avatar.includes(":")) avatar = b.avatar;
-      else throw new HttpError(400, "La photo doit être une image WebP ou le fichier est trop volumineux.");
+      else throw new HttpError(400, "La photo doit être une image JPEG ou WebP, pas trop lourde.");
     }
     await prisma.user.update({
       where: { id: u.id },

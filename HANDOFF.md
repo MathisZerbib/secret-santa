@@ -98,6 +98,7 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 ## Notifications immédiates (23/12)
 - `notify.ts` : tout envoi à une personne ou à un groupe passe par `notify` / `notifyGroup` (tirage, message au groupe, question et réponse anonymes, paquet refait, départ, date ou lieu changés, secret levé, merci). Notification si un appareil est abonné, sinon e-mail. Exceptions : `alwaysMail` (message au groupe, l'e-mail est le seul à le contenir en entier) et `skipPush` (la personne qui vient d'agir).
 - Texte des notifications : il s'affiche sur l'écran verrouillé, donc jamais le prénom tiré ni une réponse.
+- `mail.ts` : quatre connexions Gmail au plus, réutilisées puis fermées quand tout est parti ; un refus passager est retenté deux fois. Le tirage et la création d'un groupe rendent `missed`, les prénoms que rien n'a pu joindre, affichés à l'organisateur.
 - Seuls l'invitation, le lien de connexion et les rappels (qui comptent leurs e-mails) appellent `sendMail` directement.
 
 ## Parcours simplifié (12/12)
