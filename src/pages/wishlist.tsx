@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Eye, Pencil, Trash2 } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
-import { Btn, Confirm, Empty, Field, Input, LoadError, Select, Sheet, Spinner, TextArea, apiCall, useApi } from "@/components/pwa/ui";
+import { Btn, Confirm, Empty, Field, Input, LoadError, Select, Sheet, Spinner, TextArea, apiCall, btnClass, useApi } from "@/components/pwa/ui";
 import { PhotoButton, PhotoPicker } from "@/components/pwa/PhotoPicker";
 import { QuickWishes, WishPhoto, WishItem, WishTag } from "@/components/pwa/Wishes";
 import { ShareList } from "@/components/pwa/ShareList";
@@ -48,9 +49,13 @@ export default function Wishlist() {
         <QuickWishes onSaved={reload} />
       </section>
       {loading ? <Spinner /> : failed ? <LoadError onRetry={reload} /> : !data?.length ? (
+        <>
         <Empty art="botte" title={mood === "noel" ? "Ta botte est vide" : "Ta liste est vide"} text={`Trois idées suffisent pour sauver ton ${WORDS[mood].santa} de la panne sèche.`} />
+        <PreviewLink />
+        </>
       ) : (
         <>
+        <PreviewLink />
         <ShareList />
         <div className="settle mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {data.map((w) => (
@@ -95,5 +100,18 @@ export default function Wishlist() {
       <Confirm open={!!remove} onClose={() => setRemove(null)} title="Retirer cette envie ?" text={`« ${remove?.title} » disparaîtra de ta liste.`} action="Retirer"
         onConfirm={async () => { if (remove && (await apiCall(`/api/v2/wishlist/${remove.id}`, { method: "DELETE" }))) await reload(); }} />
     </AppShell>
+  );
+}
+
+function PreviewLink() {
+  const { santa } = WORDS[useMood()];
+  return (
+    <section className="mt-6 flex flex-col gap-4 rounded-[28px] bg-white p-5 sm:flex-row sm:items-center sm:p-6">
+      <div className="min-w-0 flex-1">
+        <h2 className="text-[19px] font-bold">Ce que voit ton {santa}</h2>
+        <p className="mt-1 max-w-[56ch]">Regarde la page qui s&apos;affiche quand on tire ton prénom.</p>
+      </div>
+      <Link href="/wishlist/apercu" className={btnClass({ variant: "secondary" })}><Eye aria-hidden className="h-5 w-5" />Voir l&apos;aperçu</Link>
+    </section>
   );
 }

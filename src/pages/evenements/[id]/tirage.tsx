@@ -1,14 +1,14 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/router";
-import { Check, MessageCircleQuestion } from "lucide-react";
+import { Check } from "lucide-react";
 import AppShell from "@/components/pwa/AppShell";
-import { GiftIdeas } from "@/components/pwa/GiftIdeas";
 import { MyGiftReady } from "@/components/pwa/GiftReady";
 import { Answers, AskQuestion, questionsUrl, type Questions } from "@/components/pwa/Questions";
-import { MyAddress, ShippingLabel } from "@/components/pwa/PostalAddress";
+import { MyAddress } from "@/components/pwa/PostalAddress";
+import { ReceiverPage } from "@/components/pwa/ReceiverPage";
 import { Unwrap } from "@/components/pwa/Unwrap";
 import { Btn, Empty, LoadError, Spinner, apiCall, useApi } from "@/components/pwa/ui";
-import { WishItem, WishTag } from "@/components/pwa/Wishes";
+import type { WishItem } from "@/components/pwa/Wishes";
 import { formatBudget, formatDate } from "@/lib/secret-santa/format";
 import { paperFor } from "@/lib/secret-santa/papers";
 import { moodOf, type Occasion } from "@/lib/secret-santa/occasions";
@@ -65,30 +65,20 @@ export default function Tirage() {
   return (
     <AppShell mood={moodOf(data.event.occasion)} title={data.event.name} top={scene}>
       {open && (
-        <section ref={wishes} className="scroll-mt-6 pt-10 md:scroll-mt-20">
-          {data.event.isRemote && <div className="mb-10"><ShippingLabel name={name} address={a.receiver.postalAddress} onAsk={questions.data?.open ? () => ask.current?.scrollIntoView({ behavior: "smooth", block: "start" }) : undefined} /></div>}
-          <h2 className="font-display text-[clamp(2rem,6vw,3.25rem)] leading-none">De quoi {name} a envie</h2>
-          {a.receiver.giftPreferences && <blockquote className="mt-5 max-w-[60ch] whitespace-pre-wrap rounded-[28px] bg-santa-pink p-5 text-[18px] leading-relaxed">{a.receiver.giftPreferences}</blockquote>}
-          {questions.data && <Answers eventId={data.event.id} name={name} data={questions.data} reload={questions.reload} />}
-          {questions.data?.open && (a.wishlist.length === 0 || a.wishlist.length > 2) && <Btn variant="secondary" size="sm" className="mt-5" onClick={() => ask.current?.scrollIntoView({ behavior: "smooth", block: "start" })}><MessageCircleQuestion className="h-4 w-4" />Lui poser une question</Btn>}
-          {a.wishlist.length === 0 ? (
-            <GiftIdeas name={name} hasAccount={a.receiver.hasAccount} about={a.receiver.giftPreferences} budget={budget} exchangeDate={data.event.exchangeDate} />
-          ) : (
-            <>
-              <p className="mt-4 max-w-[56ch] text-[17px] text-santa-ink/80">Réserve ce que tu prends, pour éviter les doublons. {name} n&apos;en saura rien.</p>
-              <div className="settle mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {a.wishlist.map((w) => (
-                  <WishTag key={w.id} item={w} extra={w.alsoTaken && <p className="mx-4 mb-4 rounded-[18px] bg-santa-butter px-4 py-3 text-[15px] font-bold">Un proche l&apos;offre aussi. Choisis plutôt une autre envie.</p>} footer={w.reservedByOther
-                    ? <span className="ml-auto flex min-h-11 items-center font-bold text-santa-ink/65">Déjà réservé</span>
-                    : <Btn size="sm" className="ml-auto" loading={busyItem === w.id} variant={w.reservedByMe ? "green" : "secondary"} aria-pressed={!!w.reservedByMe} onClick={() => reserve(w)}>{w.reservedByMe ? <><Check className="h-4 w-4" />Je l&apos;offre</> : "Je m'en occupe"}</Btn>} />
-                ))}
-              </div>
-            </>
-          )}
+        <ReceiverPage
+          ref={wishes} name={name} hasAccount={a.receiver.hasAccount} about={a.receiver.giftPreferences} wishlist={a.wishlist} budget={budget} exchangeDate={data.event.exchangeDate}
+          isRemote={data.event.isRemote} address={a.receiver.postalAddress}
+          onAsk={questions.data?.open ? () => ask.current?.scrollIntoView({ behavior: "smooth", block: "start" }) : undefined}
+          answers={questions.data && <Answers eventId={data.event.id} name={name} data={questions.data} reload={questions.reload} />}
+          wishExtra={(w) => w.alsoTaken && <p className="mx-4 mb-4 rounded-[18px] bg-santa-butter px-4 py-3 text-[15px] font-bold">Un proche l&apos;offre aussi. Choisis plutôt une autre envie.</p>}
+          wishFooter={(w) => w.reservedByOther
+            ? <span className="ml-auto flex min-h-11 items-center font-bold text-santa-ink/65">Déjà réservé</span>
+            : <Btn size="sm" className="ml-auto" loading={busyItem === w.id} variant={w.reservedByMe ? "green" : "secondary"} aria-pressed={!!w.reservedByMe} onClick={() => reserve(w)}>{w.reservedByMe ? <><Check className="h-4 w-4" />Je l&apos;offre</> : "Je m'en occupe"}</Btn>}
+        >
           {a.canSetReady && <div className="mt-10 max-w-2xl"><MyGiftReady eventId={data.event.id} ready={a.ready} reload={reload} /></div>}
           {questions.data?.open && <AskQuestion ref={ask} eventId={data.event.id} name={name} hasAccount={a.receiver.hasAccount} data={questions.data} reload={questions.reload} />}
           {data.event.isRemote && !data.myAddress && <div className="mt-14 max-w-xl"><MyAddress eventId={data.event.id} address={null} reload={reload} /></div>}
-        </section>
+        </ReceiverPage>
       )}
     </AppShell>
   );
