@@ -145,7 +145,7 @@ export function useUnwrap(options: Options) {
         if (drag) goal = clamp(Math.hypot(drag.dx, drag.dy) / (S * PULL));
         else if (autoFrom) goal = calm ? 1 : smooth((now - autoFrom) / 1.25) * 1.02;
         u = clamp(calm && goal ? 1 : u + (goal - u) * (1 - Math.exp(-dt * (goal > u ? 20 : 9))));
-        if (Math.floor(u * 9) > notch) { buzz(7); play((k, at) => k.notch(at, u)); }
+        if (Math.floor(u * 9) > notch) buzz(7);
         notch = Math.floor(u * 9);
         if (u > 0.97) snap();
       }
@@ -294,7 +294,7 @@ export function useUnwrap(options: Options) {
       const knot = swing(Math.max(full, 0.001), now);
       if (act === "hush") {
         const h = now - snapAt;
-        if (thumps < 2 && h > [0.22, 0.58][thumps]) { thumps++; buzz(35); play((k, at) => k.heart(at)); }
+        if (thumps < 2 && h > [0.22, 0.58][thumps]) { thumps++; buzz(35); }
         if (allowed && h > (calm ? 0 : HUSH)) { boom(now); compose(now); }
       }
       if (act === "open" && !calm && now - boomAt < 14 && Math.random() < full * 7) { const m = mouth(); papers.ember(m.x + (Math.random() - 0.5) * st.size * 0.6, m.y); }

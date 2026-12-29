@@ -1,4 +1,4 @@
-import { soundKit, type SoundKit } from "./sounds";
+import { fetchSounds, loadSounds, soundKit, type SoundKit } from "./sounds";
 
 /**
  * Le haut-parleur de l'app : un seul contexte audio, réveillé par un geste, endormi hors des scènes.
@@ -31,7 +31,7 @@ function settle() {
 /** À appeler dans un geste : les navigateurs refusent le son avant. */
 function unlock() {
   if (!soundOn()) return;
-  if (ctx) { if (wanted()) settle(); return; }
+  if (ctx) { if (wanted()) { settle(); void prepare(); } return; }
   try {
     const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
     // Se mélange à la musique en cours au lieu de l'arrêter.
@@ -42,10 +42,20 @@ function unlock() {
     // Une mise en pause encore en route, un appel qui se termine : on revient à l'état voulu.
     ctx.onstatechange = settle;
     void ctx.resume().then(settle).catch(() => {});
+    if (scenes > 0) void prepare();
   } catch { ctx = null; }
 }
 
 const GESTURES = ["pointerup", "touchend", "click", "keydown"] as const;
+
+/** Décode les sons et prépare la scène. Sans réseau, l'app reste muette et réessaie à la scène suivante. */
+let loading: Promise<void> | null = null;
+function prepare() {
+  if (!ctx || !master || kit) return Promise.resolve();
+  const [c, m] = [ctx, master];
+  loading ??= loadSounds(c).then((sounds) => { kit = soundKit(c, m, sounds); }).catch(() => {}).finally(() => { loading = null; });
+  return loading;
+}
 
 /** Dès le premier geste dans l'app, pour que le ruban s'entende dès qu'on le touche. */
 export function installSound() {
@@ -61,14 +71,15 @@ export function installSound() {
 export function openSoundStage() {
   scenes++;
   settle();
+  // Télécharge sans attendre le premier geste ; le décodage, lui, attend le contexte.
+  if (soundOn()) { void fetchSounds().catch(() => {}); void prepare(); }
   // Un délai : la scène suivante enchaîne souvent, et les dernières notes finissent de sonner.
   return () => { scenes--; window.setTimeout(settle, 1500); };
 }
 
 /** Joue un son maintenant ; ne fait rien si le son est coupé ou pas encore permis. */
 export function play<T>(sound: (kit: SoundKit, at: number) => T): T | null {
-  if (!ctx || !master || !soundOn() || ctx.state !== "running") return null;
-  kit ??= soundKit(ctx, master);
+  if (!ctx || !kit || !soundOn() || ctx.state !== "running") return null;
   return sound(kit, ctx.currentTime);
 }
 
@@ -83,7 +94,7 @@ export function setSound(next: boolean) {
   try { localStorage.setItem(KEY, next ? "1" : "0"); } catch { /* navigation privée */ }
   if (next) {
     unlock();
-    void ctx?.resume().then(() => play((k, at) => k.bell(at + 0.02, 4, 0.8))).catch(() => {});
+    void ctx?.resume().then(prepare).then(() => play((k, at) => k.bell(at + 0.02, 4, 0.8))).catch(() => {});
   } else settle();
   watchers.forEach((f) => f());
 }

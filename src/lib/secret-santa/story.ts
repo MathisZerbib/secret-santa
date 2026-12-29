@@ -1,7 +1,7 @@
 import { giftIntro } from "@/components/pwa/useGiftMotion";
 import { GiftRenderer, giftRenderer, type GiftPose } from "./giftRenderer";
 import { CREAM, festive, NIGHT, type GiftPaper } from "./papers";
-import { soundKit } from "./sounds";
+import { loadSounds, soundKit } from "./sounds";
 import { clamp, easeOut, graphemes, mix, PaperStorm, smooth } from "./stage";
 
 /**
@@ -343,22 +343,20 @@ export async function canMakeStory() {
 }
 
 /** Les bruitages du déballage, calculés d'avance sur le même minutage que l'image. */
-export function storySound(): Promise<AudioBuffer> {
+export async function storySound(): Promise<AudioBuffer> {
   const ctx = new OfflineAudioContext(2, Math.round(STORY.seconds * 48000), 48000);
-  const kit = soundKit(ctx, ctx.destination);
+  const kit = soundKit(ctx, ctx.destination, await loadSounds(ctx));
   const ribbon = kit.ribbon(PULL);
   const roll = kit.roll(SNAP);
   const step = 1 / STORY.fps;
   for (let t = PULL; t < SNAP; t += step) {
     const [u, before] = [pulled(t), pulled(t - step)];
     ribbon.move(t, (u - before) / step, u);
-    if (Math.floor(u * 9) > Math.floor(before * 9)) kit.notch(t, u);
   }
   ribbon.stop(SNAP);
   kit.snap(SNAP);
   for (let t = SNAP; t < BOOM; t += step) roll.swell(t, (t - SNAP) / (BOOM - SNAP));
   roll.stop(BOOM);
-  BEATS.forEach((at) => kit.heart(SNAP + at));
   kit.boom(BOOM);
   // L'accord tombe quand la dernière lettre de « Chut ! » se pose.
   kit.reveal(BOOM, LEAP + (graphemes(SHOUT).length - 1) * LETTER + FLIGHT);

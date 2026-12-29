@@ -1,198 +1,173 @@
 /**
- * Les sons du tirage et du déballage, fabriqués par l'appareil : aucun fichier à charger, rien à payer.
+ * Les sons du tirage et du déballage : de vrais enregistrements libres de droits (CC0), rangés bout à bout
+ * dans un seul fichier. `scripts/sons.py` l'assemble et donne leurs auteurs.
  * Chaque son reçoit son heure de départ : il se joue en direct ou se calcule d'avance (OfflineAudioContext) pour une vidéo.
  */
+const FILE = "/sons/paquet-1.mp3";
 
-/** Hasard rejouable : le même papier se déchire pareil partout. */
-function dice(seed: number) {
-  let s = seed;
-  return () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+/** Début et durée dans le fichier, en secondes. Table écrite par `scripts/sons.py`. */
+export const CLIPS = {
+  satin: [0.120, 1.300],
+  zip: [1.540, 0.420],
+  drum: [2.080, 2.600],
+  cymbal: [4.800, 1.400],
+  shine: [6.320, 2.800],
+  burst: [9.240, 0.650],
+  paper: [10.010, 2.400],
+  lid: [12.530, 0.420],
+  gliss: [13.070, 2.700],
+  harp: [15.890, 1.500],
+  glock: [17.510, 1.600],
+  pizz: [19.230, 0.450],
+  chimes: [19.800, 2.800],
+} as const;
+type Clip = keyof typeof CLIPS;
+
+/** Les boucles débordent de 0,1 s de chaque côté : le décalage d'un décodeur MP3 ne s'entend pas. */
+const GUARD = 0.1;
+/** Temps que met le glissando de harpe pour atteindre sa note la plus haute. */
+const CLIMB = 0.68;
+
+/** Gamme de do sans fa ni si, en demi-tons depuis do 6 : rien ne peut sonner faux. */
+const SCALE = [-12, -8, -5, -3, 0, 2, 4, 7, 9];
+const ratio = (semitones: number) => 2 ** (semitones / 12);
+
+let file: Promise<ArrayBuffer> | null = null;
+/** Télécharge les sons une seule fois. Un échec sera retenté au prochain appel. */
+export function fetchSounds() {
+  file ??= fetch(FILE).then((r) => { if (!r.ok) throw new Error(`Sons : ${r.status}`); return r.arrayBuffer(); });
+  file.catch(() => { file = null; });
+  return file;
 }
+/** Le décodage vide le tableau qu'on lui donne : on lui passe une copie. */
+export const loadSounds = async (ctx: BaseAudioContext) => ctx.decodeAudioData((await fetchSounds()).slice(0));
 
-function level(out: Float32Array, peak = 0.95) {
-  let max = 0;
-  for (const v of out) max = Math.max(max, Math.abs(v));
-  if (max) for (let i = 0; i < out.length; i++) out[i] *= peak / max;
-  return out;
-}
-
-export function noiseSamples(rate: number) {
-  const r = dice(7);
-  return Float32Array.from({ length: rate * 2 }, () => r() * 2 - 1);
-}
-
-/** Papier : une pluie de petits craquements, `density(t)` par seconde. `fade` : ils s'éloignent jusqu'à la fin. */
-export function crackleSamples(rate: number, seconds: number, density: (t: number) => number, seed = 11, fade = false) {
-  const r = dice(seed);
-  const out = new Float32Array(Math.round(rate * seconds));
-  let env = 0;
-  let fall = 0.99;
-  for (let i = 0; i < out.length; i++) {
-    if (r() < density(i / rate) / rate) { env = Math.max(env, 0.15 + 0.85 * r() ** 3); fall = Math.exp(-1 / (rate * (0.0006 + 0.004 * r()))); }
-    out[i] = (r() * 2 - 1) * env * (fade ? (1 - i / out.length) ** 2 : 1);
-    env *= fall;
-  }
-  return level(out);
-}
-
-/** Une seconde de roulement de caisse claire, qui boucle sans couture. */
-export function rollSamples(rate: number) {
-  const r = dice(23);
-  const out = new Float32Array(rate);
-  const strokes = 26;
-  const long = Math.round(rate * 0.16);
-  for (let k = 0; k < strokes; k++) {
-    const at = Math.round(((k + (r() - 0.5) * 0.22) / strokes) * rate) + rate;
-    const force = (k % 2 ? 0.78 : 1) * (0.8 + 0.2 * r());
-    for (let i = 0; i < long; i++) {
-      const t = i / rate;
-      const attack = Math.min(1, t / 0.0012);
-      out[(at + i) % rate] += force * attack * ((r() * 2 - 1) * Math.exp(-t / 0.032) + 0.35 * Math.sin(2 * Math.PI * 196 * t) * Math.exp(-t / 0.026));
+/** Une petite pièce, pour que tous ces enregistrements semblent venir du même endroit. */
+function room(ctx: BaseAudioContext) {
+  const length = Math.round(ctx.sampleRate * 1.1);
+  const b = ctx.createBuffer(2, length, ctx.sampleRate);
+  for (const side of [0, 1]) {
+    const d = b.getChannelData(side);
+    let soft = 0;
+    for (let i = 0; i < length; i++) {
+      const t = i / length;
+      // De plus en plus sourd, comme dans une vraie pièce.
+      soft += ((Math.random() * 2 - 1) - soft) * (0.5 - 0.38 * t);
+      d[i] = soft * (1 - t) ** 3.2;
     }
   }
-  return level(out);
+  return b;
 }
-
-/** Do majeur, de quoi monter sans fausse note. */
-const SCALE = [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51, 1567.98, 1975.53, 2093];
-/** Notes de la montée avant l'accord final. Fixe : autant de notes que de lettres trahirait le prénom. */
-const RUN = 6;
 
 export type SoundKit = ReturnType<typeof soundKit>;
 export type RollVoice = ReturnType<SoundKit["roll"]>;
 export type RibbonVoice = ReturnType<SoundKit["ribbon"]>;
 
-/** `at` : heure du contexte audio, en secondes. */
-export function soundKit(ctx: BaseAudioContext, out: AudioNode) {
+/** `sounds` vient de `loadSounds`. `at` : heure du contexte audio, en secondes. */
+export function soundKit(ctx: BaseAudioContext, out: AudioNode, sounds: AudioBuffer) {
+  // Attaque lente et rapport doux : les coups gardent leur mordant, seuls les empilements sont retenus.
   const bus = ctx.createDynamicsCompressor();
-  bus.threshold.value = -14;
-  bus.ratio.value = 5;
-  bus.attack.value = 0.002;
-  bus.release.value = 0.16;
-  // Le compresseur remonte le niveau : on garde de la marge pour ne pas saturer.
+  bus.threshold.value = -12;
+  bus.ratio.value = 3;
+  bus.attack.value = 0.008;
+  bus.release.value = 0.22;
   const trim = ctx.createGain();
-  trim.gain.value = 0.7;
-  bus.connect(trim);
-  trim.connect(out);
+  trim.gain.value = 0.72;
+  bus.connect(trim).connect(out);
+  const echo = ctx.createConvolver();
+  echo.buffer = room(ctx);
+  const wet = ctx.createGain();
+  wet.gain.value = 0.16;
+  echo.connect(wet).connect(bus);
 
-  const stored = new Map<string, AudioBuffer>();
-  const buffer = (name: string, make: (rate: number) => Float32Array) => {
-    let b = stored.get(name);
-    if (!b) {
-      const samples = make(ctx.sampleRate);
-      b = ctx.createBuffer(1, samples.length, ctx.sampleRate);
-      b.getChannelData(0).set(samples);
-      stored.set(name, b);
-    }
-    return b;
+  const gain = (value: number) => { const g = ctx.createGain(); g.gain.value = value; g.connect(bus); g.connect(echo); return g; };
+  /** Joue un enregistrement ; `shift` en demi-tons, `skip` pour partir plus loin dans le son. */
+  const clip = (name: Clip, at: number, volume: number, shift = 0, skip = 0) => {
+    const [from, length] = CLIPS[name];
+    const s = ctx.createBufferSource();
+    s.buffer = sounds;
+    s.playbackRate.value = ratio(shift);
+    s.connect(gain(volume));
+    s.start(at, from + skip, length - skip);
   };
-  const noise = () => buffer("noise", noiseSamples);
-  const roll = () => buffer("roll", rollSamples);
-  const tear = () => buffer("tear", (rate) => crackleSamples(rate, 0.6, (t) => (t < 0.24 ? 1500 + 9000 * (t / 0.24) : t < 0.29 ? 500 : 7000 * (1 - (t - 0.29) / 0.31))));
-  const flutter = () => buffer("flutter", (rate) => crackleSamples(rate, 2.2, (t) => 260 * (1 - t / 2.2) ** 1.5, 41, true));
-
-  const gain = (value: number, to: AudioNode = bus) => { const g = ctx.createGain(); g.gain.value = value; g.connect(to); return g; };
-  const filter = (type: BiquadFilterType, freq: number, q: number, to: AudioNode) => {
-    const f = ctx.createBiquadFilter();
-    f.type = type; f.frequency.value = freq; f.Q.value = q;
-    f.connect(to);
-    return f;
+  /** Son tenu, qui tourne jusqu'à `stop`. */
+  const held = (name: Clip, at: number, to: AudioNode) => {
+    const [from, length] = CLIPS[name];
+    const s = ctx.createBufferSource();
+    s.buffer = sounds;
+    s.loop = true;
+    s.loopStart = from + GUARD;
+    s.loopEnd = from + length - GUARD;
+    s.connect(to);
+    s.start(at, from + GUARD);
+    return s;
   };
-  const source = (b: AudioBuffer, to: AudioNode, loop = false) => { const s = ctx.createBufferSource(); s.buffer = b; s.loop = loop; s.connect(to); return s; };
-  /** Coup bref : monte aussitôt, s'éteint en `time` secondes. */
-  const hit = (at: number, peak: number, time: number, to: AudioNode = bus) => {
-    const g = gain(0, to);
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.exponentialRampToValueAtTime(peak, at + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + time);
-    return g;
-  };
-  const tone = (at: number, type: OscillatorType, from: number, to: number, time: number, peak: number) => {
-    const o = ctx.createOscillator();
-    o.type = type;
-    o.frequency.setValueAtTime(from, at);
-    o.frequency.exponentialRampToValueAtTime(to, at + time * 0.7);
-    o.connect(hit(at, peak, time));
-    o.start(at); o.stop(at + time + 0.02);
-  };
-  const puff = (at: number, type: BiquadFilterType, from: number, to: number, q: number, time: number, peak: number) => {
-    const f = filter(type, from, q, hit(at, peak, time));
-    f.frequency.setValueAtTime(from, at);
-    f.frequency.exponentialRampToValueAtTime(to, at + time);
-    const s = source(noise(), f);
-    s.start(at, 0.3); s.stop(at + time + 0.02);
+  const release = (g: GainNode, sources: AudioBufferSourceNode[], t: number, time: number) => {
+    g.gain.cancelScheduledValues(t);
+    g.gain.setTargetAtTime(0, t, time);
+    sources.forEach((s) => s.stop(t + time * 8));
   };
 
-  /** Clochette de boîte à musique. */
-  const bell = (at: number, note: number, force = 1) => {
-    const f = SCALE[Math.max(0, Math.min(SCALE.length - 1, note))];
-    for (const [ratio, peak, time] of [[1, 0.2, 1.3], [2, 0.06, 0.8], [2.76, 0.05, 0.45], [5.4, 0.03, 0.16]]) tone(at, "sine", f * ratio, f * ratio, time, peak * force);
-  };
-  /** Le couvercle se pose. Assez d'aigus pour un haut-parleur de téléphone. */
-  const thud = (at: number, force = 1) => {
-    tone(at, "triangle", 230, 88, 0.2, 0.6 * force);
-    puff(at, "lowpass", 1800, 300, 0.7, 0.09, 0.5 * force);
-  };
+  /** Une corde de harpe, de plus en plus haute avec `note` (0 à 8). */
+  const bell = (at: number, note: number, force = 1) => clip("harp", at, 0.42 * force, SCALE[Math.max(0, Math.min(SCALE.length - 1, note))]);
 
   return {
-    bell, thud,
-    /** Cran du ruban qui cède. */
-    notch: (at: number, u: number) => puff(at, "bandpass", 900 + 900 * u, 500, 3, 0.035, 0.2 + 0.25 * u),
-    /** Le nœud lâche et claque. */
-    snap: (at: number) => {
-      puff(at, "bandpass", 1400, 6500, 1.1, 0.13, 0.9);
-      tone(at, "triangle", 420, 120, 0.12, 0.35);
-    },
-    /** Battement de cœur pendant l'attente. */
-    heart: (at: number) => { tone(at, "triangle", 150, 62, 0.24, 0.6); tone(at, "sine", 92, 50, 0.3, 0.6); },
-    /** Le papier se déchire, le couvercle s'envole. */
+    bell,
+    /** Le couvercle se pose. */
+    thud: (at: number, force = 1) => clip("lid", at, 0.6 * force),
+    /** Le nœud lâche. */
+    snap: (at: number) => clip("zip", at, 0.7),
+    /** Le papier se déchire, le couvercle s'envole, les morceaux retombent. */
     boom: (at: number) => {
-      tone(at, "triangle", 360, 58, 0.42, 0.8);
-      puff(at, "lowpass", 7000, 500, 0.6, 0.3, 0.7);
-      source(tear(), filter("highpass", 900, 0.5, gain(0.75))).start(at + 0.015);
-      puff(at, "highpass", 5200, 7600, 0.5, 1.5, 0.2);
-      source(flutter(), filter("bandpass", 3400, 0.6, gain(0.3))).start(at + 0.3);
+      clip("burst", at, 0.95);
+      clip("shine", at, 0.5);
+      clip("paper", at + 0.35, 0.3);
     },
-    /** Le prénom jaillit entre `at` et `end`, puis se pose sur un accord. */
+    /** La harpe monte et arrive en haut à `end`, quand le prénom se pose. Toujours les mêmes notes : la musique ne dit rien du prénom. */
     reveal: (at: number, end: number) => {
-      const first = Math.min(at + 0.25, end);
-      for (let i = 0; i < RUN; i++) bell(first + ((end - first) * i) / RUN, i, 0.55 + 0.06 * i);
-      [4, 5, 6, 8].forEach((n, i) => bell(end + i * 0.022, n, 1));
+      const start = Math.max(at, end - CLIMB);
+      const top = start + CLIMB;
+      clip("gliss", start, 0.85);
+      clip("chimes", Math.max(at, top - 0.3), 0.2);
+      // L'accord est égrené, comme sous des doigts.
+      [-8, -5, 0, 4].forEach((n, i) => clip("harp", top + i * 0.034, 0.3, n));
+      clip("glock", top + 0.05, 0.14, -7);
     },
-    /** Un prénom tombe dans la boîte. */
-    plop: (at: number, i: number) => {
-      const f = 300 * 2 ** ((i % 8) / 12);
-      tone(at, "sine", f, f * 1.9, 0.11, 0.45);
-      puff(at, "bandpass", 2600, 1200, 1, 0.05, 0.22);
-    },
-    /** Roulement de tambour, tenu jusqu'à `stop` : la réponse du serveur peut tarder. */
+    /** Un prénom tombe dans la boîte : une corde de violon pincée, un peu plus haute à chaque fois. */
+    plop: (at: number, i: number) => clip("pizz", at, 0.6, [-7, -5, -3, 0, 2, 5][i % 6]),
+    /** Tambour et cymbale qui enflent, tenus jusqu'à `stop` : la réponse du serveur peut tarder. */
     roll: (at: number) => {
       const g = gain(0.0001);
-      const f = filter("lowpass", 900, 0.4, g);
-      const s = source(roll(), f, true);
-      s.start(at);
+      const f = ctx.createBiquadFilter();
+      f.type = "lowpass"; f.frequency.value = 700; f.Q.value = 0.3;
+      f.connect(g);
+      const metal = ctx.createGain();
+      metal.gain.value = 0;
+      metal.connect(g);
+      const sources = [held("drum", at, f), held("cymbal", at, metal)];
       return {
         /** Tension de 0 à 1. */
         swell: (t: number, k: number) => {
-          g.gain.setTargetAtTime(0.08 + 0.62 * k * k, t, 0.05);
-          f.frequency.setTargetAtTime(1200 + 7000 * k, t, 0.05);
+          g.gain.setTargetAtTime(0.12 + 0.55 * k * k, t, 0.06);
+          metal.gain.setTargetAtTime(0.9 * k ** 1.5, t, 0.08);
+          f.frequency.setTargetAtTime(900 + 6000 * k * k, t, 0.06);
         },
-        stop: (t: number) => { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.012); s.stop(t + 0.1); },
+        // La cymbale de l'explosion prend le relais.
+        stop: (t: number) => release(g, sources, t, 0.03),
       };
     },
-    /** Satin qui glisse, au rythme du doigt ; muet dès qu'il s'arrête. */
+    /** Le ruban qui glisse, au rythme du doigt ; muet dès qu'il s'arrête. */
     ribbon: (at: number) => {
       const g = gain(0.0001);
-      const f = filter("bandpass", 2400, 0.9, g);
-      const s = source(noise(), f, true);
-      s.start(at);
+      const s = held("satin", at, g);
       return {
         /** `speed` : part du ruban tirée par seconde ; `u` : part déjà tirée. */
         move: (t: number, speed: number, u: number) => {
-          g.gain.setTargetAtTime(0.42 * Math.min(1, Math.abs(speed) / 1.6) ** 0.8, t, 0.03);
-          f.frequency.setTargetAtTime(1900 + 2600 * u + 500 * Math.min(1, Math.abs(speed) / 3), t, 0.04);
+          const v = Math.min(1, Math.abs(speed) / 1.8);
+          g.gain.setTargetAtTime(0.5 * v ** 0.8, t, 0.04);
+          s.playbackRate.setTargetAtTime(0.82 + 0.3 * v + 0.12 * u, t, 0.06);
         },
-        stop: (t: number) => { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.015); s.stop(t + 0.12); },
+        stop: (t: number) => release(g, [s], t, 0.02),
       };
     },
   };
