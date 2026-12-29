@@ -37,7 +37,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/") || /\.(png|jpe?g|webp|svg|woff2?)$/.test(url.pathname)) {
+  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/") || /\.(png|jpe?g|webp|svg|mp3|woff2?)$/.test(url.pathname)) {
     event.respondWith(
       caches.match(req).then(
         (hit) =>
