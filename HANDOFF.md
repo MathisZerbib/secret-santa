@@ -159,6 +159,10 @@ Spécification fonctionnelle : 20 écrans (Bienvenue → Paramètres) définis p
 - On partage le fichier seul, sans texte ni lien joint, pour rester compatible avec les stories ; l'adresse est écrite dans la vidéo et le bouton « Lien de l'app » la copie, pour l'autocollant de lien des stories. Textes relus pour quelqu'un qui ne connaît pas l'app : à garder clairs sans contexte.
 - Le bouton n'apparaît pas si l'appareil n'encode pas le H.264 (WebCodecs) ou n'a pas WebGL.
 
+## Aperçu de sa page (29/12)
+- `/wishlist/apercu`, ouvert depuis « Tes envies » : la personne voit sa page comme son Secret Santa la voit (mot, adresse, envies ou idées de cadeaux, budget du groupe). `ReceiverPage.tsx` est partagé avec le tirage : modifier la page du tirage modifie l'aperçu.
+- Seulement ses propres données (`/events`, `/events/[id]`, `/wishlist`, `/me`), jamais `Assignment`. Réservations, « cadeau prêt » et questions sont montrés dans un état neutre écrit en dur, et la page le dit : ne jamais y brancher le vrai état.
+
 ## Points d'attention connus
 - Supprimer un compte supprime aussi les événements qu'il organise (cascade) ; à revoir si on veut transférer l'organisation.
 - Pas encore de tests d'API/E2E (seul l'algorithme est testé).
